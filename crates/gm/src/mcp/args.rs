@@ -128,7 +128,7 @@ mod tests {
         assert_eq!(of("conflicts", json!({ "path": "a.rs" })), Ok(json!({ "paths": "a.rs" })));
         assert_eq!(of("github", json!({ "kind": "prs" })), Ok(json!({ "kind": "pulls" })));
         assert_eq!(of("symbol_context", json!({ "symbol": "charge" })), Ok(json!({ "name": "charge" })));
-        assert_eq!(of("ci_failure", json!({ "number": "#12" })), Ok(json!({ "pr": 647 })));
+        assert_eq!(of("ci_failure", json!({ "number": "#12" })), Ok(json!({ "pr": 12 })));
         let refused = |tool: &str, args: Value| of(tool, args).unwrap_err();
         assert!(refused("github", json!({ "kind": "everything" })).contains("is one of `pulls`"));
         assert!(refused("conflicts", json!({ "paths": { "a": 1 } })).contains("text, or a list of texts"));
