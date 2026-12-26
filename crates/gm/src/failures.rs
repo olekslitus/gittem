@@ -179,7 +179,9 @@ pub fn label(base: Option<&Base>, failing: &[String], ev: &Evidence) -> Vec<Labe
             continue;
         }
         let here = on_base.iter().find_map(|r| {
-            if r.failed.contains(test) {
+            if r.environment.contains_key(test) {
+                None
+            } else if r.failed.contains(test) {
                 Some((Label::Base, r))
             } else if testruns::passed_in(r, test) {
                 Some((Label::Introduced, r))

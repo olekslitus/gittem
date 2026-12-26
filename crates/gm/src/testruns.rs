@@ -441,13 +441,15 @@ pub fn flaky_in(runs: &[Run]) -> Vec<Flaky> {
         by_tree.entry(r.tree.as_str()).or_default().push(r);
     }
     let mut out: BTreeMap<String, Flaky> = BTreeMap::new();
+    // What the machine did to a test isn't the test's.
+    let code = |r: &Run, id: &str| !r.environment.contains_key(id);
     for rs in by_tree.values() {
         if rs.len() < 2 {
             continue;
         }
-        let failed: HashSet<&String> = rs.iter().flat_map(|r| r.failed.iter()).collect();
+        let failed: HashSet<&String> = rs.iter().flat_map(|r| r.failed.iter().filter(|t| code(r, t))).collect();
         for id in failed {
-            let fails: Vec<u64> = rs.iter().filter(|r| r.failed.contains(id)).map(|r| r.at).collect();
+            let fails: Vec<u64> = rs.iter().filter(|r| r.failed.contains(id) && code(r, id)).map(|r| r.at).collect();
             let passes: Vec<u64> = rs.iter().filter(|r| passed_in(r, id)).map(|r| r.at).collect();
             if passes.is_empty() {
                 continue;
@@ -483,6 +485,19 @@ mod tests {
     fn reads_how_long_a_run_took() {
         assert_eq!(timing("=========== 5 passed, 1 failed, 2 skipped in 1.50s ==========="), (Some(1.5), Some(6)));
         let cargo = "test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.25s\n\
+    #[test]
+    fn what_the_machine_did_to_a_test_doesnt_make_it_flaky() {
+        let run = |failed: &[&str], passed: &[&str], environment: &[&str]| Run {
+            tree: "same".into(),
+            failed: failed.iter().map(|s| s.to_string()).collect(),
+            passed: passed.iter().map(|s| s.to_string()).collect(),
+            environment: environment.iter().map(|s| (s.to_string(), "no database".to_string())).collect(),
+            ..Default::default()
+        };
+        let runs = [run(&["t/db", "t/odd"], &[], &["t/db"]), run(&[], &["t/db", "t/odd"], &[])];
+        assert_eq!(flaky_in(&runs).iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["t/odd"]);
+    }
+
                      test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s";
         assert_eq!(timing(cargo), (Some(1.0), Some(10)));
         let jest = "Tests:       1 failed, 5 passed, 6 total\nSnapshots:   0 total\nTime:        2.5 s";
