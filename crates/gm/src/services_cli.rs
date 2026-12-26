@@ -141,9 +141,19 @@ pub async fn run(hub: String, token: Option<String>, cmd: Option<Cmd>) -> Result
             let path = format!("/local-services/{}/logs", urlencode(&name));
             let mut since = 0u64;
             let mut first = true;
+            // The hub's start: a restarted one has another run of the service, or none.
+            let mut hub_run = None;
             loop {
                 let extra = if first { format!("&last={lines}") } else { format!("&since={since}&wait=25&last=3000") };
-                let v = h.call(reqwest::Method::GET, &path, &extra).await?;
+                let v = match h.call(reqwest::Method::GET, &path, &extra).await {
+                    Err(e) if !first => {
+                        return Err(e.context("the hub stopped or restarted, so this output ended"));
+                    }
+                    v => v?,
+                };
+                if *hub_run.get_or_insert_with(|| v["run"].clone()) != v["run"] {
+                    bail!("the hub restarted, so this output ended; run the command again to follow the new one");
+                }
                 for l in v["lines"].as_array().into_iter().flatten() {
                     let t = l["text"].as_str().unwrap_or("");
                     if l["stream"] == "system" {
