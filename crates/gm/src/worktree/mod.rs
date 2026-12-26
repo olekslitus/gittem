@@ -96,8 +96,17 @@ pub fn valid_branch_name(b: &str) -> bool {
 
 /// An advisory lock on a file; dropped when the process lets go or dies.
 struct Lock {
-    /// Held only to keep the lock: closing the file lets go of it.
-    _file: std::fs::File,
+    file: std::fs::File,
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        use std::os::unix::io::AsRawFd;
+        // Not only by closing the file: a program another thread is starting right now has it open
+        // too for a moment, and the lock would seem held until then.
+        // SAFETY: a system call on a file that is open here.
+        unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
+    }
 }
 
 fn lock(path: &Path, exclusive: bool, wait: bool) -> Option<Lock> {
@@ -108,7 +117,7 @@ fn lock(path: &Path, exclusive: bool, wait: bool) -> Option<Lock> {
     if !wait {
         op |= libc::LOCK_NB;
     }
-    (unsafe { libc::flock(f.as_raw_fd(), op) } == 0).then_some(Lock { _file: f })
+    (unsafe { libc::flock(f.as_raw_fd(), op) } == 0).then_some(Lock { file: f })
 }
 
 /// [`write_json`] for records whose loss doesn't stop the operation: a failure is logged.

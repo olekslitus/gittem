@@ -533,6 +533,19 @@ fn build_tools_are_detected_once_per_tree() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A program being started has the file open too, for a moment: `try_clone` stands for it.
+#[test]
+fn a_lock_let_go_of_is_free_at_once() {
+    let f = std::env::temp_dir().join(format!("gm-lock-{}", uuid::Uuid::new_v4().simple()));
+    let l = lock(&f, true, false).unwrap();
+    let started = l.file.try_clone().unwrap();
+    assert!(lock(&f, true, false).is_none());
+    drop(l);
+    assert!(lock(&f, true, false).is_some());
+    drop(started);
+    let _ = std::fs::remove_file(&f);
+}
+
 #[test]
 fn warm_runs_in_template_builds_but_not_the_first_one_or_worktrees() {
     let (base, repo) = fixture("warm");
@@ -552,8 +565,16 @@ fn warm_runs_in_template_builds_but_not_the_first_one_or_worktrees() {
     assert_eq!(warms(), 0);
     assert!(repo.template().unwrap().unwarmed);
     assert!(!Path::new(&c.path).join("deps/cache").exists());
-    // The hub's rebuild warms it, and copies inherit what it built.
-    let t = build_template(&repo, &cfg, &nolog).unwrap();
+    // The hub's rebuild warms it, and copies inherit what it built. Also when it had to wait for a
+    // build that didn't.
+    let other = lock(&repo.template_dir().join("build.lock"), true, true).unwrap();
+    let t = std::thread::scope(|s| {
+        s.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(other);
+        });
+        build_template(&repo, &cfg, &nolog).unwrap()
+    });
     assert_eq!(warms(), 1);
     assert!(!t.unwarmed && t.steps.iter().any(|r| r.name == "deps (warm)" && r.ok));
     let c2 = new(&repo, &NewOpts { branch: "b".into(), ..Default::default() }, &nolog).unwrap();

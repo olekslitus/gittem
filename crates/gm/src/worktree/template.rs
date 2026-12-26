@@ -29,11 +29,17 @@ pub fn build_template_with(repo: &Repo, cfg: &Config, warm: bool, log: &dyn Fn(&
         std::fs::create_dir_all(&dir)?;
         image::keep_out_of_backups(&dir);
     }
-    let Some(_build) = lock(&dir.join("build.lock"), true, false) else {
+    let mut build = lock(&dir.join("build.lock"), true, false);
+    if build.is_none() {
         log("another template build is running: waiting for it");
-        let _w = lock(&dir.join("build.lock"), true, true);
-        return repo.template().ok_or_else(|| anyhow!("the other build made no template"));
-    };
+        build = lock(&dir.join("build.lock"), true, true);
+        let theirs = repo.template().ok_or_else(|| anyhow!("the other build made no template"))?;
+        // Theirs will do, unless this one is to warm it and they didn't.
+        if !(warm && theirs.unwarmed) {
+            return Ok(theirs);
+        }
+    }
+    let _build = build;
     let base = repo.base();
     let commit = git::read_trimmed(&repo.main, &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")])
         .ok_or_else(|| anyhow!("{base} doesn't exist"))?;
