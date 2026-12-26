@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -14,14 +14,13 @@ use crate::git;
 pub mod check;
 pub mod formats;
 mod gitleaks;
+mod history;
 #[cfg(test)]
 mod tests;
 
 use formats::Hit;
 use gitleaks::Gitleaks;
 
-/// Commits of a branch that are read, newest first.
-const MAX_COMMITS: &str = "--max-count=200";
 /// A longer value shows its first four characters; of a shorter one they would say too much.
 const SHOWN_FROM: usize = 16;
 
@@ -101,54 +100,11 @@ impl Rules {
     }
 }
 
-/// The added lines of `git diff -U0` or `git log -p -U0` (with `%x00%H` before each commit), and
-/// the lines taken out.
+/// The added lines of `git diff -U0`, and the lines taken out.
 fn added(out: &str) -> (Vec<Added>, HashSet<(Option<String>, String)>) {
-    let mut files: Vec<Added> = Vec::new();
-    let mut gone = HashSet::new();
-    let mut commit: Option<String> = None;
-    let (mut old, mut new, mut at) = (0usize, 0usize, 0usize);
-    let mut open = false;
-    for l in out.split('\n') {
-        // Inside a hunk its counts say what a line is: an added `++ b/x` looks like a header.
-        if new > 0
-            && let Some(t) = l.strip_prefix('+')
-        {
-            new -= 1;
-            if open && let Some(f) = files.last_mut() {
-                f.at.push(at);
-                f.text.push_str(t.trim_end_matches('\r'));
-                f.text.push('\n');
-            }
-            at += 1;
-        } else if old > 0
-            && let Some(t) = l.strip_prefix('-')
-        {
-            old -= 1;
-            gone.insert((commit.clone(), t.trim().to_string()));
-        } else if let Some(c) = l.strip_prefix('\0') {
-            commit = Some(c.to_string());
-            open = false;
-        } else if l.starts_with("diff --git ") {
-            open = false;
-        } else if let Some(p) = l.strip_prefix("+++ ") {
-            open = false;
-            if let Some(path) = git::diff_path(p, "b/") {
-                files.push(Added { path, commit: commit.clone(), ..Default::default() });
-                open = true;
-            }
-        } else if l.starts_with("@@ ") {
-            let mut w = l.split(' ').skip(1);
-            let mut side = || {
-                let s = w.next().unwrap_or("").trim_start_matches(['-', '+']);
-                let (a, n) = s.split_once(',').unwrap_or((s, "1"));
-                (a.parse().unwrap_or(1), n.parse().unwrap_or(0))
-            };
-            (_, old) = side();
-            (at, new) = side();
-        }
-    }
-    (files, gone)
+    let mut p = history::Patch::default();
+    out.split('\n').for_each(|l| p.line(l));
+    p.take()
 }
 
 /// The hits in added lines that weren't there before the change in another place.
@@ -221,25 +177,6 @@ fn in_checkout(root: &Path, base: &str, only: Option<&[String]>) -> (Vec<Added>,
     (files, gone)
 }
 
-/// The lines the commits of `base..tip` add, one by one: what a later commit takes out again is
-/// still in the history that is pushed.
-fn in_commits(root: &Path, base: &str, tip: &str) -> (Vec<Added>, HashSet<(Option<String>, String)>) {
-    let range = format!("{base}..{tip}");
-    let args = [
-        "log",
-        "-p",
-        "-U0",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-merges",
-        "--relative",
-        MAX_COMMITS,
-        "--format=%x00%H",
-        &range,
-    ];
-    added(&git::read(root, &args).unwrap_or_default())
-}
-
 fn shown(r: &Raw, line: Option<usize>, commit: Option<String>) -> Found {
     let v = &r.hit.value;
     Found {
@@ -265,9 +202,13 @@ pub fn of_change(root: &Path, base: &str, store: bool) -> (Vec<Found>, Vec<Strin
     let rules = Rules::load(root);
     let store = store.then(|| Store::open(root)).flatten();
     let (now, gone) = in_checkout(root, base, None);
-    let (past, past_gone) = in_commits(root, base, "HEAD");
     let here = hits(&rules, &now, &gone, store.as_ref());
-    let there = hits(&rules, &past, &past_gone, store.as_ref());
+    // Newest first. A value is looked for in all of them: what a later one takes out again is
+    // still in the history that is pushed.
+    let mut there: Vec<Raw> = Vec::new();
+    history::read(root, &history::commits(root, base, "HEAD"), |_, files, gone| {
+        there.extend(hits(&rules, &files, &gone, store.as_ref()));
+    });
     // The oldest commit that added each value.
     let first: HashMap<&str, &str> =
         there.iter().filter_map(|r| Some((r.hit.value.as_str(), r.commit.as_deref()?))).collect();
@@ -310,34 +251,21 @@ pub fn of_edit(root: &Path, base: &str, files: &[String]) -> Vec<Found> {
     here.iter().filter(|r| !rules.allowed(r)).map(|r| shown(r, Some(r.hit.line), None)).collect()
 }
 
-/// The credentials of a branch's commits that a remote has. The commits are read once.
+/// The credentials of a branch's commits that a remote has. A commit is read once, whichever
+/// branches have it.
 pub fn pushed(root: &Path, base: &str, tip: &str) -> Vec<Found> {
-    type Seen = HashMap<(String, String), Arc<Vec<Found>>>;
-    static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
-    let key = (base.to_string(), tip.to_string());
-    let kept = SEEN.lock().unwrap().get_or_insert_default().get(&key).cloned();
-    let all = kept.unwrap_or_else(|| {
-        let (past, gone) = in_commits(root, base, tip);
-        let rules = Rules::load(root);
-        let there = hits(&rules, &past, &gone, None);
-        // Said to be made up in a later commit counts for the earlier one.
-        let fine: HashSet<&str> = there.iter().filter(|r| rules.allowed(r)).map(|r| r.hit.value.as_str()).collect();
-        let mut first: BTreeMap<&str, Found> = BTreeMap::new();
-        for r in there.iter().filter(|r| r.hit.sure && !fine.contains(r.hit.value.as_str())) {
-            first.insert(&r.hit.value, shown(r, None, r.commit.clone()));
-        }
-        let all = Arc::new(first.into_values().collect::<Vec<_>>());
-        let mut seen = SEEN.lock().unwrap();
-        let seen = seen.get_or_insert_default();
-        if seen.len() > 1000 {
-            seen.clear();
-        }
-        seen.insert(key, all.clone());
-        all
-    });
-    let mut out = all.to_vec();
+    let rules = Rules::load(root);
+    let all: Vec<_> = history::scanned(root, &rules, &history::commits(root, base, tip));
+    // Said to be made up in a later commit counts for the earlier one.
+    let fine: HashSet<u64> = all.iter().filter(|k| k.allowed).map(|k| k.value).collect();
+    let mut first: BTreeMap<u64, Found> = BTreeMap::new();
+    for k in all.iter().filter(|k| k.found.sure && !fine.contains(&k.value)) {
+        first.insert(k.value, k.found.clone());
+    }
+    let mut out: Vec<Found> = first.into_values().collect();
     with_remotes(root, &mut out);
     out.retain(|f| f.pushed.is_some());
+    out.sort_by(|a, b| (&a.path, &a.what).cmp(&(&b.path, &b.what)));
     out
 }
 

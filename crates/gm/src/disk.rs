@@ -10,9 +10,10 @@ const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Folders of files below the data folder: how much each may hold, and how long a file nobody
 /// reads stays.
-const LIMITS: [(&str, u64, Duration); 4] = [
+const LIMITS: [(&str, u64, Duration); 5] = [
     ("cache/diag", 256 * MB, Duration::from_secs(14 * 24 * 60 * 60)),
     ("cache/cas", 1024 * MB, Duration::from_secs(14 * 24 * 60 * 60)),
+    ("cache/credentials", 32 * MB, Duration::from_secs(90 * 24 * 60 * 60)),
     ("cache/ac", 64 * MB, Duration::from_secs(14 * 24 * 60 * 60)),
     ("cache/parse", 1024 * MB, Duration::from_secs(30 * 24 * 60 * 60)),
 ];

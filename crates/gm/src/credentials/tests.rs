@@ -273,12 +273,40 @@ fn an_entry_sets_it_and_guesses_only_warn() {
 
 #[test]
 fn diffs_are_read_by_their_counts() {
-    let out = "\0c1\n\ndiff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -3 +3,2 @@ x\n-- old\n+++ b/no\n+new\n\\ No newline at end of file\n\0c2\n\ndiff --git a/b b/b\n--- a/b\n+++ /dev/null\n@@ -1 +0,0 @@\n-gone\n";
-    let (files, gone) = added(out);
+    let one =
+        "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -3 +3,2 @@ x\n-- old\n+++ b/no\n+new\n\\ No newline at end of file\n";
+    let two = "diff --git a/b b/b\n--- a/b\n+++ /dev/null\n@@ -1 +0,0 @@\n-gone\n";
+    let mut p = history::Patch::default();
+    for (id, text) in [("c1", one), ("c2", two)] {
+        p.commit = Some(id.into());
+        text.split('\n').for_each(|l| p.line(l));
+    }
+    let (files, gone) = p.take();
     assert_eq!(files.len(), 1);
     assert_eq!(
         (files[0].path.as_str(), files[0].text.as_str(), &files[0].at[..]),
         ("a", "++ b/no\nnew\n", &[3, 4][..])
     );
     assert!(gone.contains(&(Some("c1".into()), "- old".into())) && gone.contains(&(Some("c2".into()), "gone".into())));
+}
+
+#[test]
+fn generated_files_in_the_history_are_left_out_and_the_rest_is_read() {
+    let r = Repo::new("large");
+    let big = "0123456789abcdef\n".repeat(150_000);
+    r.write("a_data.txt", &format!("{big}T = \"{}\"\n", token()));
+    r.write("b.py", &format!("T = \"{}\"\n", token()));
+    r.commit("feat: data");
+    r.write("c.py", "x = 1\n");
+    r.commit("feat: more");
+    let head = git::read_trimmed(&r.0, &["rev-parse", "HEAD"]).unwrap();
+    let mut seen = Vec::new();
+    let all = history::commits(&r.0, "main", &head);
+    assert!(history::read(&r.0, &all, |c, files, _| {
+        seen.push((c.to_string(), files.iter().map(|f| f.path.clone()).collect::<Vec<_>>()));
+    }));
+    assert_eq!(seen, [(all[0].clone(), vec!["c.py".to_string()]), (all[1].clone(), vec!["b.py".to_string()])]);
+    r.git(&["update-ref", "refs/remotes/origin/work", "HEAD"]);
+    let p = pushed(&r.0, "main", &head);
+    assert_eq!(p.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["b.py"]);
 }
