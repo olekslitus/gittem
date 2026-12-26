@@ -176,7 +176,10 @@ mod tests {
         // No lsof, or a slow machine: no answer, which is fine for a hint.
         if let Some(h) = holder(port) {
             assert_eq!(h.pid, std::process::id());
-            assert!(h.dir.is_some());
+            // Asked separately, so this one can be missing on its own.
+            if let Some(d) = h.dir {
+                assert_eq!(d.canonicalize().unwrap(), std::env::current_dir().unwrap().canonicalize().unwrap());
+            }
         }
     }
 }

@@ -168,7 +168,6 @@ pub struct ImpactReport {
     pub duration_ms: u64,
 }
 
-/// Source extensions the index doesn't parse: a change there can't be traced to tests.
 /// Languages without test selection: indexed or not, a change in them needs its own suite.
 const UNCOVERED_EXT: &[&str] = &[
     "fs", "java", "kt", "kts", "scala", "swift", "m", "mm", "c", "cc", "cpp", "cxx", "h", "hpp", "rb", "php", "dart",
