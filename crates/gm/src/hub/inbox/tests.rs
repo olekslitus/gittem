@@ -179,6 +179,7 @@ fn pull(number: u64, author: &str, branch: &str, checks: &str, review: &str) -> 
         checks: checks.into(),
         labels: vec![],
         head_sha: format!("{number:0>40}"),
+        merge_sha: None,
     }
 }
 

@@ -104,6 +104,7 @@ fn pull_requests_count_whatever_the_remote_is_called() {
         checks: "none".into(),
         labels: vec![],
         head_sha: String::new(),
+        merge_sha: None,
     };
     let rep = compute("gm-remote", &d, Some("upstream/main"), &[], &[pr], &|_| 0);
     assert_eq!(

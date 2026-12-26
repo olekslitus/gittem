@@ -491,22 +491,43 @@ fn fire_inner(hub: &super::state::Hub, mut e: Event, only: Option<&str>) {
 fn fire_with_failure(hub: &SharedHub, path: std::path::PathBuf, run: u64, mut e: Event) {
     let hub = hub.clone();
     std::thread::spawn(move || {
-        if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build()
-            && let Ok(f) = rt.block_on(async {
-                tokio::time::timeout(Duration::from_secs(30), crate::forge::run_failure(&path, run)).await
-            })
-        {
-            // A run with no runner failed nothing: the agent it wakes has only to run it again.
-            if !f.no_runner.is_empty() {
-                e.title = e.title.replacen(" failed", " had no runner", 1);
-            }
-            let tests: Vec<String> = f.jobs.iter().flat_map(|j| j.summary.tests.iter().cloned()).collect();
-            e.failure = Some(
-                f.render() + &crate::cireport::flaky_note(&path, &tests) + &crate::quarantine::note_for(&path, &tests),
-            );
+        if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
+            rt.block_on(say_failure(&path, run, &mut e));
         }
         fire(&hub, e);
     });
+}
+
+/// Adds to a `ci_failed` event which jobs of the run failed, and why.
+async fn say_failure(path: &std::path::Path, run: u64, e: &mut Event) {
+    let Ok(f) = tokio::time::timeout(Duration::from_secs(30), crate::forge::run_failure(path, run)).await else {
+        return;
+    };
+    // A run with no runner failed nothing: the agent it wakes has only to run it again.
+    if !f.no_runner.is_empty() {
+        e.title = e.title.replacen(" failed", " had no runner", 1);
+    }
+    let jobs: Vec<&str> = f.jobs.iter().map(|j| j.job.as_str()).collect();
+    if !jobs.is_empty() {
+        e.detail = format!("{}: {}", e.detail, jobs.join(", "));
+    }
+    let tests: Vec<String> = f.jobs.iter().flat_map(|j| j.summary.tests.iter().cloned()).collect();
+    e.failure =
+        Some(f.render() + &crate::cireport::flaky_note(path, &tests) + &crate::quarantine::note_for(path, &tests));
+}
+
+/// The newest failed run on a branch, of those last fetched: it says why the checks failed.
+fn failed_run(hub: &super::state::Hub, project: &str, branch: &str) -> Option<u64> {
+    let failed = |r: &&crate::forge::PipelineRun| {
+        r.branch == branch && matches!(r.conclusion.as_deref(), Some("failure" | "timed_out"))
+    };
+    hub.forge.peek(project)?.runs.iter().find(failed).map(|r| r.id)
+}
+
+/// Where a merged pull request went: `into main as 1f2e3d4c5b6a`.
+fn into(p: &crate::forge::ChangeRequest) -> String {
+    let commit = p.merge_sha.as_deref().map(|s| format!(" as {}", s.get(..12).unwrap_or(s)));
+    format!("into {}{}", p.base, commit.unwrap_or_default())
 }
 
 fn base64_encode(b: &[u8]) -> String {
@@ -611,7 +632,7 @@ fn pr_transitions(hub: &SharedHub, project: &str, p: &crate::forge::ChangeReques
     let new_head = !prev.4.is_empty() && prev.4 != now.4;
     if prev.0 != now.0 {
         match now.0.as_str() {
-            "merged" => fire(hub, pr_event(project, "merged", p, format!("into {}", p.base))),
+            "merged" => fire(hub, pr_event(project, "merged", p, into(p))),
             "closed" => fire(hub, pr_event(project, "closed", p, String::new())),
             "open" | "draft" if matches!(prev.0.as_str(), "closed" | "merged") => {
                 fire(hub, pr_event(project, "reopened", p, String::new()))
@@ -624,14 +645,7 @@ fn pr_transitions(hub: &SharedHub, project: &str, p: &crate::forge::ChangeReques
             "failure" => {
                 let e = pr_event(project, "ci_failed", p, "the last commit's checks failed".into());
                 // The newest failed run on the PR's branch says why.
-                let run = hub.forge.peek(project).and_then(|v| {
-                    v.runs
-                        .iter()
-                        .find(|r| {
-                            r.branch == p.branch && matches!(r.conclusion.as_deref(), Some("failure" | "timed_out"))
-                        })
-                        .map(|r| r.id)
-                });
+                let run = failed_run(hub, project, &p.branch);
                 let path = hub.projects().into_iter().find(|x| x.id == project).map(|x| x.path.clone());
                 match (run, path) {
                     (Some(run), Some(path)) => fire_with_failure(hub, path, run, e),
@@ -717,7 +731,7 @@ fn tick(
                         );
                         match pr.state.as_str() {
                             "merged" => {
-                                fire(hub, pr_event(&id, "merged", &pr, format!("already merged into {}", pr.base)))
+                                fire(hub, pr_event(&id, "merged", &pr, format!("already merged {}", into(&pr))))
                             }
                             "closed" => fire(hub, pr_event(&id, "closed", &pr, "already closed".into())),
                             _ => {}

@@ -52,6 +52,9 @@ pub struct ChangeRequest {
     /// The last commit.
     #[serde(default)]
     pub head_sha: String,
+    /// The commit it was merged as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge_sha: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -389,7 +392,7 @@ async fn fetch(path: &Path) -> ForgeView {
 }
 
 const PULL_FIELDS: &str = "number title url isDraft state createdAt updatedAt additions deletions reviewDecision \
-    headRefName headRefOid baseRefName author { login } labels(first: 6) { nodes { name } } \
+    headRefName headRefOid mergeCommit { oid } baseRefName author { login } labels(first: 6) { nodes { name } } \
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }";
 
 fn parse_pull(p: &Value) -> ChangeRequest {
@@ -426,6 +429,7 @@ fn parse_pull(p: &Value) -> ChangeRequest {
             .to_string(),
         labels: names(&p["labels"], "name"),
         head_sha: s(&p["headRefOid"]),
+        merge_sha: p["mergeCommit"]["oid"].as_str().map(String::from),
     }
 }
 

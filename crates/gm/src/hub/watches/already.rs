@@ -1,6 +1,6 @@
 //! What a new wait asks for that has already happened, so it returns at once.
 
-use super::{SharedHub, Watch, event, fire_to, pr_event};
+use super::{SharedHub, Watch, event, failed_run, fire_to, into, pr_event, say_failure};
 
 /// What a new wait asks for that has already happened: its PR merged or closed, CI finished on
 /// the commit the waiter has checked out, or (for a wait on reviews only) the PR's review. Fired
@@ -38,7 +38,7 @@ pub async fn already(hub: SharedHub, w: Watch, head: Option<String>, head_branch
             _ => None,
         };
         let found = match pr.state.as_str() {
-            "merged" if this_pr && wants("merged") => Some(("merged", format!("already merged into {}", pr.base))),
+            "merged" if this_pr && wants("merged") => Some(("merged", format!("already merged {}", into(&pr)))),
             "closed" if this_pr && wants("closed") => Some(("closed", "already closed".to_string())),
             "open" | "draft" if at_head => match (ci.filter(|k| wants(k)), review.filter(|k| wants(k) && !waits_ci)) {
                 (Some(k), _) => Some((k, "the last commit's checks had already finished".to_string())),
@@ -48,7 +48,13 @@ pub async fn already(hub: SharedHub, w: Watch, head: Option<String>, head_branch
             _ => None,
         };
         if let Some((kind, detail)) = found {
-            fire_to(&hub, pr_event(&w.project, kind, &pr, detail), &w.id);
+            let mut e = pr_event(&w.project, kind, &pr, detail);
+            if kind == "ci_failed"
+                && let Some(run) = failed_run(&hub, &w.project, &pr.branch)
+            {
+                say_failure(&path, run, &mut e).await;
+            }
+            fire_to(&hub, e, &w.id);
         }
         return;
     }
@@ -90,5 +96,8 @@ pub async fn already(hub: SharedHub, w: Watch, head: Option<String>, head_branch
     e.branch = Some(b.clone());
     e.involves.push(b.clone());
     e.url = runs.iter().find(|r| !failed || r.conclusion.as_deref() != Some("success")).map(|r| r.url.clone());
+    if let Some(r) = bad.first() {
+        say_failure(&path, r.id, &mut e).await;
+    }
     fire_to(&hub, e, &w.id);
 }
