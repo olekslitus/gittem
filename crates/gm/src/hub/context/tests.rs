@@ -127,6 +127,17 @@ fn answers_each_moment_once_per_session() {
     assert!(!ask("read", Some("src/app.py"), vec![], Some("s1")).items.is_empty(), "told again");
     let stop = ask("stop", None, vec![], Some("s1"));
     assert!(stop.block.as_deref().is_some_and(|b| b.contains("without running tests")), "{stop:?}");
+
+    // For the statistics, an agent is told nothing, and the ledger says so. What gittem refuses
+    // stays refused.
+    let all = crate::stats::Settings { collect: true, hold_back: 100, ..Default::default() };
+    hub.stats.set_for_test(all);
+    let silent = ask("read", Some("src/app.py"), vec![], Some("s9"));
+    assert!(silent.text.is_empty() && silent.held.iter().any(|(kind, _)| *kind == "docs"), "{silent:?}");
+    assert_eq!(hub.context.ledger(Some("s9"), 1)[0]["held"], true);
+    assert!(ask("edit", Some("src/gen_pb2.py"), vec![], Some("s9")).deny.is_some());
+    ask("edited", Some("src/app.py"), vec![], Some("s9"));
+    assert!(ask("stop", None, vec![], Some("s9")).block.is_none());
     let _ = std::fs::remove_dir_all(&t);
 }
 

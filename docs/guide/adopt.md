@@ -85,7 +85,7 @@ Everything at once is hard to judge. A good order:
 3. **When you trust it: rules.** Turn what your agent instructions repeat into [checks](checks.md), first as warnings.
 4. **When you need it:** [resources](resources.md) that start on demand, [build caches](build-caches.md) shared between worktrees, [secrets](secrets.md) without `.env` files.
 
-Tell agents to report what was wrong or got in the way, with the `feedback` tool or [`gm feedback`](feedback.md). The reports stay on your machine, and show after a week what to turn off.
+Tell agents to report what was wrong or got in the way, with the `feedback` tool or [`gm feedback`](feedback.md). The reports stay on your machine, and show after a week what to turn off. To see in numbers whether gittem helps in your projects, turn on [`gm stats`](stats.md).
 
 ## What changes in daily work
 

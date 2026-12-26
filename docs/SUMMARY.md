@@ -26,6 +26,7 @@ The pages of [gittem.com/docs](https://gittem.com/docs/), in the order its sideb
 - [Code intelligence](guide/code-intelligence.md)
 - [Context, hooks and notes](guide/context.md)
 - [Feedback on gittem](guide/feedback.md)
+- [Does gittem help?](guide/stats.md)
 - [Checks and verify](guide/checks.md)
 - [Tests a change affects](guide/tests.md)
 - [CI](guide/ci.md)

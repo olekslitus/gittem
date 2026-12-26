@@ -138,6 +138,9 @@ pub const CLI: &[(&str, Agent)] = {
         ("feedback list", Tool("feedback")),
         ("feedback done", Tool("feedback")),
         ("feedback reopen", Tool("feedback")),
+        ("stats", Tool("stats")),
+        ("stats on", Only("only a person turns the count on")),
+        ("stats off", Only("only a person turns the count off")),
         ("feedback issue", Only("only a person sends a report out of this machine")),
         ("send", Tool("send_message")),
         ("cache run", Tool("cache")),
@@ -178,6 +181,7 @@ pub const BY_CLI: &[(&str, &str, &[&str])] = &[
     ("project_tools", "", &["tools"]),
     ("config", "show", &["config"]),
     ("config", "migrate", &["config", "migrate"]),
+    ("stats", "", &["stats"]),
     ("init", "", &["init"]),
     ("onboard", "", &["onboard"]),
     ("secrets", "log", &["secrets", "log"]),
@@ -228,6 +232,10 @@ const NEW: &[(&str, &str)] = &[
     (
         "project_tools",
         "The project's tools per language: type checker, linter, formatter, tests and coverage, from gittem.toml or what the repository uses.",
+    ),
+    (
+        "stats",
+        "Whether gittem helps: how agents' work in this project went with it and without it (failed calls, repeated reads, conflicts, time per commit) and what its context cost, by week. For working on gittem's settings, or when the person asks; a person turns the count on. flags: [\"--days\", \"14\"].",
     ),
     (
         "config",

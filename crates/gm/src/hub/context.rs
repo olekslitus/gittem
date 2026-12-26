@@ -212,6 +212,11 @@ pub struct Answer {
     pub cut: Vec<String>,
     /// Left out because this session already has them.
     pub repeated: usize,
+    /// What it would have been told: gittem's statistics keep it silent for this agent.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<(&'static str, usize)>,
+    #[serde(skip)]
+    silent: bool,
     /// For `edit`: refuse it, with this reason.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deny: Option<String>,
@@ -745,6 +750,18 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
             }
         }
     }
+    // One of the few agents that show what work is like without this. What others wrote to the
+    // agent, what it leaves behind and secrets in its change it hears of all the same.
+    if !req.repeat && session.as_deref().is_some_and(|s| hub.stats.held(&p, s, req.agent_id.as_deref())) {
+        a.silent = true;
+        items.retain(|i| {
+            let said = matches!(i.kind, "inbox" | "left" | "credential");
+            if !said {
+                a.held.push((i.kind, i.text.len()));
+            }
+            said
+        });
+    }
     let budget = req.budget.unwrap_or_else(|| budget_for(&req.moment));
     let mut used = 0;
     for i in items {
@@ -889,6 +906,7 @@ fn record(hub: &Hub, req: &Request, a: &Answer) {
         "chars": a.text.len(),
         "cut": a.cut,
         "repeated": a.repeated,
+        "held": a.silent,
         "deny": a.deny.is_some(),
         "block": a.block.is_some(),
         "ms": a.ms,

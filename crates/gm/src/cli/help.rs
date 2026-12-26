@@ -26,7 +26,7 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("CI and pull requests", &["wait", "ci", "github"]),
     ("Work in flight", &["worktree", "similar", "team", "inbox", "send"]),
     ("This machine", &["run", "secrets", "ext", "services", "resources", "effects", "cache"]),
-    ("gittem itself", &["hub", "node", "mcp", "feedback"]),
+    ("gittem itself", &["hub", "node", "mcp", "feedback", "stats"]),
 ];
 
 /// The command line, with its help in groups: clap prints subcommands as one list.

@@ -207,6 +207,8 @@ export const NAV: NavGroup[] = [
           "instructions",
           "consistency",
           "feedback",
+          "statistics",
+          "does gittem help",
           "report a bug",
           "irrelevant",
         ],

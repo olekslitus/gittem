@@ -6,7 +6,7 @@ gittem's settings are in two files, both called `gittem.toml`: one the repositor
 
 | File | Whose | What's in it |
 |---|---|---|
-| [`~/.config/gittem/gittem.toml`](#your-settings) | Yours, on this machine | The hub's memory, resources, compile caches |
+| [`~/.config/gittem/gittem.toml`](#your-settings) | Yours, on this machine | The hub's memory, resources, compile caches, statistics |
 
 The repository's file can be in either place, not both: with two of them gittem stops and says to keep one. `gm config` shows which files there are, the sections they have, and what in them isn't used: a section or key gm doesn't know, or a value that isn't allowed, each with its line and the name it's probably meant to be.
 
@@ -58,6 +58,7 @@ The data folder is `$GITTEM_HOME`, or `~/.gittem` when it isn't set (see [enviro
 | `hub-state.json` | Nodes and recent jobs | No |
 | `hub-watches.json` | Watches | No |
 | `hub-context-history.json` | Daily snapshots of agent-context quality | No |
+| `hub-stats.json` | The numbers of [`gm stats`](../guide/stats.md), when it's on | No |
 | `hub-effects.json` | What agents started that keeps running (`gm effects`) | No |
 | `hub-inbox.json` | What needs you, and what you marked read, done or snoozed (`gm inbox`) | No |
 | `hub-feedback.json` | What was reported about gittem, and how often each kind of context was given (`gm feedback`) | No |
@@ -946,3 +947,13 @@ Which compile caches are on for you. Unknown keys are errors, and a mistake turn
 | `build_cache.ccache` | bool | none | The same for ccache |
 | `build_cache.size` | whole number with K, M, G or T | `"5G"` | The most each cache may take on disk |
 | `build_cache.dir` | folder | `build-cache` in the data folder | Where the caches are kept |
+
+### stats
+
+Whether gittem counts how agents' work goes. Unknown keys are errors, and a mistake turns it off. The [guide](../guide/stats.md) says what is counted. `gm stats on` and `off` write it.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `stats.collect` | bool | `false` | Count agents' work in every project of this hub |
+| `stats.hold_back` | number, 0 to 50 | `0` | The share of agents, in percent, for which the hooks stay silent, for a fair comparison |
+| `stats.skip` | list of project names | none | Projects left out of the count |

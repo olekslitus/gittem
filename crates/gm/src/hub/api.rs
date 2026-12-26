@@ -43,6 +43,7 @@ mod resources;
 mod rules;
 pub(in crate::hub) mod secrets;
 mod similar;
+mod stats;
 mod verify;
 mod watches;
 mod work;
@@ -166,6 +167,7 @@ pub fn router() -> Router<SharedHub> {
         .route("/ready", get(ready))
         .route("/effects", get(effects))
         .route("/inbox", get(inbox::list).post(inbox::act))
+        .route("/stats", get(stats::view).put(stats::set))
         .route("/feedback", get(feedback::list).post(feedback::add))
         .route("/feedback/done", post(feedback::done))
         .route("/feedback/{id}/issue", get(feedback::issue))

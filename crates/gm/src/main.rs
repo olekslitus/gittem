@@ -79,6 +79,8 @@ mod services_cli;
 mod similar;
 mod similar_cli;
 mod snapshots;
+mod stats;
+mod stats_cli;
 mod sync;
 mod sysdetect;
 mod team_cli;
@@ -630,6 +632,7 @@ async fn run() -> anyhow::Result<()> {
             std::process::exit(code);
         }
         Cmd::Feedback { cmd, json, hub, token } => feedback_cli::run(cmd, json, hub, token).await,
+        Cmd::Stats { cmd, show, hub, token } => stats_cli::run(cmd, show, hub, token).await,
         Cmd::Send { text, to, re, project, hub, token } => {
             let h = team_cli::Hub::new(hub, token)?;
             team_cli::send(&h, &text, to, re, project).await

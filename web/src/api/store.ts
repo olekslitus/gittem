@@ -32,6 +32,7 @@ type Version =
   | "approvalsVersion"
   | "inboxVersion"
   | "feedbackVersion"
+  | "statsVersion"
   | "mcpKeysVersion"
   | "watchVersion"
   | "teamVersion"
@@ -100,6 +101,7 @@ interface State {
   inboxVersion: number
   /** Bumped when something is reported about gittem, or a report is marked done. */
   feedbackVersion: number
+  statsVersion: number
   mcpKeysVersion: number
   /** Bumped when a worktree is made, removed or restored through gittem, or the template changes. */
   worktreeLifecycleVersion: number
@@ -265,6 +267,7 @@ export const useHub = create<State & Actions>()((set, get) => {
     on("approvals", () => increment("approvalsVersion"))
     on("inbox", () => increment("inboxVersion"))
     on("feedback", () => increment("feedbackVersion"))
+    on("stats", () => increment("statsVersion"))
     on("mcp_keys", () => increment("mcpKeysVersion"))
     for (const kind of ["watch_event", "watch", "watch_removed"])
       on(kind, () => increment("watchVersion"))
@@ -458,6 +461,7 @@ export const useHub = create<State & Actions>()((set, get) => {
     approvalsVersion: 0,
     inboxVersion: 0,
     feedbackVersion: 0,
+    statsVersion: 0,
     mcpKeysVersion: 0,
     worktreeLifecycleVersion: 0,
     checksVersion: 0,

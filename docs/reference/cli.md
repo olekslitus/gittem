@@ -1369,6 +1369,25 @@ As a Claude Code Stop hook, it shows new messages to an agent before it stops:
 
 Same as the MCP [`inbox`](mcp.md#inbox) tool, without `done`, `snooze` and `reopen`.
 
+## `gm stats`
+
+Whether gittem helps: how agents' work went with it and without it, in numbers ([guide](../guide/stats.md)). Off until a person turns it on.
+
+| Command | What it does |
+|---|---|
+| `gm stats` | The comparison, and what gittem's context cost by week. An agent sees its own project's |
+| `gm stats on [--hold-back <PERCENT>]` | Count agents' work from now on, and what they still have files of. With `--hold-back`, the hooks stay silent for that share of agents, 50 at most. For people: it refuses to run for an agent |
+| `gm stats off` | Stop counting. What was counted stays |
+
+| Flag | Meaning |
+|---|---|
+| `--project <ID>` | Only this project's agents |
+| `--all` | Every project's (what a person sees anyway) |
+| `--days <N>` | Agents of the last N days (default 60, at most 365) |
+| `--json` | The same as [`/api/stats`](api.md#stats-apistats) |
+
+Writes [`[stats]`](config.md#stats) in your own `gittem.toml`.
+
 ## `gm feedback`
 
 Say what in gittem was wrong, missing or not relevant, and work through what was said ([guide](../guide/feedback.md)). Agents and people both can.

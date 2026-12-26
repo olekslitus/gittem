@@ -27,6 +27,7 @@ pub mod procs;
 pub mod projects;
 pub mod similar;
 pub mod state;
+pub mod stats;
 pub mod team;
 mod team_api;
 mod usage;
@@ -173,6 +174,7 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
     watches::spawn_conflicts(hub.clone());
     watches::spawn(hub.clone());
     memory::spawn(hub.clone());
+    stats::spawn(hub.clone());
     helpers::spawn(hub.clone());
     spawn_own_machine(hub.clone());
     {

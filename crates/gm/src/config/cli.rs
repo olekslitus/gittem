@@ -144,6 +144,7 @@ fn top(s: Section) -> &'static str {
         Section::Changelog => "changelog",
         Section::Resources => "resources",
         Section::BuildCache => "build_cache",
+        Section::Stats => "stats",
     }
 }
 

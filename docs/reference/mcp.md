@@ -138,6 +138,7 @@ Tools in bold are listed by default.
 | [`config`](#tools-made-of-commands) | Rules | The settings files, what is wrong with them, and moving older ones into `gittem.toml`. |
 | [`project_tools`](#tools-made-of-commands) | Rules | Which type checker, linter, formatter and test runner the project uses. |
 | [`extensions`](#tools-made-of-commands) | System | The team's own tools plugged into gittem: list, call, write and check them. |
+| [`stats`](#tools-made-of-commands) | gittem itself | How agents' work went with gittem and without it. |
 | [`sbom`](#tools-made-of-commands) | Health | A software bill of materials. |
 | [`cache`](#tools-made-of-commands) | System | The shared build cache: what it saved; run a command through it; the [compile and package caches](../guide/build-caches.md) worktrees share. |
 | [`init`](#tools-made-of-commands), [`onboard`](#tools-made-of-commands) | Hub | Start a project in a folder, or bring an existing repository into gittem. |
@@ -161,6 +162,7 @@ These tools, and some actions of others, run the `gm` command of the same name i
 | `failures` | [`gm failures`](cli.md#gm-failures): whether your failing tests are your change's |
 | `project_tools` | [`gm tools`](cli.md#gm-tools) |
 | `config` | [`gm config`](cli.md#gm-config) (`action: "migrate"` runs `gm config migrate`) |
+| `stats` | [`gm stats`](cli.md#gm-stats): whether gittem helps in this project |
 | `sbom` | [`gm sbom`](cli.md#gm-sbom) |
 | `cache` with `action` `stats`, `run`, `builds` | [`gm cache …`](cli.md#gm-cache) |
 | `extensions` with `action` `list`, `run`, `new`, `validate`, `log` | [`gm ext …`](cli.md#gm-ext) |

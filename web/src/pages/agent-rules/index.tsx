@@ -29,6 +29,7 @@ import { Unified } from "./unified"
 import { NotesTab } from "./notes"
 import { LedgerTab } from "./ledger"
 import { FeedbackTab } from "./feedback"
+import { StatsTab } from "./stats"
 import { ToolchainTab } from "./toolchain"
 import { DocsTab } from "./docs"
 
@@ -167,6 +168,7 @@ export function AgentRulesPage() {
           <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="told">Told</TabsTrigger>
           <TabsTrigger value="feedback">Feedback</TabsTrigger>
+          <TabsTrigger value="stats">Does it help</TabsTrigger>
           <TabsTrigger value="tools">Toolchain</TabsTrigger>
         </TabsList>
       </Tabs>
@@ -179,6 +181,8 @@ export function AgentRulesPage() {
         <LedgerTab />
       ) : tab === "feedback" ? (
         <FeedbackTab projectId={projectId} />
+      ) : tab === "stats" ? (
+        <StatsTab />
       ) : tab === "tools" ? (
         <ToolchainTab projectId={projectId} />
       ) : tab === "checks" ? (

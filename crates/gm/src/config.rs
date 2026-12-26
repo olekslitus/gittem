@@ -48,6 +48,8 @@ pub enum Section {
     Resources,
     /// A person's `[build_cache]`.
     BuildCache,
+    /// A person's `[stats]`.
+    Stats,
 }
 
 impl Section {
@@ -64,12 +66,12 @@ impl Section {
         Section::Docs,
         Section::Changelog,
     ];
-    const USER: [Section; 2] = [Section::Resources, Section::BuildCache];
+    const USER: [Section; 3] = [Section::Resources, Section::BuildCache, Section::Stats];
 
     /// Its name in `gittem.toml`; None for what has a reader that names its own mistakes.
     fn key(self) -> Option<&'static str> {
         Some(match self {
-            Section::Checks | Section::Keys | Section::Resources | Section::BuildCache => return None,
+            Section::Checks | Section::Keys | Section::Resources | Section::BuildCache | Section::Stats => return None,
             Section::Worktrees => "worktrees",
             Section::Generate => "generate",
             Section::Services => "services",
@@ -98,11 +100,12 @@ impl Section {
             Section::Changelog => ".gittem/changelog.yaml",
             Section::Resources => "resources.yaml",
             Section::BuildCache => "build-cache.yaml",
+            Section::Stats => "stats.yaml",
         }
     }
 }
 
-const USER_KEYS: &[&str] = &["hub", "resources", "build_cache"];
+const USER_KEYS: &[&str] = &["hub", "resources", "build_cache", "stats"];
 
 /// Whether `path` (repository-relative) is a settings file, of either kind.
 pub fn is_file(path: &str) -> bool {
@@ -310,6 +313,7 @@ fn shaped(t: &toml::Table, s: Section) -> Option<String> {
             return (!m.is_empty()).then(|| made(&m));
         }
         Section::BuildCache => own("build_cache")?,
+        Section::Stats => own("stats")?,
     };
     Some(made(&m))
 }

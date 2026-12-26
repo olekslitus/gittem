@@ -5,7 +5,9 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use crate::{changelog, context_cli, docs, ext, feedback_cli, inbox_cli, mcp, notes, secrets, services_cli, worktree};
+use crate::{
+    changelog, context_cli, docs, ext, feedback_cli, inbox_cli, mcp, notes, secrets, services_cli, stats_cli, worktree,
+};
 
 mod args;
 pub(super) mod ci;
@@ -763,6 +765,21 @@ pub(super) enum Cmd {
         cmd: feedback_cli::Cmd,
         #[arg(long, global = true)]
         json: bool,
+        #[arg(long, env = "GITTEM_HUB", default_value = "http://127.0.0.1:7420", global = true)]
+        hub: String,
+        #[arg(long, env = "GITTEM_TOKEN", global = true)]
+        token: Option<String>,
+    },
+    /// Whether gittem helps: work with it and without.
+    ///
+    /// How agents' work went with gittem and without it, in numbers: failed calls, repeated
+    /// reads, conflicts, time per commit, and what gittem's context cost. Off until you turn it on
+    /// (`gm stats on`). Only counts are kept, on this machine; nothing is sent.
+    Stats {
+        #[command(subcommand)]
+        cmd: Option<stats_cli::Cmd>,
+        #[command(flatten)]
+        show: stats_cli::Show,
         #[arg(long, env = "GITTEM_HUB", default_value = "http://127.0.0.1:7420", global = true)]
         hub: String,
         #[arg(long, env = "GITTEM_TOKEN", global = true)]

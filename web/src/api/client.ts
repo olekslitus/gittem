@@ -80,6 +80,7 @@ import type {
   FeedbackIssue,
   FeedbackReport,
   FeedbackView,
+  StatsView,
   NotesView,
   LedgerEntry,
   Toolchain,
@@ -611,6 +612,13 @@ export const api = {
     request<{ items: InboxItem[] }>("/api/inbox", {
       method: "POST",
       body: JSON.stringify({ ids, action, until }),
+    }),
+  /** How agents' work went with gittem and without it. */
+  stats: () => request<StatsView>(scoped("/api/stats")),
+  setStats: (set: { collect?: boolean; hold_back?: number }) =>
+    request<StatsView>("/api/stats", {
+      method: "PUT",
+      body: JSON.stringify(set),
     }),
   /** Reports of every state and project, and what was said of each kind of context. */
   feedback: () => request<FeedbackView>("/api/feedback?state=all"),

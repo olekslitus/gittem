@@ -1,0 +1,55 @@
+//! Whether gittem helps, counted from agents' work. Only a person turns it on or off.
+
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+};
+use serde::Deserialize;
+use serde_json::json;
+
+use super::{checkout_for, err, request_agent};
+use crate::hub::state::SharedHub;
+
+#[derive(Deserialize, Default)]
+pub(super) struct ViewQ {
+    project: Option<String>,
+    /// The project holding this folder.
+    cwd: Option<String>,
+    days: Option<u32>,
+}
+
+pub(super) async fn view(State(hub): State<SharedHub>, Query(q): Query<ViewQ>) -> Response {
+    let named = q.project.filter(|p| !p.is_empty());
+    let project = match (named, q.cwd.filter(|c| !c.is_empty())) {
+        (None, None) => None,
+        (named, cwd) => match checkout_for(&hub, named.as_deref(), cwd.as_deref()) {
+            Ok((id, _)) => Some(id),
+            Err(r) => return r,
+        },
+    };
+    let days = q.days.unwrap_or(60).clamp(1, 365);
+    match tokio::task::spawn_blocking(move || hub.stats.view(&hub, project.as_deref(), days)).await {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct SetBody {
+    collect: Option<bool>,
+    hold_back: Option<u8>,
+}
+
+pub(super) async fn set(State(hub): State<SharedHub>, headers: HeaderMap, Json(b): Json<SetBody>) -> Response {
+    if let Some(a) = request_agent(&headers) {
+        return err(StatusCode::FORBIDDEN, format!("whether agents' work is counted is a person's choice ({a} asked)"));
+    }
+    if let Err(e) = crate::stats::set(&crate::sysdetect::gittem_dir(), b.collect, b.hold_back) {
+        return err(StatusCode::BAD_REQUEST, e);
+    }
+    hub.stats.setting_changed();
+    hub.emit("stats", &json!({}));
+    view(State(hub), Query(ViewQ::default())).await
+}
