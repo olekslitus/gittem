@@ -956,7 +956,7 @@ Without `paths`: your own work (found from the directory `gm mcp` runs in), the 
 
 `regenerated_on_merge` lists generated files several change that [`gm generate --merges on`](cli.md#gm-generate) writes again after a merge; it's there only when there are some. `migrations` are [database migrations in the place of another](../guide/in-flight.md#parallel-migrations); `in` is a branch name when the other one has merged already.
 
-At most 12 conflicts are listed, the worst first, with 10 files each; `overlaps_more` and `likely_conflicts_total` count the rest. Work that only changes the same files, which git merges, is named under `same_files_only`.
+At most 12 conflicts are listed, the worst first, with 10 files each; `overlaps_more` and `likely_conflicts_total` count the rest. Work that only changes the same files, which git merges, is named under `same_files_only`, and branches that are your own work too under `same_work`, as `stacked` or `copy`.
 
 With `paths`, who is changing each one, latest first. Branches stacked on one another hold the same change, so it's listed once, under the branch with the fewest commits, and the others are in `same_change_in`:
 

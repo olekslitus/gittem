@@ -74,6 +74,19 @@ fn grouped(work: &Value) -> Value {
     json!(out)
 }
 
+/// The caller's own work under other names, by how it is related.
+fn same_work(related: &Value, labels: &std::collections::HashMap<&str, &Value>) -> Value {
+    let mut out = json!({});
+    for how in ["stacked", "copy"] {
+        let ids = related.as_object().into_iter().flatten().filter(|(_, h)| *h == how);
+        let names: Vec<&Value> = ids.filter_map(|(id, _)| labels.get(id.as_str()).map(|w| &w["label"])).collect();
+        if !names.is_empty() {
+            out[how] = json!(names.iter().take(MOST).collect::<Vec<_>>());
+        }
+    }
+    if out == json!({}) { Value::Null } else { out }
+}
+
 pub(super) fn conflicts_view(r: &Value, with_paths: bool) -> Value {
     if r["pending"].as_bool() == Some(true) {
         return json!({ "pending": "gittem is still diffing in-flight work; try again in a few seconds" });
@@ -94,6 +107,9 @@ pub(super) fn conflicts_view(r: &Value, with_paths: bool) -> Value {
         for o in you["overlaps"].as_array().into_iter().flatten() {
             let other = if o["a"] == me { &o["b"] } else { &o["a"] };
             let id = other.as_str().unwrap_or("");
+            if r["related"][me][id] == "copy" {
+                continue;
+            }
             if o["risk"] == "high" {
                 overlaps.push(json!({ "with": who(id), "risk": o["risk"], "files": clashing(o) }));
             } else {
@@ -112,6 +128,7 @@ pub(super) fn conflicts_view(r: &Value, with_paths: bool) -> Value {
             "drops_changes_of_target": you["dropped"],
             "overlaps": overlaps,
             "same_files_only": same_files,
+            "same_work": same_work(&r["related"][me], &labels),
             "breaks": r["breaks"].as_array().map(|a| a.iter().filter(|b| b["removes"] == me || b["user"] == me).take(10).map(|b| if b["removes"] == me {
                 json!({ "you_remove": b["name"], "used_by": who(b["user"].as_str().unwrap_or("")), "at": b["used_at"] })
             } else {

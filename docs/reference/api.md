@@ -835,6 +835,7 @@ What it reports:
 
 - `work[]`: each piece of work with its `target` and `base_conflicts`, the files where the target already changed the same lines (rebase now).
 - `pairs`: `{ high, low }`, how many pairs conflict and how many only change the same files. `work[]` has the same two for each piece of work, with `ahead` (its own commits) and `changed_at`.
+- `related`: work id → other work id → `stacked` (they share commits of their own) or `copy` (most of the smaller one's changes are in the other, in commits of its own). A copy's overlap is `low`.
 - `overlaps[]`: the worst 200 pairs, as `risk: high` (same lines, both add a file differently, or both change a file git can't merge: `whole`) or `low` (different parts of a file). A file where one side already conflicts with its target is marked `rebase`.
 - `hotspots[]`: files three or more pieces of work change. Each comes with advice for its kind: lockfile, changelog, generated, registry, migration or plain file.
 - `in_flight`: path → work, used for "who else is editing this file".

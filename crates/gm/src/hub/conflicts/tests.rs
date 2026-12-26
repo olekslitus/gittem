@@ -470,6 +470,39 @@ fn stacked_branches_meet_only_where_they_part() {
 }
 
 #[test]
+fn merged_and_copied_branches_are_the_same_work() {
+    let (d, _) = many(&[5, 5]);
+    let (one, two) = (d.join("w0"), d.join("w1"));
+    let put = |w: &Path, f: &str, t: &str| std::fs::write(w.join(f), t).unwrap();
+    let commit = |w: &Path| {
+        git(w, &["add", "-A"]);
+        git(w, &["commit", "-qm", "edit"]);
+    };
+    let report = || compute("gm-same", &d, Some("main"), &looked_at(&d), &[], &|_| 0);
+    assert_eq!(report().pairs.high, 1);
+
+    // The second goes on from a copy of the first's files.
+    for w in [&one, &two] {
+        for f in ["b.txt", "c.txt", "d.txt"] {
+            put(w, f, &format!("{f}\n"));
+        }
+        commit(w);
+    }
+    let r = report();
+    let id = |w: &Path| w.to_string_lossy().into_owned();
+    assert_eq!((r.pairs.high, r.related[&id(&one)][&id(&two)]), (0, "copy"));
+
+    // The first is merged as one commit: its branch is done, and the other's own line meets main.
+    git(&d, &["merge", "-q", "--squash", "b0"]);
+    git(&d, &["commit", "-qm", "all of b0"]);
+    let r = report();
+    assert!(r.overlaps.is_empty() && r.in_flight.values().all(|ids| *ids == [id(&two)]), "{:?}", r.in_flight);
+    let two = r.work.iter().find(|w| w.id == id(&two)).unwrap();
+    assert_eq!(two.base_conflicts, ["a.txt"]);
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
 fn what_both_merged_from_the_target_is_not_theirs() {
     let (d, _) = many(&[5]);
     let (low, top) = (d.join("w0"), d.join("top"));

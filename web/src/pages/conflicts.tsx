@@ -179,6 +179,51 @@ function pairCounts(r: ConflictReport, focus: string | null) {
   return { high: count("high"), low: count("low") }
 }
 
+/** Pairs that are one piece of work on two branches: one of the two is merged. */
+function Copies({
+  r,
+  focus,
+  byId,
+}: {
+  r: ConflictReport
+  focus: string | null
+  byId: Map<string, ConflictWork>
+}) {
+  const pairs = Object.entries(r.related ?? {}).flatMap(([a, others]) =>
+    Object.entries(others)
+      .filter(([b, how]) => how === "copy" && a < b)
+      .filter(([b]) => !focus || a === focus || b === focus)
+      .map(([b]) => [a, b] as const)
+  )
+  if (!pairs.length) return null
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-[13px] font-medium">Copies of the same work</h2>
+      <p className="text-xs text-muted-foreground">
+        Most of what the smaller one changes is in the other too, so where they
+        differ isn't counted as a conflict. Merge one and close the other.
+      </p>
+      <ul className="flex flex-col divide-y rounded-xl border bg-card">
+        {pairs.slice(0, 20).map(([a, b]) => (
+          <li
+            key={`${a}|${b}`}
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[13px]"
+          >
+            <WorkChip w={byId.get(a)} />
+            <span className="text-muted-foreground">and</span>
+            <WorkChip w={byId.get(b)} />
+          </li>
+        ))}
+      </ul>
+      {pairs.length > 20 && (
+        <p className="text-xs text-muted-foreground">
+          {num(pairs.length - 20)} more pairs
+        </p>
+      )}
+    </section>
+  )
+}
+
 function Body({
   r,
   tab,
@@ -247,6 +292,7 @@ function Body({
             merges those on its own.
           </p>
         )}
+        <Copies r={r} focus={focus} byId={byId} />
       </div>
     )
   }

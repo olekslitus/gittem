@@ -126,6 +126,9 @@ pub struct ConflictReport {
     /// All pairs of work that change a file in common; `overlaps` has the worst.
     pub pairs: Pairs,
     pub overlaps: Vec<Overlap>,
+    /// Work that is partly the same work: see [`pairs::Related`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub related: pairs::Related,
     pub hotspots: Vec<Hotspot>,
     /// Generated files several change, written again after the merge: no conflict.
     pub regenerated: Vec<generated::Regenerated>,
@@ -818,6 +821,7 @@ pub fn compute(
         .map(|(d, bd)| {
             let mut d = Diff::clone(d);
             if let Some(bd) = bd {
+                pairs::leave_out_landed(&mut d, bd);
                 for (f, ranges) in d.files.iter_mut() {
                     if let Some(m) = bd.moves.get(f) {
                         for r in ranges.iter_mut() {
@@ -856,7 +860,7 @@ pub fn compute(
             diff,
         })
         .collect();
-    let overlaps = pairs::find(project, &sides, &in_flight, &outputs, &attributes);
+    let (overlaps, related) = pairs::find(project, &sides, &in_flight, &outputs, &attributes);
     drop(sides);
     let counts = pairs::count(&overlaps);
     for w in &mut work {
@@ -902,6 +906,7 @@ pub fn compute(
         work,
         pairs,
         overlaps,
+        related,
         hotspots,
         regenerated,
         in_flight,

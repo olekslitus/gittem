@@ -116,6 +116,8 @@ export interface ConflictReport {
   work: ConflictWork[]
   /** The worst pairs; `pairs` counts all of them. */
   overlaps: Overlap[]
+  /** Work that is partly the same work: stacked on it, or a copy of it. */
+  related?: Record<string, Record<string, "stacked" | "copy">>
   /** Older hubs don't send it: count `overlaps`. */
   pairs?: { high: number; low: number }
   hotspots: Hotspot[]

@@ -156,8 +156,12 @@ pub(super) fn in_flight(hub: &Hub, p: &Project, root: &Path, rels: &[String], it
         let Some(ids) = r.in_flight.get(rel) else { continue };
         let mut others: Vec<String> = Vec::new();
         let mut same_lines: Vec<String> = Vec::new();
+        // Work this one is stacked on or a copy of has the same change: it is named only where git
+        // would stop.
+        let same = r.related.iter().find(|(id, _)| is_me(id)).map(|(_, with)| with);
+        let same = |id: &str| same.and_then(|s| s.get(id).copied());
         // The report is from before this edit: where it has no shared lines, compare now.
-        let ask: Vec<&str> = ids.iter().filter(|i| !is_me(i)).map(String::as_str).collect();
+        let ask: Vec<&str> = ids.iter().filter(|i| !is_me(i) && same(i).is_none()).map(String::as_str).collect();
         let now = now::compare(&p.id, root, rel, &ask);
         let mut unsure = false;
         for id in ids.iter().filter(|i| !is_me(i)) {
@@ -173,7 +177,11 @@ pub(super) fn in_flight(hub: &Hub, p: &Project, root: &Path, rels: &[String], it
                 .iter()
                 .filter(|o| (is_me(&o.a) && o.b == *id) || (is_me(&o.b) && o.a == *id))
                 .find_map(|o| o.files.iter().find(|f| f.path == *rel).map(|f| (o, f)));
+            if same(id) == Some("copy") {
+                continue;
+            }
             match fo {
+                _ if same(id).is_some() && !fo.is_some_and(|(_, f)| f.conflicts()) => {}
                 Some((o, f)) if matches!(f.kind, "lines" | "rebase" | "added" | "whole") => {
                     let at = f
                         .ranges

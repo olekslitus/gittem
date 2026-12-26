@@ -71,7 +71,7 @@ pub(super) fn find(
     in_flight: &BTreeMap<String, Vec<String>>,
     outputs: &generated::Outputs,
     attributes: &merge::Attributes,
-) -> Vec<Overlap> {
+) -> (Vec<Overlap>, Related) {
     let own: Vec<Vec<String>> = sides.iter().map(own_commits).collect();
     let sets: Vec<HashSet<&str>> = own.iter().map(|c| c.iter().map(String::as_str).collect()).collect();
     // The newest commit of its own that one has in common with the other.
@@ -134,11 +134,23 @@ pub(super) fn find(
         }
     }
 
+    let mut related = Related::new();
+    let mut relate = |i: usize, j: usize, how| {
+        let (a, b) = (&sides[i].work.id, &sides[j].work.id);
+        related.entry(a.clone()).or_default().insert(b.clone(), how);
+        related.entry(b.clone()).or_default().insert(a.clone(), how);
+    };
+    parted.keys().for_each(|&(i, j)| relate(i, j, "stacked"));
+    let hunks: Vec<HashSet<u64>> = sides.iter().map(|s| hunks(s.diff)).collect();
     let mut overlaps: Vec<Overlap> = pairs
         .into_iter()
         .map(|((i, j), mut files)| {
             files.sort_by_key(|f| (matches!(f.kind, "file" | "rebase"), f.path.clone()));
-            let risk = if files.iter().any(FileOverlap::conflicts) { "high" } else { "low" };
+            let mut risk = if files.iter().any(FileOverlap::conflicts) { "high" } else { "low" };
+            if risk == "high" && is_copy(&hunks[i], &hunks[j]) {
+                relate(i, j, "copy");
+                risk = "low";
+            }
             Overlap { a: sides[i].work.id.clone(), b: sides[j].work.id.clone(), risk, files }
         })
         .collect();
@@ -149,7 +161,50 @@ pub(super) fn find(
             std::cmp::Reverse(o.files.len()),
         )
     });
-    overlaps
+    (overlaps, related)
+}
+
+/// Per piece of work, the other work that is partly the same work, and how. `stacked`: they share
+/// commits of their own. `copy`: most of what the smaller one changes is in the other too, in
+/// commits of its own (rebased, cherry-picked, begun again on a new branch): one of the two is
+/// merged, so where they differ is no conflict to settle.
+pub type Related = BTreeMap<String, BTreeMap<String, &'static str>>;
+
+/// What a side changes, as hashes of its hunks with their file.
+fn hunks(d: &Diff) -> HashSet<u64> {
+    let of = |(f, h): (&String, u64)| hash(&format!("{f}:{h}"));
+    let changed = d.files.iter().flat_map(|(f, rs)| rs.iter().map(move |r| (f, r.2)));
+    changed.chain(d.added.iter().map(|(f, h)| (f, *h))).map(of).collect()
+}
+
+/// A single hunk in common is a fix both picked; more, and most of the smaller side, isn't chance.
+fn is_copy(a: &HashSet<u64>, b: &HashSet<u64>) -> bool {
+    let both = a.intersection(b).count();
+    both >= 3 && both * 2 > a.len().min(b.len())
+}
+
+/// Leaves out of a side's diff the files whose every change its target has by now, line for line:
+/// the branch, or a part of it, was merged as one squashed commit, which git can't tell.
+pub(super) fn leave_out_landed(d: &mut Diff, target: &Diff) {
+    let landed = |f: &String| {
+        if let Some(h) = d.added.get(f) {
+            return target.added.get(f) == Some(h);
+        }
+        let same = d.ids.get(f).is_some_and(|i| target.ids.get(f) == Some(i));
+        let theirs = target.files.get(f).map_or(&[][..], |r| &r[..]);
+        let ours = &d.files[f];
+        same || (!ours.is_empty() && ours.iter().all(|r| theirs.contains(r)))
+    };
+    let gone: Vec<String> = d.files.keys().filter(|f| landed(f)).cloned().collect();
+    for f in &gone {
+        d.files.remove(f);
+        d.added.remove(f);
+        d.deleted.remove(f);
+    }
+    if !gone.is_empty() && d.files.is_empty() {
+        d.names = Arc::default();
+        d.migrations = Default::default();
+    }
 }
 
 /// The diffs from where pairs part, a few at a time; those of the last report are kept.
