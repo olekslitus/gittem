@@ -61,13 +61,15 @@ Four of the same job, started together on a Linux machine:
 | | 22 | 4 | **270 s** | 268 s | 11.0 GB |
 | | 22 | 2 | 282 s | 214 s | 6.4 GB |
 | | 22 | **1** | 313 s | **194 s** | **3.6 GB** |
-| Excalidraw, `vitest run` | 22 | 4 | 226 s, all four **failed** | 226 s | 34.3 GB |
+| Excalidraw, `vitest run` | 8 | 4 | 397 s, all four **failed** | 396 s | 15.8 GB |
+| | 8 | **1** | **333 s**, all passed | **208 s** | **4.1 GB** |
+| | 22 | 4 | 226 s, all four **failed** | 226 s | 34.3 GB |
 | | 22 | 2 | 229 s, all four **failed** | 169 s | 17.5 GB |
 | | 22 | **1** | **212 s**, all passed | **131 s** | **9.0 GB** |
 | Excalidraw, `tsc` | 8 | 4 | **17 s** | **17 s** | 5.4 GB |
 | | 8 | 1 | 43 s | 28 s | 0.6 GB |
 
-- **On a laptop**, turns cost nothing: the last build is done as soon as before, and the others much sooner.
+- **With 8 cores**, turns cost nothing: the last job is done sooner too, and the others much sooner.
 - **With many cores**, a build leaves some idle near its end, so the last of four is done later. The others are still done sooner. If builds are all you run, try `heavy_at_once = 2`.
 - **Test suites** have time limits, which overlapping runs break. An agent then looks for a bug that isn't there.
 - **A job that keeps one or two cores busy**, such as `tsc`, gains nothing from a turn. Leave it out of `[heavy]`, unless memory is what runs out.
