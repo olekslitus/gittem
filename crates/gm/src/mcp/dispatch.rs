@@ -9,10 +9,11 @@ use super::change::{changes_view, check_view, coverage_view, diagnostics_view};
 use super::checkout::{asked_root, here as folder, local_root, my_changed_paths, team_actor, watch_body};
 use super::cli::ci_failure;
 use super::code::{ast_search, explore, outline, read_symbol};
+use super::conflicts::conflicts_view;
 use super::references::find_references;
 use super::views::{
-    agent_rules_view, brief_symbol, comments_view, conflicts_view, dead_view, deps_view, design_issues_view,
-    forge_view, secrets_view, services_view, symbol_view,
+    agent_rules_view, brief_symbol, comments_view, dead_view, deps_view, design_issues_view, forge_view, secrets_view,
+    services_view, symbol_view,
 };
 use super::workdir::{context, edit, notes, why};
 use super::{Client, proj, urlencode};

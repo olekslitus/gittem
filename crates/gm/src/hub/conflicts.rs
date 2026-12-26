@@ -25,6 +25,7 @@ mod generated;
 mod merge;
 pub mod migrations;
 pub mod now;
+pub mod pairs;
 
 pub use breaks::{Break, Uses};
 
@@ -65,6 +66,13 @@ pub struct Work {
     /// Files the default branch also changed (other lines): a rebase now is cheap.
     pub base_touched: usize,
     pub behind: u32,
+    /// Commits of its own, over the default branch.
+    pub ahead: u32,
+    /// When a file of it was last written, or else its last commit made (ms).
+    pub changed_at: Option<u64>,
+    /// Other work it likely conflicts with, and work that only changes the same files.
+    pub high: usize,
+    pub low: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -84,6 +92,13 @@ impl FileOverlap {
     pub fn conflicts(&self) -> bool {
         matches!(self.kind, "lines" | "added" | "whole")
     }
+}
+
+/// How many pairs of work: with a likely conflict, and with the same files only.
+#[derive(Debug, Clone, Copy, Serialize, Default, PartialEq)]
+pub struct Pairs {
+    pub high: usize,
+    pub low: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -108,6 +123,8 @@ pub struct Hotspot {
 pub struct ConflictReport {
     pub base: Option<String>,
     pub work: Vec<Work>,
+    /// All pairs of work that change a file in common; `overlaps` has the worst.
+    pub pairs: Pairs,
     pub overlaps: Vec<Overlap>,
     pub hotspots: Vec<Hotspot>,
     /// Generated files several change, written again after the merge: no conflict.
@@ -152,6 +169,8 @@ struct Diff {
     /// What its removed lines define (and its added lines don't again), and what its added lines
     /// use and define. Shared with the report.
     names: Arc<Uses>,
+    /// Only its lines are wanted: `names` stays empty.
+    lines_only: bool,
     /// The database migrations it adds, and those it deletes.
     migrations: crate::migrations::Change,
 }
@@ -182,6 +201,11 @@ fn header_path(rest: &str) -> Option<String> {
     let (a, b) = (rest.get(..half)?, rest.get(half + 1..)?);
     let path = git::diff_path(b, "b/")?;
     (git::diff_path(a, "a/")? == path).then_some(path)
+}
+
+/// Stands for the content of a file git doesn't have: with the worktree, so two never match.
+fn untracked(id: &str, file: &str) -> u64 {
+    hash(&format!("{id}:{file}"))
 }
 
 /// `@@ -a,b +c,d @@` hunks of a `-U0` diff → per file, base line ranges, each with a hash of
@@ -260,7 +284,7 @@ fn parse_hunks(diff: &str, into: &mut Diff) {
         } else if l.starts_with('+') || l.starts_with('-') {
             body.push_str(l);
             body.push('\n');
-            if let Some(f) = &file {
+            if let Some(f) = file.as_ref().filter(|_| !into.lines_only) {
                 Arc::make_mut(&mut into.names).read(f, l, line, &block);
             }
             if breaks::top_level(&l[1..]) {
@@ -294,7 +318,10 @@ fn read_new_file(path: &Path, rel: &str, names: &mut breaks::Uses) {
 }
 
 fn diff_range(dir: &Path, from: &str, to: Option<&str>, paths: &[String]) -> Diff {
-    let mut d = Diff::default();
+    diff_into(Diff::default(), dir, from, to, paths)
+}
+
+fn diff_into(mut d: Diff, dir: &Path, from: &str, to: Option<&str>, paths: &[String]) -> Diff {
     let mut args: Vec<&str> = vec!["diff", "--name-only", "--no-renames", from];
     if let Some(t) = to {
         args.push(t);
@@ -333,11 +360,11 @@ fn diff_range(dir: &Path, from: &str, to: Option<&str>, paths: &[String]) -> Dif
 
 /// What the checkout at `dir` changed since `from`, uncommitted changes included. Git is asked
 /// about the changed files only: else it looks at every file of the checkout, twice.
-fn diff_checkout(dir: &Path, from: &str) -> Diff {
+fn diff_checkout(d: Diff, dir: &Path, from: &str) -> Diff {
     match gitstate::changed_since(dir, from) {
-        Some(files) if files.is_empty() => Diff::default(),
-        Some(files) if files.len() <= MAX_FILES_FOR_HUNKS => diff_range(dir, from, None, &files),
-        _ => diff_range(dir, from, None, &[]),
+        Some(files) if files.is_empty() => d,
+        Some(files) if files.len() <= MAX_FILES_FOR_HUNKS => diff_into(d, dir, from, None, &files),
+        _ => diff_into(d, dir, from, None, &[]),
     }
 }
 
@@ -554,12 +581,10 @@ pub fn compute(
                 pr: w.pr.as_ref().filter(|p| p.state == "open" || p.state == "draft").map(|p| p.number),
                 main: w.main,
                 active: w.active,
-                files: 0,
-                mass_change: false,
-                target: String::new(),
-                base_conflicts: vec![],
-                base_touched: 0,
                 behind: w.behind,
+                ahead: w.ahead,
+                changed_at: w.last_activity.max((w.ahead > 0).then_some(w.head_time)),
+                ..Work::default()
             },
             dir: PathBuf::from(&w.path),
             from_head: None,
@@ -591,12 +616,7 @@ pub fn compute(
                 pr: Some(p.number),
                 main: false,
                 active: false,
-                files: 0,
-                mass_change: false,
-                target: String::new(),
-                base_conflicts: vec![],
-                base_touched: 0,
-                behind: 0,
+                ..Work::default()
             },
             dir: root.to_path_buf(),
             sig: format!("{sha}|{pr_target}"),
@@ -651,7 +671,7 @@ pub fn compute(
                         Some((t, mb)) => {
                             let mut d = match &it.from_head {
                                 Some(h) => diff_range(&it.dir, &mb, Some(h), &[]),
-                                None => diff_checkout(&it.dir, &mb),
+                                None => diff_checkout(Diff::default(), &it.dir, &mb),
                             };
                             d.merge_base = Some(mb);
                             d.target = Some(t);
@@ -668,8 +688,7 @@ pub fn compute(
                         if let Some(u) = gitstate::files(&it.dir, list) {
                             for (k, f) in u.iter().take(MAX_FILES_FOR_HUNKS).enumerate() {
                                 d.files.entry(f.to_string()).or_default();
-                                // Unknown content: hash the path with the worktree, so two never match.
-                                d.added.insert(f.to_string(), hash(&format!("{}:{f}", it.work.id)));
+                                d.added.insert(f.to_string(), untracked(&it.work.id, f));
                                 // The names it uses: an agent's new module stays untracked until it
                                 // commits, and is where it starts using what other work removes.
                                 if k < MAX_UNTRACKED_READ {
@@ -825,48 +844,28 @@ pub fn compute(
     for w in &mut work {
         w.base_conflicts.retain(|p| !outputs.settles(p));
     }
-    let idx: HashMap<&str, usize> = items.iter().enumerate().map(|(i, it)| (it.work.id.as_str(), i)).collect();
-    let mut pairs: BTreeMap<(usize, usize), Vec<FileOverlap>> = BTreeMap::new();
-    for (path, ids) in &in_flight {
-        if ids.len() < 2 || ids.len() > 25 || outputs.settles(path) {
-            continue;
-        }
-        for x in 0..ids.len() {
-            for y in x + 1..ids.len() {
-                let (i, j) = (idx[ids[x].as_str()], idx[ids[y].as_str()]);
-                let (a, b) = (&diffs[i], &diffs[j]);
-                // Work aimed at different branches (a hotfix on main, a feature on develop) meets later, if ever.
-                if a.target != b.target {
-                    continue;
-                }
-                // None: the same change on both (stacked or cherry-picked).
-                let Some(m) = merge::meet(a, b, path, &attributes) else { continue };
-                let mut fo = FileOverlap { path: path.clone(), kind: m.kind, ranges: m.ranges };
-                if fo.kind != "file" && (work[i].base_conflicts.contains(path) || work[j].base_conflicts.contains(path))
-                {
-                    fo.kind = "rebase";
-                }
-                pairs.entry((i.min(j), i.max(j))).or_default().push(fo);
-            }
-        }
-    }
-    let mut overlaps: Vec<Overlap> = pairs
-        .into_iter()
-        .filter(|((i, j), _)| !(diffs[*i].mass || diffs[*j].mass))
-        .map(|((i, j), mut files)| {
-            files.sort_by_key(|f| (matches!(f.kind, "file" | "rebase"), f.path.clone()));
-            let risk = if files.iter().any(FileOverlap::conflicts) { "high" } else { "low" };
-            Overlap { a: items[i].work.id.clone(), b: items[j].work.id.clone(), risk, files }
+    let sides: Vec<pairs::Side> = items
+        .iter()
+        .zip(&work)
+        .zip(&diffs)
+        .map(|((it, work), diff)| pairs::Side {
+            work,
+            dir: &it.dir,
+            commit: it.from_head.as_deref(),
+            sig: &it.sig,
+            diff,
         })
         .collect();
-    overlaps.sort_by_key(|o| {
-        (
-            o.risk != "high",
-            std::cmp::Reverse(o.files.iter().filter(|f| f.conflicts()).count()),
-            std::cmp::Reverse(o.files.len()),
-        )
-    });
-    overlaps.truncate(200);
+    let overlaps = pairs::find(project, &sides, &in_flight, &outputs, &attributes);
+    drop(sides);
+    let counts = pairs::count(&overlaps);
+    for w in &mut work {
+        (w.high, w.low) = counts.get(w.id.as_str()).copied().unwrap_or_default();
+    }
+    drop(counts);
+    let high = overlaps.iter().filter(|o| o.risk == "high").count();
+    let pairs = Pairs { high, low: overlaps.len() - high };
+    let overlaps = pairs::keep_worst(overlaps);
 
     let mass: HashSet<&str> =
         items.iter().zip(&diffs).filter(|(_, d)| d.mass).map(|(it, _)| it.work.id.as_str()).collect();
@@ -901,6 +900,7 @@ pub fn compute(
     ConflictReport {
         base: Some(base.to_string()),
         work,
+        pairs,
         overlaps,
         hotspots,
         regenerated,

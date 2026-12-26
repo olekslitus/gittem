@@ -207,7 +207,11 @@ pub(super) fn in_flight(hub: &Hub, p: &Project, root: &Path, rels: &[String], it
         if same_lines.is_empty() && others.is_empty() {
             continue;
         }
-        let mut parts = same_lines.clone();
+        // Branches stacked on one another each hold the change: a few names say it.
+        let mut parts: Vec<String> = same_lines.iter().take(4).cloned().collect();
+        if same_lines.len() > parts.len() {
+            parts.push(format!("{} more change the same lines", same_lines.len() - parts.len()));
+        }
         if !others.is_empty() {
             parts.push(format!("{} {} it too", some(&others, 3), if others.len() == 1 { "changes" } else { "change" }));
         }

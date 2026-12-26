@@ -937,7 +937,7 @@ Without `paths`: your own work (found from the directory `gm mcp` runs in), the 
 ```json
 {"target":"origin/main",
  "you":{"branch":"feat/retry","target":"origin/main","behind":3,"rebase_conflicts":[],"drops_changes_of_target":{"questions":[],"not_checked":null},
-        "overlaps":[{"with":{"label":"PR #412","kind":"pull_request","pr":412,"branch":"fix/timeouts","agent":null,"active":false},
+        "overlaps":[{"with":{"label":"PR #412","kind":"pull_request","pr":412,"branch":"fix/timeouts","agent":null,"last_change":"2 h ago"},
                      "risk":"high","files":[{"path":"src/client.ts","kind":"lines",…}]}],
         "breaks":[{"you_remove":"parse_v1","used_by":{"label":"PR #415",…},"at":"src/export.py:1"}],
         "both_add":[{"name":"parse_rows","yours_at":"src/rows.py:12","with":{"label":"agent/rows",…},"theirs_at":"src/rows.py:30"}],
@@ -955,7 +955,16 @@ Without `paths`: your own work (found from the directory `gm mcp` runs in), the 
 
 `regenerated_on_merge` lists generated files several change that [`gm generate --merges on`](cli.md#gm-generate) writes again after a merge; it's there only when there are some. `migrations` are [database migrations in the place of another](../guide/in-flight.md#parallel-migrations); `in` is a branch name when the other one has merged already.
 
-With `paths`, `{"target":…, "paths":{"src/client.ts":[…who is changing it…]}}`. While the first pass is still running it returns `{"pending": …}`: try again in a few seconds.
+At most 12 conflicts are listed, the worst first, with 10 files each; `overlaps_more` and `likely_conflicts_total` count the rest. Work that only changes the same files, which git merges, is named under `same_files_only`.
+
+With `paths`, who is changing each one, latest first. Branches stacked on one another hold the same change, so it's listed once, under the branch with the fewest commits, and the others are in `same_change_in`:
+
+```json
+{"target":"origin/main",
+ "paths":{"src/client.ts":[{"file":"src/client.ts","label":"fix/timeouts","agent":"claude","pr":412,"path":"/w/timeouts",
+                            "change":"+14 -3","lines":[[40,52],[88,88]],"last_change":"5 min ago","same_change_in":"fix/timeouts-2"}]}}
+```
+ While the first pass is still running it returns `{"pending": …}`: try again in a few seconds.
 
 ### `github`
 

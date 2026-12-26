@@ -834,7 +834,8 @@ How it compares:
 What it reports:
 
 - `work[]`: each piece of work with its `target` and `base_conflicts`, the files where the target already changed the same lines (rebase now).
-- `overlaps[]`: pairs of work, as `risk: high` (same lines, both add a file differently, or both change a file git can't merge: `whole`) or `low` (different parts of a file). A file where one side already conflicts with its target is marked `rebase`.
+- `pairs`: `{ high, low }`, how many pairs conflict and how many only change the same files. `work[]` has the same two for each piece of work, with `ahead` (its own commits) and `changed_at`.
+- `overlaps[]`: the worst 200 pairs, as `risk: high` (same lines, both add a file differently, or both change a file git can't merge: `whole`) or `low` (different parts of a file). A file where one side already conflicts with its target is marked `rebase`.
 - `hotspots[]`: files three or more pieces of work change. Each comes with advice for its kind: lockfile, changelog, generated, registry, migration or plain file.
 - `in_flight`: path → work, used for "who else is editing this file".
 - `breaks[]`: `{ removes, user, name, defined_in, used_at }`: work (`removes`) that stops defining a name other work (`user`) starts using at `used_at`. Only names of four letters or more the project defines once. A watch's `conflict` event fires for each new one.
@@ -844,7 +845,8 @@ What it reports:
 
 Query parameters:
 
-- `?paths=a,b` answers who is changing those paths.
+- `?paths=a,b` answers who is changing those paths: per change, `added` and `removed` lines, the changed `lines` as in the target, `changed_at`, `ahead`, and `version`, the same for the same change on another branch.
+- `?focus=<work id>` gives `overlaps` of that piece of work only.
 - `?here=<cwd>` adds `you`: the asker's own work and its overlaps.
 
 Each pass is cached per work item and per target diff, and rerun only when a worktree, PR or target moves. The `conflicts` SSE event carries the summary.

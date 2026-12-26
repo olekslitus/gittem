@@ -18,6 +18,9 @@ export interface ConflictWork {
   base_conflicts: string[]
   base_touched: number
   behind: number
+  /** Pairs with other work that conflict, and that only share files; older hubs don't send them. */
+  high?: number
+  low?: number
 }
 
 export interface FileOverlap {
@@ -111,7 +114,10 @@ export interface ConflictReport {
   pending?: boolean
   base: string | null
   work: ConflictWork[]
+  /** The worst pairs; `pairs` counts all of them. */
   overlaps: Overlap[]
+  /** Older hubs don't send it: count `overlaps`. */
+  pairs?: { high: number; low: number }
   hotspots: Hotspot[]
   regenerated?: Regenerated[]
   /** Removals other work starts using; older hubs don't send it. */

@@ -884,8 +884,8 @@ pub fn spawn_conflicts(hub: SharedHub) {
                         "conflicts in {}: {} pieces of work, {} overlaps ({} high) in {} ms",
                         p.id,
                         rep.work.len(),
-                        rep.overlaps.len(),
-                        rep.overlaps.iter().filter(|o| o.risk == "high").count(),
+                        rep.pairs.high + rep.pairs.low,
+                        rep.pairs.high,
                         rep.duration_ms
                     );
                     sigs.insert(p.id.clone(), sig);

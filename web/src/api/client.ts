@@ -380,9 +380,13 @@ export const api = {
     request<Project>(`/api/projects/${q(id)}`, { method: "DELETE" }),
   reindexProject: (id: string) =>
     request<Project>(`/api/projects/${q(id)}/reindex`, { method: "POST" }),
-  conflicts: (project?: string | null) =>
+  /** `focus`: a piece of work, for all its pairs and not only the project's worst. */
+  conflicts: (project?: string | null, focus?: string | null) =>
     request<ConflictReport>(
-      scoped("/api/conflicts", project ?? currentProject)
+      scoped(
+        `/api/conflicts${focus ? `?focus=${q(focus)}` : ""}`,
+        project ?? currentProject
+      )
     ),
   conflictSummary: (project?: string | null) =>
     request<ConflictSummary>(

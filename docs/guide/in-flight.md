@@ -133,21 +133,21 @@ A branch is for an issue when its name says so: `412-fix-login`, `ann/412-fix-lo
 
 A "piece of work" is a worktree (uncommitted edits and untracked files included) or an open pull request whose branch has been fetched. A worktree whose PR is already merged or closed, and that has no new uncommitted changes, is finished and left out. On the monorepo, that removed 17 finished worktrees and dropped "needs a rebase" from 19 to 11.
 
-Every work name links to its worktree or PR. `/conflicts?work=<id>` (what the badges on Worktrees and Pull requests open) narrows the lists to one piece of work.
+Every work name links to its worktree or PR. `/conflicts?work=<id>` (what the badges on Worktrees and Pull requests open) narrows the lists to one piece of work, with all its conflicts; the page itself lists the 200 worst pairs and counts the rest.
 
 ### How prediction works
 
 1. **Per-target diffs.** Each piece of work is compared with the branch it merges into. For a PR that is its base branch. For a worktree it is the long-lived branch it started from most recently (`origin/develop`, `origin/main`, ...). Work aimed at different targets is never paired. Diffs come from `git merge-base` and `git diff -U0`.
 2. **Line shifting.** Each hunk is moved into the target's current line numbers, using the target's own changes since the merge base. Two branches that started at different points therefore compare like with like.
 3. **Overlap.** Two changes conflict when their line ranges overlap or touch (git also conflicts on adjacent lines). Changes to different parts of one file are listed as low risk: they merge cleanly. A file one side renamed is compared under its old name, as git does.
-4. **Hunk hashes.** Each hunk carries a hash of its text. The same edit on both sides, as with a cherry-pick or a stacked PR, doesn't count as a conflict.
+4. **The same change twice.** Each hunk carries a hash of its text. The same edit on both sides, as with a cherry-pick, doesn't count as a conflict. Branches stacked on one another are compared from the commit where they part, as git would merge them.
 5. **Files without lines.** Git can't merge an image, a font or another binary: whoever merges second throws one version away. Two that change one conflict, unless both end with the same content. Files with `-merge` or `merge=binary` in `.gitattributes` count the same way, and files with `merge=union` never conflict.
-6. **Rebase marking. If one side already conflicts with its own target in a file, the overlap in that file is marked `rebase`: rebasing comes first, and it may change the picture.
+6. **Rebase marking.** If one side already conflicts with its own target in a file, the overlap in that file is marked `rebase`: rebasing comes first, and it may change the picture.
 7. **Breaks.** Each diff's removed lines are read for what they define (`def`, `fn`, `fun`, `class`, `function`, `func`, `struct`, top-level `const`, a C function or `#define`, and the like), and its added lines for the names they use. A name one piece of work stops defining and another starts using is a break. Only names of four letters or more that the project defines once count, so a common method name isn't mistaken for another one's; a definition removed and added again was changed or moved, not removed.
 
 Each pass is cached per piece of work and per target diff, and reruns only when a worktree, PR or target moves. A piece of work with more than 1,500 changed files (a rename or a reformat) is listed with its files but not compared line by line.
 
-**Measured** on a large production monorepo with 117 pieces of work (33 worktrees, 84 PRs): a cold pass takes 12 s in the background. Scored against real merges (`git merge-tree` in a throwaway mirror: merge A into the target, then B on top) on 69 PR pairs, pair-level precision is 85% and recall is 100%. File-level: 82% precision, 100% recall. In practice it doesn't miss real conflicts, and about one warning in seven is a pair that would have merged cleanly.
+**Measured** on a large production monorepo with 117 pieces of work (33 worktrees, 84 PRs): a cold pass takes 12 s in the background. Scored against real merges (`git merge-tree` in a throwaway mirror: merge A into the target, then B on top) on 69 PR pairs, pair-level precision is 85% and recall is 100%. File-level: 82% precision, 100% recall. In practice it doesn't miss real conflicts, and about one warning in seven is a pair that would have merged cleanly. On a repository where agents keep 90 pieces of work open, many of them stacked on one another, git finds a conflict in 279 of the 294 pairs named (95%). Files in which one side already conflicts with the target are marked `rebase` and not counted there.
 
 **How to act:**
 - A likely conflict: land the smaller change first, or keep edits out of the shared line ranges.

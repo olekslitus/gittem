@@ -406,8 +406,8 @@ impl Hub {
         let summary = serde_json::json!({
             "project": project,
             "work": rep.work.len(),
-            "overlaps": rep.overlaps.len(),
-            "high": rep.overlaps.iter().filter(|o| o.risk == "high").count(),
+            "overlaps": rep.pairs.high + rep.pairs.low,
+            "high": rep.pairs.high,
             "base_conflicts": rep.work.iter().filter(|w| !w.base_conflicts.is_empty()).count(),
         });
         self.conflicts.lock().unwrap().insert(project.to_string(), Arc::new(rep));

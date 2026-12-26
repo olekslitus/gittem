@@ -24,6 +24,7 @@ mod code;
 mod dispatch;
 mod extensions;
 mod feedback;
+mod conflicts;
 pub(crate) mod http;
 mod protocol;
 mod references;

@@ -45,6 +45,8 @@ pub(super) struct ConflictQ {
     paths: Option<String>,
     /// The asker's working directory: marks its own work and what it collides with.
     here: Option<String>,
+    /// The id of one piece of work: only its pairs in `overlaps`.
+    focus: Option<String>,
     /// Only per-work risk counts (for badges on worktree and pull request lists): a few KB
     /// instead of the whole report.
     #[serde(default)]
@@ -73,18 +75,15 @@ pub(super) async fn conflicts_view(State(hub): State<SharedHub>, Query(q): Query
             .work
             .iter()
             .filter_map(|w| {
-                let mine: Vec<_> = rep.overlaps.iter().filter(|o| o.a == w.id || o.b == w.id).collect();
-                let high = mine.iter().filter(|o| o.risk == "high").count();
                 let breaks = rep.breaks.iter().filter(|b| b.removes == w.id || b.user == w.id).count();
                 let twins = rep.twins.iter().filter(|t| t.a == w.id || t.b == w.id).count();
-                let migrations =
-                    rep.migrations.iter().filter(|c| c.a == w.id || c.b.as_ref() == Some(&w.id)).count();
-                if mine.is_empty() && w.base_conflicts.is_empty() && breaks + twins + migrations == 0 {
+                let migrations = rep.migrations.iter().filter(|c| c.a == w.id || c.b.as_ref() == Some(&w.id)).count();
+                if w.high + w.low == 0 && w.base_conflicts.is_empty() && breaks + twins + migrations == 0 {
                     return None;
                 }
                 Some(json!({
                     "id": w.id, "kind": w.kind, "pr": w.pr, "branch": w.branch,
-                    "high": high, "low": mine.len() - high, "rebase": w.base_conflicts.len(), "breaks": breaks, "twins": twins,
+                    "high": w.high, "low": w.low, "rebase": w.base_conflicts.len(), "breaks": breaks, "twins": twins,
                     "migrations": migrations,
                 }))
             })
@@ -93,6 +92,12 @@ pub(super) async fn conflicts_view(State(hub): State<SharedHub>, Query(q): Query
     }
     let mut v = serde_json::to_value(&*rep).unwrap_or_default();
     v["project"] = json!(p.id);
+    // The worst pairs; `pairs` has how many there are, and `focus` the ones of one piece of work.
+    let of_focus = |o: &&crate::hub::conflicts::Overlap| match q.focus.as_deref() {
+        Some(id) => o.a == id || o.b == id,
+        None => true,
+    };
+    v["overlaps"] = json!(rep.overlaps.iter().filter(of_focus).take(200).collect::<Vec<_>>());
     // Paths are relative to the repo; a worktree asker's cwd maps to its own work item.
     let mine = q.here.as_deref().and_then(|h| {
         rep.work
@@ -122,9 +127,22 @@ pub(super) async fn conflicts_view(State(hub): State<SharedHub>, Query(q): Query
                     .in_flight
                     .iter()
                     .filter(|(f, _)| f.as_str() == path || f.starts_with(&format!("{}/", path.trim_end_matches('/'))))
-                    .flat_map(|(f, ids)| ids.iter().filter(|i| Some(i.as_str()) != me).map(move |i| (f, i)))
-                    .filter_map(|(f, i)| label.get(i.as_str()).map(|w| json!({ "file": f, "id": w.id, "label": w.label, "kind": w.kind, "agent": w.agent, "pr": w.pr, "active": w.active })))
-                    .take(50)
+                    .flat_map(|(f, ids)| {
+                        let others: Vec<String> = ids.iter().filter(|i| Some(i.as_str()) != me).cloned().collect();
+                        crate::hub::conflicts::pairs::changes_to(&p.id, f, &others)
+                            .into_iter()
+                            .map(move |c| (f, c))
+                            .collect::<Vec<_>>()
+                    })
+                    .filter_map(|(f, c)| {
+                        let w = label.get(c.id.as_str())?;
+                        Some(json!({
+                            "file": f, "id": w.id, "label": w.label, "kind": w.kind, "agent": w.agent, "pr": w.pr,
+                            "active": w.active, "changed_at": w.changed_at, "ahead": w.ahead, "added": c.added,
+                            "removed": c.removed, "lines": c.lines, "version": format!("{:x}", c.version),
+                        }))
+                    })
+                    .take(500)
                     .collect();
                 (path.to_string(), json!(others))
             })
@@ -233,8 +251,8 @@ pub(super) async fn attention(State(hub): State<SharedHub>, Query(q): Query<Proj
 
     let conflicts = hub.conflicts_for(&id).map(|r| {
         json!({
-            "high": r.overlaps.iter().filter(|o| o.risk == "high").count(),
-            "low": r.overlaps.iter().filter(|o| o.risk != "high").count(),
+            "high": r.pairs.high,
+            "low": r.pairs.low,
             "rebase": r.work.iter().filter(|w| !w.base_conflicts.is_empty()).count(),
             "hotspots": r.hotspots.len(),
             "breaks": r.breaks.len(),

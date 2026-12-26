@@ -168,6 +168,17 @@ function MigrationRow({
   )
 }
 
+/** How many pairs conflict and how many only share files: the report lists the worst. */
+function pairCounts(r: ConflictReport, focus: string | null) {
+  const of = focus ? r.work.find((w) => w.id === focus) : r.pairs
+  const mine = r.overlaps.filter(
+    (o) => !focus || o.a === focus || o.b === focus
+  )
+  const count = (risk: "high" | "low") =>
+    of?.[risk] ?? mine.filter((o) => o.risk === risk).length
+  return { high: count("high"), low: count("low") }
+}
+
 function Body({
   r,
   tab,
@@ -185,8 +196,8 @@ function Body({
 
   if (tab === "likely") {
     const high = overlaps.filter((o) => o.risk === "high")
-    const low = overlaps.filter((o) => o.risk === "low")
-    if (!high.length && !low.length)
+    const { high: allHigh, low } = pairCounts(r, focus)
+    if (!high.length && !low)
       return (
         <Empty>No two pieces of in-flight work change the same files.</Empty>
       )
@@ -219,14 +230,21 @@ function Body({
           </ul>
         ) : (
           <Empty>
-            Nothing changes the same lines. {low.length} pairs touch the same
+            Nothing changes the same lines. {num(low)} pairs touch the same
             files in different places, which git merges on its own.
           </Empty>
         )}
-        {low.length > 0 && high.length > 0 && (
+        {allHigh > high.length && (
           <p className="text-xs text-muted-foreground">
-            {num(low.length)} more pairs touch the same files in different
-            places; git merges those on its own.
+            The {num(high.length)} worst of {num(allHigh)}.
+            {!focus &&
+              " Open one piece of work under In flight for all of its own."}
+          </p>
+        )}
+        {low > 0 && high.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {num(low)} more pairs touch the same files in different places; git
+            merges those on its own.
           </p>
         )}
       </div>
@@ -528,7 +546,10 @@ export function ConflictsPage() {
   const focus = params.get("work")
   const projectId = useHub(currentProjectId)
   const version = useHub((s) => s.conflictsVersion)
-  const res = useApi(() => api.conflicts(projectId), [projectId, version])
+  const res = useApi(
+    () => api.conflicts(projectId, focus),
+    [projectId, version, focus]
+  )
   const r =
     res.data &&
     !res.data.pending &&
@@ -536,7 +557,7 @@ export function ConflictsPage() {
       ? res.data
       : null
 
-  const high = r?.overlaps.filter((o) => o.risk === "high").length ?? 0
+  const high = r ? pairCounts(r, focus).high : 0
   const rebase = r?.work.filter((w) => w.base_conflicts.length).length ?? 0
   const prs = r?.work.filter((w) => w.kind === "pull_request").length ?? 0
   const breaks =
