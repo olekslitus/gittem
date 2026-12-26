@@ -62,6 +62,8 @@ export interface LedgerEntry {
   ts: number
   session: string | null
   agent: string | null
+  /** A subagent of the session; older hubs don't send it. */
+  subagent?: string | null
   cwd: string | null
   moment: string
   project: string | null

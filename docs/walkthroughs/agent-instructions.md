@@ -181,13 +181,13 @@ gittem context (each item says why it's here):
 
 ```text
 $ gm context ledger --limit 6
-288a09e3  session_start  280 ms    720 ch  where (644 ch)
-288a09e3  read            69 ms    792 ch  note:admin-of-a-linked-worktree-s-git-is-a-file-that (171 ch), …  (+2 already given)
-288a09e3  edit            23 ms    774 ch  users:crates/gm/src/worktree/remove.rs#purge_trash (86 ch), rules:… (352 ch), cochange:… (118 ch)  (+3 already given)
-288a09e3  stop           209 ms   1093 ch  BLOCKED stop-note-state:…:Orphaned (205 ch), …
+288a09e3  shop               session_start  280 ms    720 ch  where (644 ch)
+288a09e3  shop               read            69 ms    792 ch  note:admin-of-a-linked-worktree-s-git-is-a-file-that (171 ch), …  (+2 already given)
+288a09e3  shop               edit            23 ms    774 ch  users:crates/gm/src/worktree/remove.rs#purge_trash (86 ch), rules:… (352 ch), cochange:… (118 ch)  (+3 already given)
+288a09e3  shop               stop           209 ms   1093 ch  BLOCKED stop-note-state:…:Orphaned (205 ch), …
 ```
 
-Each line is a session, a moment, how long the answer took, its size, and each item with its key. `(+3 already given)` counts items left out because the session already had them; `BLOCKED` means the agent was held at stop, here because notes on code it changed need a look. If the instruction files still tell agents something the ledger shows they get anyway, cut it from the files.
+Each line is a session, the folder it asked from (`+` for a subagent), a moment, how long the answer took, its size, and each item with its key. `(+3 already given)` counts items left out because the session already had them; `BLOCKED` means the agent was held at stop, here because notes on code it changed need a look. If the instruction files still tell agents something the ledger shows they get anyway, cut it from the files.
 
 ### 8. Check the MCP servers each agent gets
 

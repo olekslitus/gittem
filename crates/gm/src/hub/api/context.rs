@@ -110,10 +110,12 @@ pub(super) async fn context_answer(
 #[derive(Deserialize)]
 pub(super) struct LedgerQ {
     session: Option<String>,
+    /// Only from this folder: a subagent's worktree.
+    cwd: Option<String>,
     limit: Option<usize>,
 }
 
 pub(super) async fn context_ledger(State(hub): State<SharedHub>, Query(q): Query<LedgerQ>) -> Response {
-    Json(json!({ "entries": hub.context.ledger(q.session.as_deref(), q.limit.unwrap_or(100).clamp(1, 2000)) }))
+    Json(json!({ "entries": hub.context.ledger_in(q.session.as_deref(), q.cwd.as_deref(), q.limit.unwrap_or(100).clamp(1, 2000)) }))
         .into_response()
 }

@@ -262,27 +262,34 @@ pub struct NotesView {
     matchers: Vec<Option<crate::notes::Matcher>>,
 }
 
+/// What one agent of a session was given. Subagents share the session's id and nothing else: what
+/// one was told, the others don't know.
 #[derive(Default)]
-struct Session {
+struct Told {
     /// key → hash of the text given.
     given: HashMap<String, u64>,
+    /// Hints about named code given since the last prompt.
+    turn_hints: usize,
+    /// Hints given about failed commands, by key: once, whatever happens to the agent's context.
+    failed_hints: Vec<(String, String)>,
+}
+
+#[derive(Default)]
+struct Session {
+    /// By subagent; the session's own agent under an empty name.
+    told: HashMap<String, Told>,
     seen_at: u64,
     /// Files the session edited (absolute) → when it last did, ms.
     edited: HashMap<PathBuf, u64>,
     /// When it last started a test command in each checkout, ms. Under an empty path: when it
     /// did where that couldn't be told.
     tests_at: HashMap<PathBuf, u64>,
-    /// Hints about named code given since the session's last prompt.
-    turn_hints: usize,
     /// When the hub first heard of it, ms.
     started_at: u64,
     /// The checkouts it worked in as last looked at: to tell what a shell command changed.
     looks: HashMap<PathBuf, overlap::Look>,
     /// Its commands that failed and haven't passed since.
     failing: Vec<crate::cmdfail::seen::Open>,
-    /// Hints given about failed commands, by key: once in a session, whatever happens to its
-    /// context.
-    failed_hints: Vec<(String, String)>,
     /// Its last test run that said something about a test.
     last_run: Option<crate::testruns::Run>,
     held_back: feedback::HeldBack,
@@ -444,11 +451,17 @@ impl Engine {
     }
 
     pub fn ledger(&self, session: Option<&str>, limit: usize) -> Vec<Value> {
+        self.ledger_in(session, None, limit)
+    }
+
+    /// The same, of what was asked in a folder or below it.
+    pub fn ledger_in(&self, session: Option<&str>, cwd: Option<&str>, limit: usize) -> Vec<Value> {
+        let below = |e: &Value| cwd.is_none_or(|c| e["cwd"].as_str().is_some_and(|d| Path::new(d).starts_with(c)));
         let l = self.ledger.lock().unwrap();
         let mut v: Vec<Value> = l
             .iter()
             .rev()
-            .filter(|e| session.is_none_or(|s| e["session"].as_str() == Some(s)))
+            .filter(|e| session.is_none_or(|s| e["session"].as_str() == Some(s)) && below(e))
             .take(limit)
             .cloned()
             .collect();
@@ -690,33 +703,37 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
         i.text.push_str(reply_path(req.mcp == Some(true)));
     }
 
-    // Once per session, then the budget, in the order the moment put them.
+    // Once per agent, then the budget, in the order the moment put them.
+    let who = req.agent_id.as_deref().unwrap_or("");
     let session = req.session.clone().filter(|s| !s.is_empty());
     {
         let mut sessions = hub.context.sessions.lock().unwrap();
         if let Some(s) = &session {
             if let (true, Some(ss)) = (req.reset, sessions.get_mut(s)) {
                 // What it was told is gone from its context; what it did still happened.
-                ss.given.clear();
-                ss.turn_hints = 0;
+                if let Some(told) = ss.told.get_mut(who) {
+                    told.given.clear();
+                    told.turn_hints = 0;
+                }
             }
             let ss = sessions.entry(s.clone()).or_default();
             ss.seen_at = crate::sysdetect::now_ms();
+            let told = ss.told.entry(who.to_string()).or_default();
             if req.moment == "prompt" {
-                ss.turn_hints = 0;
+                told.turn_hints = 0;
             }
-            items.retain(|i| i.kind != "failed" || !ss.failed_hints.iter().any(|(k, _)| *k == i.key));
+            items.retain(|i| i.kind != "failed" || !told.failed_hints.iter().any(|(k, _)| *k == i.key));
             if !req.repeat {
                 items.retain(|i| !ss.held_back.holds(i));
                 let before = items.len();
-                items.retain(|i| match ss.given.get(&i.key) {
+                items.retain(|i| match told.given.get(&i.key) {
                     Some(_) if is_hint(i) => false,
                     Some(h) => *h != hash(&i.text),
                     None => true,
                 });
                 a.repeated = before - items.len();
                 // A few hints a turn: past that, they cost more attention than they save.
-                let mut room = TURN_HINTS.saturating_sub(ss.turn_hints);
+                let mut room = TURN_HINTS.saturating_sub(told.turn_hints);
                 items.retain(|i| {
                     if !is_hint(i) {
                         return true;
@@ -741,15 +758,15 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
     }
     if let Some(s) = &session {
         let mut sessions = hub.context.sessions.lock().unwrap();
-        let ss = sessions.entry(s.clone()).or_default();
+        let told = sessions.entry(s.clone()).or_default().told.entry(who.to_string()).or_default();
         for i in &a.items {
-            ss.given.insert(i.key.clone(), hash(&i.text));
+            told.given.insert(i.key.clone(), hash(&i.text));
             if i.kind == "failed" {
-                ss.failed_hints.push((i.key.clone(), i.text.clone()));
+                told.failed_hints.push((i.key.clone(), i.text.clone()));
             }
         }
         if !req.repeat {
-            ss.turn_hints += a.items.iter().filter(|i| is_hint(i)).count();
+            told.turn_hints += a.items.iter().filter(|i| is_hint(i)).count();
         }
     }
     a.text = render(&a, req.session.as_deref());
@@ -863,6 +880,7 @@ fn record(hub: &Hub, req: &Request, a: &Answer) {
         "ts": crate::sysdetect::now_ms(),
         "session": req.session,
         "agent": req.agent,
+        "subagent": req.agent_id,
         "cwd": req.cwd,
         "moment": a.moment,
         "project": a.project,
@@ -879,7 +897,8 @@ fn record(hub: &Hub, req: &Request, a: &Answer) {
         return;
     }
     feedback::given(hub, req, a);
-    let line = e.to_string();
+    // One write: hooks of several agents add to the file at the same time.
+    let line = format!("{e}\n");
     {
         let mut l = hub.context.ledger.lock().unwrap();
         l.push(e);
@@ -896,8 +915,11 @@ fn record(hub: &Hub, req: &Request, a: &Answer) {
     {
         tracing::warn!("couldn't rotate the context ledger: {e}");
     }
-    let wrote =
-        std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| writeln!(f, "{line}"));
+    let wrote = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&file)
+        .and_then(|mut f| f.write_all(line.as_bytes()));
     if let Err(e) = wrote {
         tracing::warn!("couldn't add to the context ledger {}: {e}", file.display());
     }

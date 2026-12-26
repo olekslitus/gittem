@@ -81,6 +81,22 @@ fn answers_each_moment_once_per_session() {
     let again = ask("read", Some("src/app.py"), vec![], Some("s1"));
     assert!(again.items.is_empty() && again.repeated == 1, "given once per session: {again:?}");
     assert!(!ask("read", Some("src/app.py"), vec![], Some("s2")).items.is_empty(), "another session gets it");
+    // A subagent has its session's id, and doesn't know what the others were told.
+    let sub = |id: &str| {
+        let r = Request {
+            moment: "read".into(),
+            session: Some("s1".into()),
+            cwd: Some(root.to_string_lossy().into()),
+            path: Some(root.join("src/app.py").to_string_lossy().into_owned()),
+            agent_id: Some(id.into()),
+            ..Default::default()
+        };
+        answer(&hub, &r).items.len()
+    };
+    assert_eq!((sub("a"), sub("a"), sub("b")), (1, 0, 1));
+    let told = hub.context.ledger_in(Some("s1"), Some(&root.to_string_lossy()), 10);
+    assert!(told.iter().any(|e| e["subagent"] == "b"));
+    assert!(hub.context.ledger_in(Some("s1"), Some("/elsewhere"), 10).is_empty());
 
     // A lesson is shown on every file it is about, once a session.
     std::fs::create_dir_all(root.join(crate::notes::DIR)).unwrap();
@@ -96,7 +112,7 @@ fn answers_each_moment_once_per_session() {
     assert!(g.deny.as_deref().is_some_and(|d| d.contains("DO NOT EDIT")), "{g:?}");
     let ed = ask("edited", Some("src/app.py"), vec![Touched { name: "handler".into(), container: None }], None);
     assert!(ed.text.contains("test_app.py"), "{}", ed.text);
-    assert_eq!(hub.context.ledger(Some("s1"), 10).len(), 2);
+    assert_eq!(hub.context.ledger(Some("s1"), 10).len(), 5);
 
     // A compaction forgets what the session was told, not what it edited.
     ask("edited", Some("src/app.py"), vec![], Some("s1"));

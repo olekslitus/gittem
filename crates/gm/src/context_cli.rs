@@ -81,6 +81,9 @@ pub enum Cmd {
     Ledger {
         #[arg(long)]
         session: Option<String>,
+        /// Only what was asked in this folder, such as a subagent's worktree
+        #[arg(long = "in")]
+        dir: Option<std::path::PathBuf>,
         #[arg(long, default_value_t = 30)]
         limit: usize,
         #[arg(long)]
@@ -214,12 +217,16 @@ pub async fn run(cmd: Cmd, hub: String, token_arg: Option<String>) -> anyhow::Re
             }
             Ok(0)
         }
-        Cmd::Ledger { session, limit, json: as_json } => {
+        Cmd::Ledger { session, dir, limit, json: as_json } => {
             let t = token(token_arg).ok_or_else(|| anyhow::anyhow!("no token: pass --token or set GITTEM_TOKEN"))?;
             let c = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
             let mut url = format!("{}/api/context/ledger?limit={limit}", hub.trim_end_matches('/'));
             if let Some(s) = &session {
                 url.push_str(&format!("&session={s}"));
+            }
+            if let Some(d) = &dir {
+                let d = std::path::absolute(d)?;
+                url.push_str(&format!("&cwd={}", crate::mcp::urlencode(&d.to_string_lossy())));
             }
             let r = c.get(url).bearer_auth(&t).send().await.map_err(|e| crate::nohub::explain(&hub, e))?;
             let v: Value = r.json().await?;
@@ -235,8 +242,9 @@ pub async fn run(cmd: Cmd, hub: String, token_arg: Option<String>) -> anyhow::Re
                     .map(|i| format!("{} ({} ch)", i["key"].as_str().unwrap_or(""), i["chars"]))
                     .collect();
                 println!(
-                    "{}  {:<13} {:>4} ms  {:>5} ch  {}{}{}",
+                    "{}  {:<18} {:<13} {:>4} ms  {:>5} ch  {}{}{}",
                     e["session"].as_str().map(|s| &s[..s.len().min(8)]).unwrap_or("-"),
+                    place(e),
                     e["moment"].as_str().unwrap_or(""),
                     e["ms"],
                     e["chars"],
@@ -258,6 +266,15 @@ pub async fn run(cmd: Cmd, hub: String, token_arg: Option<String>) -> anyhow::Re
             Ok(0)
         }
     }
+}
+
+/// Which of a session's agents: the end of the folder it asked from, with a `+` for a subagent.
+fn place(e: &Value) -> String {
+    let dir = e["cwd"].as_str().and_then(|c| Path::new(c).file_name()).map(|n| n.to_string_lossy().into_owned());
+    let dir = dir.unwrap_or_default();
+    let cut = dir.chars().count().saturating_sub(17);
+    let end: String = dir.chars().skip(cut).collect();
+    if e["subagent"].is_string() { format!("+{end}") } else { end }
 }
 
 fn absolute(cwd: &Path, p: &str) -> String {

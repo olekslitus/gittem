@@ -1468,7 +1468,7 @@ The [context engine](../guide/agents.md#context-without-asking) from a shell: in
 gm context install [claude|codex|gemini] [--project] [--remove]
 gm context check [PATH] [--all] [--json]
 gm context show <MOMENT> [--path FILE] [--prompt TEXT] [--command CMD] [--output TEXT] [--json]
-gm context ledger [--session ID] [--limit N] [--json]
+gm context ledger [--session ID] [--in DIR] [--limit N] [--json]
 gm context hook [--agent codex|gemini]   # what the hooks run
 ```
 

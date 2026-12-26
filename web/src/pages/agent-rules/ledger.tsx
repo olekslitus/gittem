@@ -72,6 +72,15 @@ export function LedgerTab() {
                     ? e.path.slice(e.cwd.length + 1)
                     : (e.path ?? "")}
                 </span>
+                {e.cwd && (
+                  <span
+                    className="max-w-40 shrink truncate text-xs text-muted-foreground"
+                    title={`${e.subagent ? "Subagent, in " : "In "}${e.cwd}`}
+                  >
+                    {e.subagent ? "subagent · " : ""}
+                    {e.cwd.split("/").pop()}
+                  </span>
+                )}
                 {(e.deny || e.block) && (
                   <span className="shrink-0 text-xs text-warning">
                     {e.deny ? "denied" : "held the stop"}

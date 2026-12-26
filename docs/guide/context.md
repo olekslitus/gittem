@@ -194,15 +194,15 @@ Every answer to a session, and every answer with something in it, goes to a ledg
 
 ```text
 $ gm context ledger --session 288a09e3-…
-288a09e3  session_start 280 ms  720 ch  where (644 ch)
-288a09e3  prompt        346 ms  1241 ch  sym:crates/gm/src/worktree/remove.rs#purge_trash (187 ch), note:purge-trash-deletion-runs-in-the-background-a-pu (188 ch), note:purge-trash-the-hub-s-upkeep-and-gm-worktree-rm (198 ch), explore:d63484a9f0e02cbb (246 ch)
-288a09e3  read          69 ms  792 ch  note:admin-of-a-linked-worktree-s-git-is-a-file-that (171 ch), note:had-commits-a-branch-made-and-never-committed-to (188 ch), note:worktree-folder-rule (174 ch)  (+2 already given)
-288a09e3  edit          23 ms  774 ch  users:crates/gm/src/worktree/remove.rs#purge_trash (86 ch), rules:crates/gm/src/worktree/remove.rs (352 ch), cochange:crates/gm/src/worktree/remove.rs (118 ch)  (+3 already given)
-288a09e3  edited        260 ms  830 ch  note-state:purge-trash-deletion-runs-in-the-background-a-pu:Orphaned (242 ch), note-state:purge-trash-the-hub-s-upkeep-and-gm-worktree-rm:Changed (432 ch)
-288a09e3  stop          209 ms  1093 ch  BLOCKED stop-note-state:admin-of-a-linked-worktree-s-git-is-a-file-that:Orphaned (205 ch), …
+288a09e3  shop               session_start  280 ms  720 ch  where (644 ch)
+288a09e3  shop               prompt         346 ms  1241 ch  sym:crates/gm/src/worktree/remove.rs#purge_trash (187 ch), note:purge-trash-deletion-runs-in-the-background-a-pu (188 ch), note:purge-trash-the-hub-s-upkeep-and-gm-worktree-rm (198 ch), explore:d63484a9f0e02cbb (246 ch)
+288a09e3  shop               read            69 ms  792 ch  note:admin-of-a-linked-worktree-s-git-is-a-file-that (171 ch), note:had-commits-a-branch-made-and-never-committed-to (188 ch), note:worktree-folder-rule (174 ch)  (+2 already given)
+288a09e3  shop               edit            23 ms  774 ch  users:crates/gm/src/worktree/remove.rs#purge_trash (86 ch), rules:crates/gm/src/worktree/remove.rs (352 ch), cochange:crates/gm/src/worktree/remove.rs (118 ch)  (+3 already given)
+288a09e3  shop               edited         260 ms  830 ch  note-state:purge-trash-deletion-runs-in-the-background-a-pu:Orphaned (242 ch), note-state:purge-trash-the-hub-s-upkeep-and-gm-worktree-rm:Changed (432 ch)
+288a09e3  shop               stop           209 ms  1093 ch  BLOCKED stop-note-state:admin-of-a-linked-worktree-s-git-is-a-file-that:Orphaned (205 ch), …
 ```
 
-`--json` adds each item's reason, the agent and the checkout. In the GUI, **Agents → Agent context → Told** lists the same answers with each item's reason, the tokens they came to, and the stops held and edits refused; click a session to see only its answers. The hub keeps the last 2,000 answers in memory and appends every one to `~/.gittem/context-ledger.jsonl`, which moves to `context-ledger.1.jsonl` at 20 MB.
+The second column is the end of the folder the agent asked from, with a `+` for a subagent: subagents have their session's id, so the folder tells them apart. `--in <folder>` shows only what was asked there. `--json` adds each item's reason, the agent and the checkout. Each subagent is told things on its own: what one was given isn't held back from the next. In the GUI, **Agents → Agent context → Told** lists the same answers with each item's reason, the tokens they came to, and the stops held and edits refused; click a session to see only its answers. The hub keeps the last 2,000 answers in memory and appends every one to `~/.gittem/context-ledger.jsonl`, which moves to `context-ledger.1.jsonl` at 20 MB.
 
 An agent that gets something irrelevant or wrong can [say so](feedback.md): that session doesn't get it again, and you see which kinds of item earn their tokens.
 

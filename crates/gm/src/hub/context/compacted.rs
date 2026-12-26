@@ -30,12 +30,16 @@ pub(super) fn compacted(
     {
         edited_at = edits.values().max().copied().unwrap_or(0);
         edited = newest_first(edits, root);
-        told = ss.given.keys().filter_map(|k| k.strip_prefix("note:").map(String::from)).collect();
+        let agent = ss.told.get(req.agent_id.as_deref().unwrap_or(""));
+        told = agent
+            .into_iter()
+            .flat_map(|t| t.given.keys())
+            .filter_map(|k| k.strip_prefix("note:").map(String::from))
+            .collect();
         // What the agent called irrelevant or wrong isn't said again.
-        hints = ss
-            .failed_hints
-            .iter()
-            .rev()
+        hints = agent
+            .into_iter()
+            .flat_map(|t| t.failed_hints.iter().rev())
             .filter(|(_, t)| !ss.held_back.holds_text(t))
             .take(3)
             .map(|(_, t)| t.clone())

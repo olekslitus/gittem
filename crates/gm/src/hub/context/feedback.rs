@@ -35,7 +35,7 @@ impl Engine {
     pub fn hold_back(&self, session: &str, key: &str, always: bool) -> bool {
         let mut sessions = self.sessions.lock().unwrap();
         let Some(ss) = sessions.get_mut(session) else { return false };
-        let Some(text) = ss.given.get(key).copied() else { return false };
+        let Some(text) = ss.told.values().find_map(|t| t.given.get(key).copied()) else { return false };
         ss.held_back.0.insert(key.to_string(), (!always).then_some(text));
         true
     }
