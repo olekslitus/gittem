@@ -53,6 +53,8 @@ It never adds what an item or a tool said, file contents or command output. The 
 
 Reports that say the same are one, with how often it was said. Mark one done in the GUI, or with `gm feedback done <id>`; it opens again when it is reported again. The [inbox](inbox.md) has one item for all open bugs, under **When you have time**.
 
+What helped isn't work, so it isn't among the open reports: see it under **What helped**, or with `gm feedback list --state helpful --all`. It is kept as a history, with the last 20 times each thing was said.
+
 You can ask an agent to work through them:
 
 ```sh
@@ -78,7 +80,7 @@ tracker = "bookshop/dev-tools"
 
 ## Limits
 
-- A session can make 20 reports. The hub keeps 300; past that, a new one takes the place of one that is done, or of an old opinion. An open bug, request or `wrong` is never dropped for a new one: the new one is refused.
+- A session can make 20 reports. The hub keeps 300; past that, a new one takes the place of one that is done, or of an old `irrelevant`. What helped has room for 300 of its own: no other report takes its place, and past that the one said least often goes. An open bug, request or `wrong` is never dropped for a new one: the new one is refused.
 - A report needs a running hub.
 - What MCP tools answer isn't counted, only what was said about it.
 - Reports aren't shared with teammates' hubs yet.

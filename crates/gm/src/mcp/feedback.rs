@@ -24,8 +24,10 @@ pub(super) async fn feedback(c: &Client, args: &Value) -> anyhow::Result<Value> 
         "report" => {}
         "list" => {
             let here = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
-            let v = c.get(&format!("/feedback?cwd={}", super::urlencode(&here))).await?;
-            return Ok(json!(crate::feedback_cli::render(&v, "open", crate::feedback_cli::FOR_AGENTS)));
+            let state = args["state"].as_str().unwrap_or("open");
+            let q = format!("/feedback?cwd={}&state={}", super::urlencode(&here), super::urlencode(state));
+            let v = c.get(&q).await?;
+            return Ok(json!(crate::feedback_cli::render(&v, state, crate::feedback_cli::FOR_AGENTS)));
         }
         "done" | "reopen" => {
             let ids = args["ids"].as_array().filter(|i| !i.is_empty());

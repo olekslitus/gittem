@@ -35,7 +35,7 @@ pub enum Cmd {
     Helpful(Say),
     /// What was reported, and which kinds of context help. An agent sees its own project's.
     List {
-        /// open, done or all.
+        /// open, done, helpful (what helped, kept for good) or all.
         #[arg(long, default_value = "open")]
         state: String,
         /// Only this project's.

@@ -933,11 +933,11 @@ What agents and people report about gittem ([guide](../guide/feedback.md), [`gm 
 | Method | Path | |
 |---|---|---|
 | POST | `/api/feedback` | Body `{ kind, text, about?, cwd?, session?, version?, calls?: { at, tool, on?, failed? }[] }` → `{ id, count, about, muted, answer }`. `kind` is `bug`, `request`, `irrelevant`, `wrong` or `helpful`; `calls` are the caller's last tool calls, oldest first. `muted` is `always` or `same` (while it says the same) when the item stays away from the session. `400` for an empty text or past the [limits](../guide/feedback.md#limits) |
-| GET | `/api/feedback?state=&project=&cwd=` | `{ note, reports, elsewhere, counts: { since, projects } }`, newest first. `state` is `open` (the default), `done` or `all`; `project`, or the project holding `cwd`, leaves out what was said in others, and `elsewhere` counts it |
+| GET | `/api/feedback?state=&project=&cwd=` | `{ note, reports, elsewhere, counts: { since, projects } }`, newest first. `state` is `open` (the default), `done`, `helpful` (what helped, which the first two leave out) or `all`; `project`, or the project holding `cwd`, leaves out what was said in others, and `elsewhere` counts it |
 | POST | `/api/feedback/done` | Body `{ ids, done }` → `{ note, reports }`. `404` for an unknown id, and nothing is changed then |
 | GET | `/api/feedback/:id/issue` | `{ repo, title, body, url }`: the report as a GitHub issue, and GitHub's page for a new issue filled in with it. Nothing is sent. `403` with an `x-gittem-agent` header |
 
-A report: `{ id, kind, first_at, last_at, count, done_at, done_by, projects, said }`. `said` has the last four times it was made: `{ at, text, agent, session, project, branch, version, about: { what, sort, tool } | null, before: { at, what, why, tool }[] }`. `text` is an agent's words: show it as plain text.
+A report: `{ id, kind, first_at, last_at, count, done_at, done_by, projects, said }`. `said` has the last four times it was made, 20 for `helpful`: `{ at, text, agent, session, project, branch, version, about: { what, sort, tool } | null, before: { at, what, why, tool }[] }`. `text` is an agent's words: show it as plain text.
 
 `counts.projects` maps a project to its kinds of context: `{ kind, tool, label, setting, given, tokens, irrelevant, wrong, helpful }`. `given` and `tokens` are null for a tool.
 

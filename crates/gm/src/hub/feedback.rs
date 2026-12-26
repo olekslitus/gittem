@@ -28,9 +28,11 @@ pub use issue::Draft;
 use super::Hub;
 use crate::sysdetect::now_ms;
 
-/// Reports kept, and for each, the last times it was made.
+/// Reports kept, and for each, the last times it was made. What helped is counted apart and keeps
+/// more of its words: they say what gittem is good for, and wait for nobody.
 const KEEP: usize = 300;
 const KEEP_SAID: usize = 4;
+const KEEP_HELPED: usize = 20;
 /// Reports one session can make.
 const PER_SESSION: usize = 20;
 /// Characters of a report, and of what it is about.
@@ -230,7 +232,9 @@ impl Feedback {
             return Err(format!("this session made {PER_SESSION} reports already; tell the user the rest"));
         }
         let same = g.saved.reports.iter().position(|r| says_the_same(r, kind, &said));
-        if same.is_none() && g.saved.reports.len() >= KEEP && !make_room(&mut g.saved.reports, kind) {
+        let helped = kind == Kind::Helpful;
+        let kept = g.saved.reports.iter().filter(|r| (r.kind == Kind::Helpful) == helped).count();
+        if same.is_none() && kept >= KEEP && !make_room(&mut g.saved.reports, kind) {
             return Err(format!(
                 "{KEEP} reports wait for a person already (`gm feedback list`); tell the user instead"
             ));
@@ -287,7 +291,7 @@ impl Feedback {
                 r.projects.extend(said.project.clone());
             }
             r.said.push(said);
-            if r.said.len() > KEEP_SAID {
+            if r.said.len() > if helped { KEEP_HELPED } else { KEEP_SAID } {
                 r.said.remove(0);
             }
         }
@@ -389,14 +393,19 @@ fn says_the_same(r: &Report, kind: Kind, new: &Said) -> bool {
     }
 }
 
-/// Drop one report for a new one: the oldest that is done, else the oldest opinion when the new
-/// one is more than that. A bug nobody looked at is never dropped.
+/// Drop one report for a new one: the oldest that is done, else the oldest `irrelevant` when the
+/// new one is more than that. A bug nobody looked at is never dropped. What helped only makes room
+/// for what helped: the one said least often goes.
 fn make_room(reports: &mut Vec<Report>, kind: Kind) -> bool {
-    let opinion = |k: Kind| matches!(k, Kind::Irrelevant | Kind::Helpful);
-    let oldest = |keep: &dyn Fn(&Report) -> bool| {
-        reports.iter().enumerate().filter(|(_, r)| keep(r)).min_by_key(|(_, r)| r.last_at).map(|(i, _)| i)
+    let first = |keep: &dyn Fn(&Report) -> bool| {
+        let of = reports.iter().enumerate().filter(|(_, r)| keep(r));
+        of.min_by_key(|(_, r)| (if kind == Kind::Helpful { r.count } else { 0 }, r.last_at)).map(|(i, _)| i)
     };
-    let at = oldest(&|r| r.done_at.is_some()).or_else(|| oldest(&|r| !opinion(kind) && opinion(r.kind)));
+    let at = match kind {
+        Kind::Helpful => first(&|r| r.kind == Kind::Helpful),
+        _ => first(&|r| r.done_at.is_some() && r.kind != Kind::Helpful)
+            .or_else(|| first(&|r| kind != Kind::Irrelevant && r.kind == Kind::Irrelevant)),
+    };
     at.map(|i| reports.remove(i)).is_some()
 }
 

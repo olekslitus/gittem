@@ -619,6 +619,7 @@ fn own_tools() -> Value {
                 "text": { "type": "string" },
                 "about": { "type": "string", "description": "A tool, a command, or part of a context item's reason or path. Default for irrelevant, wrong and helpful: the last thing you were given." },
                 "action": { "type": "string", "enum": ["report", "list", "done", "reopen"], "description": "Default: report. The others are for working through reports, when asked to." },
+                "state": { "type": "string", "enum": ["open", "done", "helpful", "all"], "description": "For list. Default: open." },
                 "ids": { "type": "array", "items": { "type": "string" }, "description": "The reports, for done and reopen." }
             } }
         },

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{checkout_for, err, request_agent};
-use crate::hub::feedback::{Report, Say, draft, say};
+use crate::hub::feedback::{Kind, Report, Say, draft, say};
 use crate::hub::state::SharedHub;
 
 /// Beside every answer that holds reports: whoever reads them may be an agent.
@@ -28,7 +28,7 @@ pub(super) async fn add(State(hub): State<SharedHub>, headers: HeaderMap, Json(q
 
 #[derive(Deserialize, Default)]
 pub(super) struct ListQ {
-    /// open (the default), done or all.
+    /// open (the default), done, helpful or all. What helped waits for nobody: it is in the last two.
     state: Option<String>,
     /// Only what was reported in this project.
     project: Option<String>,
@@ -37,11 +37,9 @@ pub(super) struct ListQ {
 }
 
 pub(super) async fn list(State(hub): State<SharedHub>, Query(q): Query<ListQ>) -> Response {
-    let done = match q.state.as_deref().unwrap_or("open") {
-        "open" => Some(false),
-        "done" => Some(true),
-        "all" => None,
-        s => return err(StatusCode::BAD_REQUEST, format!("unknown state `{s}`: open, done or all")),
+    let state = match q.state.as_deref().unwrap_or("open") {
+        s @ ("open" | "done" | "helpful" | "all") => s.to_string(),
+        s => return err(StatusCode::BAD_REQUEST, format!("unknown state `{s}`: open, done, helpful or all")),
     };
     let named = q.project.filter(|p| !p.is_empty());
     let project = match q.cwd.filter(|c| !c.is_empty()) {
@@ -51,7 +49,11 @@ pub(super) async fn list(State(hub): State<SharedHub>, Query(q): Query<ListQ>) -
         },
         None => named,
     };
-    let keep = |r: &Report| done.is_none_or(|d| r.done_at.is_some() == d);
+    let keep = |r: &Report| match state.as_str() {
+        "all" => true,
+        "helpful" => r.kind == Kind::Helpful,
+        s => r.kind != Kind::Helpful && r.done_at.is_some() == (s == "done"),
+    };
     let reports = hub.feedback.list(project.as_deref(), keep);
     // What the filter leaves out, so an empty list isn't taken for no reports.
     let elsewhere = hub.feedback.list(None, keep).len() - reports.len();

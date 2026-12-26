@@ -1399,7 +1399,7 @@ Say what in gittem was wrong, missing or not relevant, and work through what was
 | `gm feedback irrelevant <text>` | Context, a search result or a notice didn't help. That item isn't given to this session again |
 | `gm feedback wrong <text>` | gittem said something that isn't true |
 | `gm feedback helpful <text>` | Something gittem said helped |
-| `gm feedback list [--state open\|done\|all] [--project <id>] [--all]` | The reports, and what was said of each kind of context. An agent sees its own project's, 20 at a time; `--all` shows every project's |
+| `gm feedback list [--state open\|done\|helpful\|all] [--project <id>] [--all]` | The reports, and what was said of each kind of context. An agent sees its own project's, 20 at a time; `--all` shows every project's. `helpful` lists what helped, which isn't among the open ones |
 | `gm feedback done <id>…` | Mark reports done. One opens again when it is reported again |
 | `gm feedback reopen <id>…` | Take back `done` |
 | `gm feedback issue <id> [--dry-run]` | Show a report as a GitHub issue, then open GitHub's page for a new issue with that text, for you to submit. For people: it refuses to run for an agent. `--dry-run` only shows the text and the link |

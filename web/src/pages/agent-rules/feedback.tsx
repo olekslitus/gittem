@@ -125,14 +125,16 @@ function Row({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {r.kind !== "helpful" && (
-          <Button size="sm" variant="ghost" onClick={onIssue}>
-            Make an issue…
-          </Button>
+          <>
+            <Button size="sm" variant="ghost" onClick={onIssue}>
+              Make an issue…
+            </Button>
+            <Button size="sm" variant="outline" onClick={onDone}>
+              {r.done_at ? <Undo2Icon /> : <CheckIcon />}
+              {r.done_at ? "Reopen" : "Done"}
+            </Button>
+          </>
         )}
-        <Button size="sm" variant="outline" onClick={onDone}>
-          {r.done_at ? <Undo2Icon /> : <CheckIcon />}
-          {r.done_at ? "Reopen" : "Done"}
-        </Button>
       </div>
     </li>
   )
@@ -232,15 +234,28 @@ function Counts({ rows, since }: { rows: FeedbackCount[]; since: number }) {
   )
 }
 
+type State = "open" | "done" | "helpful"
+
+const EMPTY: Record<State, string> = {
+  open: "Nothing to look at",
+  done: "Nothing done",
+  helpful: "Nothing yet",
+}
+
 /** What agents and people say about gittem, and which kinds of context earn their tokens. */
 export function FeedbackTab({ projectId }: { projectId: string | null }) {
   const version = useHub((s) => s.feedbackVersion)
   const res = useApi(() => api.feedback(), [version])
-  const [state, setState] = useState<"open" | "done">("open")
+  const [state, setState] = useState<State>("open")
   const [issue, setIssue] = useState<FeedbackIssue | null>(null)
   const all = res.data?.reports ?? []
-  const open = all.filter((r) => !r.done_at)
-  const shown = state === "open" ? open : all.filter((r) => r.done_at)
+  // What helped is no work to do: it has a list of its own.
+  const by: Record<State, FeedbackReport[]> = {
+    open: all.filter((r) => r.kind !== "helpful" && !r.done_at),
+    done: all.filter((r) => r.kind !== "helpful" && r.done_at),
+    helpful: all.filter((r) => r.kind === "helpful"),
+  }
+  const shown = by[state]
   const counts = res.data?.counts
   const rows = (projectId && counts?.projects[projectId]) || []
 
@@ -267,22 +282,17 @@ export function FeedbackTab({ projectId }: { projectId: string | null }) {
           >
             Reports from all projects
           </SectionTitle>
-          <Tabs
-            value={state}
-            onValueChange={(v) => setState(v === "done" ? "done" : "open")}
-          >
+          <Tabs value={state} onValueChange={(v) => setState(v as State)}>
             <TabsList>
-              <TabsTrigger value="open">Open · {open.length}</TabsTrigger>
-              <TabsTrigger value="done">
-                Done · {all.length - open.length}
+              <TabsTrigger value="open">Open · {by.open.length}</TabsTrigger>
+              <TabsTrigger value="done">Done · {by.done.length}</TabsTrigger>
+              <TabsTrigger value="helpful">
+                What helped · {by.helpful.length}
               </TabsTrigger>
             </TabsList>
           </Tabs>
           {shown.length === 0 ? (
-            <EmptyState
-              icon={MegaphoneIcon}
-              title={state === "open" ? "Nothing to look at" : "Nothing done"}
-            >
+            <EmptyState icon={MegaphoneIcon} title={EMPTY[state]}>
               Agents say here what in gittem didn't work, was missing or didn't
               help. You can too: <Mono>gm feedback bug "…"</Mono>
             </EmptyState>

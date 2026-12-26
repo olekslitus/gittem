@@ -64,6 +64,18 @@ fn a_looping_agent_cant_fill_the_disk() {
     // A report that is done makes room.
     f.set_done(&[all[0].id.clone()], true, None).unwrap();
     assert!(f.add(Kind::Bug, said("one more thing broke today", "new", None), "new").is_ok());
+    // What helped has its own room, and none of it goes for a bug.
+    let good = f.add(Kind::Helpful, said("it named the failing test", "g0", Some("ci:a")), "g0").unwrap();
+    for n in 1..30 {
+        let s = format!("g{n}");
+        f.add(Kind::Helpful, said(&format!("time {n}"), &s, Some("ci:a")), &s).unwrap();
+    }
+    f.set_done(std::slice::from_ref(&good.id), true, None).unwrap();
+    f.set_done(&[all[1].id.clone()], true, None).unwrap();
+    assert!(f.add(Kind::Bug, said("and another thing broke since", "new", None), "new").is_ok());
+    let kept = f.list(None, |r| r.kind == Kind::Helpful);
+    assert_eq!((kept[0].count, kept[0].said.len()), (30, KEEP_HELPED));
+    assert_eq!(f.list(None, |r| r.kind != Kind::Helpful).len(), KEEP);
     // Calling one item irrelevant twice counts once.
     let g = Feedback::default();
     for t in ["no", "still no"] {
