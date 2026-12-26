@@ -385,7 +385,7 @@ pub(crate) fn affected_tests(
         }
     }
     let status = child.wait()?;
-    let code = status.code().unwrap_or(1);
+    let code = crate::secrets::exit_code(status);
     eprintln!("gm test: exit {code} after {:.1}s", t0.elapsed().as_secs_f64());
     if impact::found_none(&String::from_utf8_lossy(&kept)) {
         let runs: Vec<_> = report.plan.iter().filter(|p| p.command.contains("--passWithNoTests")).collect();

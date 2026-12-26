@@ -28,13 +28,13 @@ pub async fn run(dir: Option<PathBuf>, command: &[String]) -> Result<i32> {
     let mut stop = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let mut child = c.spawn().with_context(|| format!("starting {program}"))?;
     #[cfg(not(unix))]
-    return Ok(child.wait().await?.code().unwrap_or(1));
+    return Ok(crate::secrets::exit_code(child.wait().await?));
     #[cfg(unix)]
     {
         let mut look = tokio::time::interval(Duration::from_millis(500));
         loop {
             tokio::select! {
-                done = child.wait() => return Ok(done?.code().unwrap_or(1)),
+                done = child.wait() => return Ok(crate::secrets::exit_code(done?)),
                 _ = stop.recv() => break,
                 _ = look.tick() => {
                     // SAFETY: as above. A dead parent's children get another one.

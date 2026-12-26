@@ -459,7 +459,7 @@ pub async fn run(h: &Hub, inputs: &[String], outputs: &[String], env: &[String],
     let t1 = Instant::now();
     let status = std::process::Command::new("sh").arg("-c").arg(command).status()?;
     let ms = t1.elapsed().as_millis() as u64;
-    let code = status.code().unwrap_or(1);
+    let code = crate::secrets::exit_code(status);
     if code != 0 {
         eprintln!("gm cache: the command failed (exit {code}); nothing stored");
         return Ok(code);
