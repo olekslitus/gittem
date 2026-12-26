@@ -422,10 +422,39 @@ pub fn fill_text(root: &Path, diags: &mut [Diag]) {
     for d in diags.iter_mut() {
         let lines = cache.entry(d.path.clone()).or_insert_with(|| {
             std::fs::read_to_string(root.join(&d.path))
-                .map(|s| s.lines().map(|l| l.trim().to_string()).collect())
+                .map(|s| s.lines().map(|l| l.trim_end().to_string()).collect())
                 .unwrap_or_default()
         });
-        d.text = lines.get(d.line.wrapping_sub(1)).cloned().unwrap_or_default();
+        d.text = lines.get(d.line.wrapping_sub(1)).map(|l| around(l, d.col).to_string()).unwrap_or_default();
+    }
+}
+
+    #[test]
+    fn a_finding_in_a_bundled_file_keeps_a_part_of_its_line() {
+        let dir = std::env::temp_dir().join(format!("gm-longline-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let long = "var é=1;".repeat(80_000);
+        std::fs::write(dir.join("bundle.js"), format!("  short();\n{long}\n")).unwrap();
+        let mut all: Vec<Diag> = (0..2_000).map(|i| d("tsc", "bundle.js", 2, "", &format!("{i}"))).collect();
+        for (i, x) in all.iter_mut().enumerate() {
+            x.col = i * 300;
+        }
+        all.push(d("tsc", "bundle.js", 1, "", "short"));
+        fill_text(&dir, &mut all);
+        assert_eq!(all.pop().unwrap().text, "short();");
+        assert!(all.iter().all(|x| !x.text.is_empty() || x.col > long.len()), "a part of it");
+        assert!(all.iter().all(|x| x.text.len() <= LONG_LINE));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+/// A line longer than this is generated or minified.
+const LONG_LINE: usize = 400;
+
+/// The line, or of a long one the part around `col`: a checker finds tens of thousands of things
+/// in one line of a bundled file, and each finding keeps its text.
+fn around(line: &str, col: usize) -> &str {
+    if line.trim().len() <= LONG_LINE {
+        return line.trim();
     }
 }
 
