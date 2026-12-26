@@ -317,7 +317,8 @@ mod tests {
         building.lock().unwrap();
         assert_eq!(shrink(&d, |_| 0), 200);
         assert!(!at("shop/shared/root/debug").exists() && at("till/shared/root/debug/deps/lib").exists());
-        drop(building);
+        // Not only dropped: a program another test starts just then has a copy of it for a moment.
+        building.unlock().unwrap();
         assert_eq!(shrink(&d, |_| 0), 100);
         std::fs::remove_dir_all(&d).unwrap();
     }
