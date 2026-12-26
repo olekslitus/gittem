@@ -133,6 +133,15 @@ pub(super) async fn set_memory(
     memory(State(hub)).await
 }
 
+/// Heavy work on this machine: what has its turn, and what waits for one.
+pub(super) async fn turns() -> Response {
+    let read = || crate::turns::view(&crate::turns::dir(), crate::turns::at_once());
+    match tokio::task::spawn_blocking(read).await {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
 fn yes() -> bool {
     true
 }

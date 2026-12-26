@@ -113,6 +113,7 @@ Each section is read on its own by the commands that use it, and ignored by the 
 | [`[release]`](#release) | `gm changelog release` | error | the command stops with an error |
 | [`[context]`](#context) | the context engine (agent hooks, `gm context`) | named, not used | defaults, and it says so |
 | [`[feedback]`](#feedback) | `gm feedback issue`, the Feedback tab | named, not used | gittem's own tracker |
+| [`[heavy]`](#heavy) | the agents' hooks, `gm verify` | named, not used | nothing counts as listed, and it says so |
 | [`[verify]`](#verify) | `gm verify`, `verify` | error | nothing is planned or run, and the answer says why |
 | [`[ci]`](#ci) | `gm ci check`, `gm ci verified`, `ci` | error | no exception applies, CI skips nothing, and the answer says so |
 | [`[ready]`](#ready) | `gm wait --until ready`, `ready` and `not_ready` events | error | defaults, and the readiness summary says why |
@@ -174,6 +175,10 @@ shortlist = 5
 [test.commands]
 web = "pnpm --filter web exec vitest run {tests}"
 "." = "uv run pytest -q {tests}"
+
+[heavy]
+cpu = ["cargo build --release*", "pnpm build"]
+memory = ["pnpm e2e*"]
 
 [verify]
 undecided_jobs = "run"
@@ -319,6 +324,15 @@ Where a [report about gittem](../guide/feedback.md#make-an-issue-of-one) goes wh
 | Key | Values | Default | Meaning |
 |---|---|---|---|
 | `tracker` | `owner/repo` | `picolayer/gittem` | The repository on github.com whose page for a new issue opens. Read from the project's main checkout; the person sees its name before the page opens. Anything else than `owner/repo` is an error |
+
+### heavy
+
+Commands that wait for [their turn on the machine](../guide/heavy-work.md). Patterns where `*` stands for anything, compared with each simple command of a line, without `nice`, `timeout` or `sh -c` around it.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `cpu` | list of patterns | none | Builds and test suites that keep the cores busy |
+| `memory` | list of patterns | none | What fills the memory: two never run at once |
 
 ### verify
 
@@ -904,6 +918,7 @@ How much memory the hub may use, the resources gittem may start for agents' comm
 |---|---|---|---|
 | `hub.memory` | `"auto"`, a size (`"800 MB"`, `"2 GB"`) or a part of the machine's memory (`"10%"`) | `"auto"` | How much memory the hub may use. `auto`: an eighth of the machine's memory, 512 MB at least and 1 GB at most. The least you can set is 256 MB. [What more or less changes](../guide/system.md#memory) |
 | `resources.idle_minutes` | number | `15` | How long a session may go without using a resource before its lease ends |
+| `resources.heavy_at_once` | number | one for every 10 cores, at least 1 | How many [heavy jobs](../guide/heavy-work.md) run at once. `0`: none waits |
 | `resources.<name>` | table | the built-in ones found installed (`docker`, `podman`) | A change to a built-in resource, or a resource of your own |
 
 Each resource:

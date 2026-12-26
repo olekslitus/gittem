@@ -33,6 +33,7 @@ mod spare;
 pub mod steps;
 mod template;
 
+use crate::flock::lock;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -92,32 +93,6 @@ pub fn valid_branch_name(b: &str) -> bool {
         || b.contains("@{")
         || b.chars().any(|c| c.is_ascii_control() || matches!(c, ' ' | '~' | '^' | ':' | '?' | '*' | '[' | '\\'))
         || b.split('/').any(|c| c.starts_with('.') || c.ends_with(".lock")))
-}
-
-/// An advisory lock on a file; dropped when the process lets go or dies.
-struct Lock {
-    file: std::fs::File,
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        use std::os::unix::io::AsRawFd;
-        // Not only by closing the file: a program another thread is starting right now has it open
-        // too for a moment, and the lock would seem held until then.
-        // SAFETY: a system call on a file that is open here.
-        unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
-    }
-}
-
-fn lock(path: &Path, exclusive: bool, wait: bool) -> Option<Lock> {
-    use std::os::unix::io::AsRawFd;
-    let _ = std::fs::create_dir_all(path.parent()?);
-    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).ok()?;
-    let mut op = if exclusive { libc::LOCK_EX } else { libc::LOCK_SH };
-    if !wait {
-        op |= libc::LOCK_NB;
-    }
-    (unsafe { libc::flock(f.as_raw_fd(), op) } == 0).then_some(Lock { file: f })
 }
 
 /// [`write_json`] for records whose loss doesn't stop the operation: a failure is logged.

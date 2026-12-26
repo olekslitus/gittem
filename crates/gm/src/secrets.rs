@@ -49,7 +49,7 @@ pub use approval::{ask_call, decide, requests};
 pub use audit::read_audit;
 pub use cli::{Cmd, cli};
 pub use command::exit_code;
-pub use env::{KEPT_OUTPUT, RunArgs, run, stored_values, without_values};
+pub use env::{KEPT_OUTPUT, RunArgs, glob_match, run, stored_values, without_values};
 pub use harness::{protect_from_agents, protects, stop_protecting};
 pub use redact::Redactor;
 pub use store::{dir, keystore, read_meta};
@@ -355,6 +355,11 @@ fn reviewed_policy(root: &Path) -> Result<Option<(String, String)>> {
 /// Whether a person trusted this text for agents (`gm secrets trust`).
 pub fn is_trusted(root: &Path, text: &str) -> bool {
     trusted_hash(root).as_deref() == Some(&hash(text))
+}
+
+/// Whether the project has secrets settings, here or on the default branch.
+fn has_policy(root: &Path) -> bool {
+    !matches!(working_policy(root), Ok(None)) || !matches!(reviewed_policy(root), Ok(None))
 }
 
 pub fn load_policy(root: &Path, agent: bool) -> Result<(Policy, PolicyFrom)> {

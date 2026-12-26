@@ -438,8 +438,14 @@ fn fire_inner(hub: &super::state::Hub, mut e: Event, only: Option<&str>) {
             "export GITTEM_EVENT_KIND={} GITTEM_PR={} GITTEM_EVENT_SEQ={} GITTEM_EVENT_B64={}; {}",
             event.kind, pr, event.seq, b64, cmd
         );
-        match hub.create_job(full, &node, None, Some(&event.project), None, super::state::JobWho { agent, stage: None })
-        {
+        match hub.create_job(
+            full,
+            &node,
+            None,
+            Some(&event.project),
+            None,
+            super::state::JobWho { agent, ..Default::default() },
+        ) {
             Ok(j) => event.jobs.push(j.id),
             Err(err) => tracing::warn!("watch wake job failed to start: {err}"),
         }

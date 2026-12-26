@@ -18,6 +18,7 @@ import type { Resource, ResourceLease } from "@/api/types"
 import { useApi } from "@/api/use-api"
 import { BuildCachesSection } from "@/components/app/build-caches"
 import { CopyBlock } from "@/components/app/copy"
+import { HeavyWorkSection } from "@/components/app/heavy-work"
 import {
   DocsLink,
   EmptyState,
@@ -347,6 +348,8 @@ export function ResourcesPage() {
           <ResourceCard key={r.name} r={r} onDone={res.reload} />
         ))}
       </div>
+
+      <HeavyWorkSection />
 
       <BuildCachesSection version={version} />
 

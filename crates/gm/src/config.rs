@@ -297,7 +297,7 @@ fn shaped(t: &toml::Table, s: Section) -> Option<String> {
             let mut m = Mapping::new();
             let mut each = Mapping::new();
             for (k, v) in own("resources").unwrap_or_default() {
-                if k.as_str() == Some("idle_minutes") {
+                if matches!(k.as_str(), Some("idle_minutes" | "heavy_at_once")) {
                     m.insert(k, v)
                 } else {
                     each.insert(k, v)

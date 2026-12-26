@@ -159,7 +159,7 @@ pub(super) fn glob(pat: &str) -> Result<globset::Glob, globset::Error> {
 }
 
 /// `Policy::parse` refuses a pattern that isn't one.
-pub(super) fn glob_match(pat: &str, s: &str) -> bool {
+pub fn glob_match(pat: &str, s: &str) -> bool {
     glob(pat).is_ok_and(|g| g.compile_matcher().is_match(s))
 }
 
@@ -186,6 +186,14 @@ pub struct RunArgs {
     /// E.g. gm run --env-file .env.local -- pnpm dev
     #[arg(long, value_name = "PATH", num_args = 0..=1)]
     env_file: Option<Option<PathBuf>>,
+    /// Heavy work, such as a full build: wait until it's this command's turn on the machine, so
+    /// that several at once don't slow each other down. `memory`: never two of those at once.
+    /// Works in projects without secrets too. E.g. gm run --heavy cpu -- cargo build --release
+    #[arg(long, value_name = "KIND")]
+    heavy: Option<crate::turns::Kind>,
+    /// With --heavy: give the command none of the project's secrets.
+    #[arg(long, requires = "heavy", conflicts_with_all = ["stage", "ask", "only", "env_file"])]
+    no_secrets: bool,
     #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
     command: Vec<String>,
 }
@@ -253,7 +261,12 @@ pub(super) fn narrow(set: &mut Given, only: &[String], stage: &str) -> Result<()
 /// Run a command with the stage's secrets in its environment, or `only` some of them. Agents: only
 /// stages and commands the reviewed policy allows, denied names left out, output redacted.
 pub fn run(root: &Path, args: &RunArgs) -> Result<i32> {
-    let RunArgs { stage, redact, ask: wanted, only, env_file, command: cmd } = args;
+    let RunArgs { stage, redact, ask: wanted, only, env_file, heavy, no_secrets: none, command: cmd } = args;
+    if let Some(kind) = heavy
+        && (*none || !super::has_policy(root))
+    {
+        return super::command::in_turn(cmd, &no_values(root, &stored_stages(root), cmd), *kind);
+    }
     let agent = detect_agent();
     let (p, from) = match load_policy(root, agent.is_some()) {
         Ok(x) => x,
@@ -314,6 +327,11 @@ pub fn run(root: &Path, args: &RunArgs) -> Result<i32> {
     }
     let kept = std::env::var_os(KEPT_OUTPUT).is_some_and(|v| !v.is_empty());
     let redact = *redact || agent.is_some() || kept;
+    // Before anything is opened for the command: it may wait for a while.
+    let turn = match heavy {
+        Some(kind) => super::command::turn(&line, &cwd, *kind)?,
+        None => None,
+    };
     // Before anything runs: a proxy that can't start must not leave the command with less.
     let proxy = if protected.is_empty() { None } else { Some(Proxy::start(root, &agent, &stage, &protected)?) };
     let serving = if databases.is_empty() { None } else { Some(Databases::start(root, &agent, &stage, &databases)?) };
@@ -382,12 +400,17 @@ pub fn run(root: &Path, args: &RunArgs) -> Result<i32> {
     } else {
         crate::build_cache::without(&mut c);
     }
-    if !redact && file.is_none() && proxy.is_none() && serving.is_none() {
+    if turn.is_some() {
+        c.env(crate::turns::IN_TURN, "1");
+    }
+    // gm stays for a turn: it is given back when the command ends.
+    if !redact && file.is_none() && proxy.is_none() && serving.is_none() && turn.is_none() {
         return Err(command::replace(c)).with_context(|| format!("running {prog}"));
     }
     if redact {
         c.stdout(Stdio::piped()).stderr(Stdio::piped());
     }
+    let began = std::time::Instant::now();
     let mut running = command::start(&mut c)?;
     let red = Arc::new(Redactor::new(&with_values(items, &protected, &databases)));
     let out = running.child.stdout.take().map(|o| {
@@ -401,6 +424,9 @@ pub fn run(root: &Path, args: &RunArgs) -> Result<i32> {
     }
     // Before gm ends: it may end by a signal, which cleans nothing up.
     drop((file, proxy, serving));
+    if let (Some(t), Some(kind)) = (turn, heavy) {
+        command::turn_ends(t, &line, &cwd, *kind, began, st);
+    }
     if let Some(sig) = running.ended_by(st) {
         command::end_with(sig);
     }

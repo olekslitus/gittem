@@ -78,6 +78,9 @@ pub enum HubMsg {
         /// Run the command with this stage's secrets (`gm run --stage`).
         #[serde(default)]
         stage: Option<String>,
+        /// Heavy work, which waits for its turn on the node (`gm run --heavy`).
+        #[serde(default)]
+        heavy: Option<crate::turns::Kind>,
         /// The project's repo id, which keys the secrets store (snapshots have no git remote).
         #[serde(default)]
         repo: Option<String>,

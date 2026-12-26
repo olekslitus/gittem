@@ -121,3 +121,26 @@ export type SettingsFiles = {
   /** The person's own, on this machine. */
   user: { file: string; exists: boolean; old: string[]; problems: string[] }
 }
+
+/** A build or test suite that has its turn on this machine, or waits for one. */
+export interface HeavyJob {
+  number: number
+  command: string
+  cwd: string
+  /** null: a person. */
+  agent: string | null
+  kind: "cpu" | "memory"
+  since: number
+  /** When its turn came; null while it waits. */
+  started: number | null
+  /** How long it usually takes, ms. */
+  expected: number | null
+}
+
+export interface HeavyWork {
+  /** 0: nothing waits. */
+  at_once: number
+  running: HeavyJob[]
+  waiting: HeavyJob[]
+  text: string
+}

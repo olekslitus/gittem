@@ -1030,6 +1030,7 @@ Run a command with the project's secrets as environment variables: the stage's s
 
 ```
 gm run [--stage <S>] [--redact] [--ask <NAME>]... [--only <NAME>]... -- <command> [args...]
+gm run --heavy cpu|memory [--no-secrets] -- <command> [args...]
 ```
 
 | Flag | Meaning |
@@ -1041,6 +1042,10 @@ gm run [--stage <S>] [--redact] [--ask <NAME>]... [--only <NAME>]... -- <command
 | `--env-file [<PATH>]` | Also put the variables in a file only you can read, outside the repository, for programs that read only files. `GITTEM_ENV_FILE` says where it is, and `<PATH>` becomes a link to it. Both are removed when the command ends, also if gm is killed. Without a path, put `--` before the command. See [the guide](../guide/secrets.md#programs-that-only-read-a-file) |
 
 For agents, `gm run` uses the policy as merged on the default branch. It refuses stages outside `agents.stages` and commands outside `agents.commands`, leaves out names matching `agents.deny`, and logs every use. The command also gets `GITTEM_SECRETS_STAGE`. A database under `secrets.agents.databases` is reached through gm, on a port of this machine. Names under `secrets.agents.proxy` hold a placeholder, and the command gets `HTTPS_PROXY` and certificate variables (`SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS` and others) for gm's [secrets proxy](../guide/secrets.md#protected-secrets-use-an-api-key-without-having-it).
+
+### Heavy work
+
+`--heavy cpu` waits until it's the command's [turn on this machine](../guide/heavy-work.md), so that builds and test suites don't slow each other down. `--heavy memory` never runs beside another of its kind. What it waits for goes to stderr. It works in projects without secrets too; with `--no-secrets` the command gets none of the project's. The command also gets `GITTEM_TURN`, and heavy work it starts doesn't wait again.
 
 ## `gm ext`
 
@@ -1091,9 +1096,12 @@ gm resources need NAME [--wait SECS]  start it if it isn't running, and wait unt
 gm resources start NAME               start it now; gittem stops it again when no session uses it
 gm resources stop NAME                stop it now, whoever started it
 gm resources memory [SETTING]         what the hub may use of this machine's memory, or set it
+gm resources turns                    heavy work on this machine: what runs, and what waits for its turn
 ```
 
 `memory` takes `auto`, a size (`2GB`) or a part of the machine's memory (`10%`), and counts from then on, without a restart. Only a person can change it; agents can read it. See [memory](../guide/system.md#memory).
+
+`turns` shows the queue of [heavy work](../guide/heavy-work.md). It reads this machine's, without a hub.
 
 `need` exits 0 once the resource is ready and 1 if it isn't ready within `--wait`. Agents run it when their hook refused a command because the engine was still starting.
 

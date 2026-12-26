@@ -36,6 +36,32 @@ fn needs(cmd: &str) -> Vec<crate::resources::Need> {
     crate::resources::needs(cmd, &cfg)
 }
 
+/// Heavy work that would run beside other heavy work: how to run it in its turn. What the project
+/// lists always goes through the queue, so that the others see it.
+pub(super) fn in_turn(cwd: &std::path::Path, cmd: &str) -> Option<String> {
+    let (dir, n) = (crate::turns::dir(), crate::turns::at_once());
+    if n == 0 {
+        return None;
+    }
+    let root = crate::up::git_root(cwd)?;
+    let h = crate::turns::heavy(&dir, &root, cmd)?;
+    let now = crate::turns::view(&dir, n);
+    let busy = now.running.len() + now.waiting.len() >= n;
+    (h.listed || busy).then(|| refusal(&h, busy, cmd))
+}
+
+fn refusal(h: &crate::turns::Heavy, busy: bool, cmd: &str) -> String {
+    let why = if h.listed { "the project lists it under `[heavy]`" } else { "it took a while before" };
+    let others =
+        if busy { "Other heavy work runs on this machine now, and both would take longer at once. " } else { "" };
+    format!(
+        "`{}` is heavy work ({why}). {others}Run it in its turn, in the background if you have something else to do meanwhile: gm run --heavy {} --no-secrets -- sh -c {}",
+        h.command,
+        h.kind.name(),
+        crate::impact::shell_quote(cmd)
+    )
+}
+
 /// Before the command: a refusal while what it needs is still starting, and what to tell the agent.
 pub(super) async fn before(hub: &str, token: &str, d: Dialect, v: &Value, cmd: &str) -> (Option<String>, Vec<String>) {
     let (mut deny, mut notes) = (None, Vec::new());

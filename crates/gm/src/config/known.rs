@@ -76,6 +76,7 @@ pub(super) const REPO: Keys = &[
             ("shortlist", Number),
         ]),
     ),
+    ("heavy", Table(&[("cpu", Texts), ("memory", Texts)])),
     ("verify", Table(&[("undecided_jobs", One(&["run", "skip"])), ("side_effects", Patterns), ("services", Switch)])),
     (
         "ready",

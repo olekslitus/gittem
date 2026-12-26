@@ -34,7 +34,7 @@ fn of(load: f64, cores: u32) -> Option<Overload> {
 }
 
 /// All of the machine's: the load is the whole machine's too, also in a container that gets less.
-fn cores() -> u32 {
+pub fn cores() -> u32 {
     #[cfg(unix)]
     // SAFETY: asks for a number.
     if let Ok(n @ 1..) = u32::try_from(unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) }) {

@@ -205,6 +205,7 @@ const CASES: &[(&str, &str, &str, &str)] = &[
     ("branches", "fetch = false", "fetch = 'no'", "`branches.fetch` takes true or false, not `no`"),
     ("context", "hints = 'exact'", "hints = 'exat'", "takes `default` or `exact` or `off`"),
     ("test", "commands = { web = 'x' }", "comands = { web = 'x' }", "did you mean `commands`?"),
+    ("heavy", "cpu = ['make']", "cpus = ['make']", "did you mean `cpu`?"),
     ("verify", "side_effects = ['seed']", "side_effect = ['seed']", "did you mean `side_effects`?"),
     ("verify", "side_effects = ['seed']", "side_effects = ['see[d']", "isn't a regular expression"),
     ("ready", "checks = 'all'", "cheks = 'all'", "did you mean `checks`?"),

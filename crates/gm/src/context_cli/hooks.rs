@@ -490,9 +490,15 @@ pub(super) async fn hook(hub: &str, token: Option<String>, d: Dialect) -> i32 {
         answer(hub, token, d, &v, &a).await
     };
     let needs = async {
-        let (Some(token), Some(cmd)) = (token.as_deref(), super::needs::shell_command(&v)) else {
-            return (None, Vec::new());
-        };
+        let Some(cmd) = super::needs::shell_command(&v) else { return (None, Vec::new()) };
+        // The machine's queue needs no hub.
+        if matches!(event, "PreToolUse" | "BeforeTool")
+            && let Some(cwd) = v["cwd"].as_str()
+            && let Some(refused) = super::needs::in_turn(std::path::Path::new(cwd), &cmd)
+        {
+            return (Some(refused), Vec::new());
+        }
+        let Some(token) = token.as_deref() else { return (None, Vec::new()) };
         match event {
             "PreToolUse" | "BeforeTool" => super::needs::before(hub, token, d, &v, &cmd).await,
             "PostToolUse" | "PostToolUseFailure" | "AfterTool" => {

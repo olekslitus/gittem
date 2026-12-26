@@ -70,6 +70,7 @@ import type {
   ExtensionsView,
   ResourcesView,
   SettingsFiles,
+  HeavyWork,
   HubMemory,
   ReadyView,
   DiagnosticsState,
@@ -631,6 +632,7 @@ export const api = {
       method: "DELETE",
     }),
   resources: () => request<ResourcesView>("/api/resources"),
+  turns: () => request<HeavyWork>("/api/turns"),
   settingsFiles: () => request<SettingsFiles>(scoped("/api/config")),
   memory: () => request<HubMemory>("/api/memory"),
   setMemory: (memory: string) =>

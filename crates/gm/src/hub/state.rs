@@ -147,6 +147,8 @@ pub struct JobWho {
     /// The agent that asked (None: a person).
     pub agent: Option<String>,
     pub stage: Option<String>,
+    /// Heavy work: it waits for its turn on the node.
+    pub heavy: Option<crate::turns::Kind>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -766,6 +768,7 @@ impl Hub {
             project: job.project.clone(),
             agent: job.agent.clone(),
             stage: job.stage.clone(),
+            heavy: who.heavy,
             repo,
         });
         self.emit("job", &job);

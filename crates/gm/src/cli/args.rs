@@ -56,6 +56,8 @@ pub(crate) enum ResourcesCmd {
         /// memory (`10%`). Over it, gittem moves what it can to disk.
         setting: Option<String>,
     },
+    /// Heavy work here: what runs, and what waits for its turn.
+    Turns,
 }
 
 #[derive(clap::Subcommand)]

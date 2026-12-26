@@ -35,6 +35,7 @@ The pages of [gittem.com/docs](https://gittem.com/docs/), in the order its sideb
 - [Secrets](guide/secrets.md)
 - [Extensions](guide/extensions.md)
 - [Resources on demand](guide/resources.md)
+- [Heavy work in turn](guide/heavy-work.md)
 - [Build caches](guide/build-caches.md)
 - [Codebase map](guide/codebase.md)
 - [Health](guide/health.md)

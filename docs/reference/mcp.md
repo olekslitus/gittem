@@ -1220,12 +1220,14 @@ A service the agent starts runs under agent rules for secrets, and its output is
 
 | Parameter | Type | |
 |---|---|---|
-| `action` | string | `list` (default), `need`, `start`, `stop`, `memory` |
+| `action` | string | `list` (default), `need`, `start`, `stop`, `memory`, `turns` |
 | `name` | string | the resource, such as `docker`, for `need`, `start` and `stop` |
 
 `need` starts the resource if it isn't running and waits up to 2 minutes until it's ready, then returns `{name, title, known, ready, started, starting, waited_ms, text}`. Agents with hooks rarely need it: the hook does this before `docker`, `docker compose`, `kind` and the like.
 
 `memory` returns [what the hub may use of the machine's memory](../guide/system.md#memory), what it uses, and how each project's index is kept. Only a person can change it.
+
+`turns` returns the machine's queue of [heavy work](../guide/heavy-work.md): `{at_once, running, waiting, text}`.
 
 ### `list_nodes`
 
@@ -1254,6 +1256,7 @@ Run a shell command as a job on a node and wait for it to finish (up to 10 minut
 | `base` | string | with `affected`: base revision (default: the base branch (see `gm` [The base branch](cli.md#the-base-branch))) |
 | `project` | string | optional |
 | `stage` | string | run the command with this stage's secrets (`gm run --stage`), under agent rules: only `agents.stages`, withheld names left out, output redacted |
+| `heavy` | `cpu` or `memory` | the job waits for [its turn](../guide/heavy-work.md) on that machine |
 
 The job runs in the node's checkout of the project, or in a snapshot synced from the hub. A job started through MCP is recorded as the agent's, and any `gm run` inside it follows agent rules.
 

@@ -121,6 +121,9 @@ pub(super) struct CreateJob {
     /// Run the command with this stage's secrets.
     #[serde(default)]
     stage: Option<String>,
+    /// Heavy work, `cpu` or `memory`: it waits for its turn on the node.
+    #[serde(default)]
+    heavy: Option<crate::turns::Kind>,
 }
 
 pub(super) async fn create_job(
@@ -176,6 +179,7 @@ pub(super) async fn create_job(
     let who = crate::hub::state::JobWho {
         agent: request_agent(&headers),
         stage: body.stage.filter(|s| !s.trim().is_empty()),
+        heavy: body.heavy,
     };
     match hub.create_job(command, &body.node, body.sync, project, selection, who) {
         Ok(j) => Json(j).into_response(),

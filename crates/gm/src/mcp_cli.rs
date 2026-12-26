@@ -128,6 +128,7 @@ pub const CLI: &[(&str, Agent)] = {
         ("resources start", Tool("resources")),
         ("resources stop", Tool("resources")),
         ("resources memory", Tool("resources")),
+        ("resources turns", Tool("resources")),
         ("feedback bug", Tool("feedback")),
         ("feedback request", Tool("feedback")),
         ("feedback irrelevant", Tool("feedback")),

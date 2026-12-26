@@ -8,6 +8,12 @@ use crate::team_cli::Hub;
 use crate::text::urlencode;
 
 pub async fn run(cmd: Option<ResourcesCmd>, as_json: bool, hub: String, token: Option<String>) -> anyhow::Result<i32> {
+    if matches!(cmd, Some(ResourcesCmd::Turns)) {
+        // This machine's queue, which needs no hub.
+        let v = crate::turns::view(&crate::turns::dir(), crate::turns::at_once());
+        println!("{}", if as_json { serde_json::to_string_pretty(&v)? } else { v.text.trim_end().to_string() });
+        return Ok(0);
+    }
     let h = Hub::new(hub, token)?;
     let v = match &cmd {
         None | Some(ResourcesCmd::List) => h.get("/resources").await?,
@@ -22,6 +28,7 @@ pub async fn run(cmd: Option<ResourcesCmd>, as_json: bool, hub: String, token: O
         Some(ResourcesCmd::Stop { name }) => {
             h.post(&format!("/resources/{}/stop", urlencode(name)), json!({ "by": "cli" })).await?
         }
+        Some(ResourcesCmd::Turns) => unreachable!("answered above"),
         Some(ResourcesCmd::Memory { setting: None }) => h.get("/memory").await?,
         Some(ResourcesCmd::Memory { setting: Some(s) }) => {
             if let Some(a) = crate::secrets::detect_agent() {

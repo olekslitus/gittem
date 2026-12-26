@@ -2,12 +2,15 @@
 //! signals reach it, once, and its end is gm's end.
 
 use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use tokio::signal::unix::{SignalKind, signal};
+
+use crate::turns::{Kind, Ticket};
 
 /// Those that ask a program to end, or to do something, and that would end gm.
 const PASSED_ON: [i32; 6] = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGQUIT, libc::SIGUSR1, libc::SIGUSR2];
@@ -24,6 +27,46 @@ pub fn exit_code(st: ExitStatus) -> i32 {
 /// has nothing left to do in. Returns why it couldn't.
 pub(super) fn replace(mut c: Command) -> std::io::Error {
     c.exec()
+}
+
+/// A turn for heavy work, with what it waits for on stderr.
+pub(super) fn turn(line: &str, cwd: &Path, kind: Kind) -> Result<Option<Ticket>> {
+    let mut first = crate::secrets::detect_agent().is_some();
+    crate::turns::turn(line, cwd, kind, |s| {
+        eprintln!("gm: {s}");
+        if std::mem::take(&mut first) {
+            eprintln!("gm: if this has a time limit, run it in the background and do something else meanwhile");
+        }
+    })
+}
+
+/// Give the turn back, and remember how long the work took.
+pub(super) fn turn_ends(t: Ticket, line: &str, cwd: &Path, kind: Kind, began: Instant, st: ExitStatus) {
+    drop(t);
+    if st.success() {
+        crate::turns::record(&crate::turns::dir(), cwd, line, kind, began.elapsed().as_millis() as u64);
+    }
+}
+
+/// Run heavy work in its turn, with none of the project's secrets.
+pub(super) fn in_turn(cmd: &[String], line: &str, kind: Kind) -> Result<i32> {
+    let (prog, args) = cmd.split_first().context("no command: gm run --heavy cpu -- <command>")?;
+    let cwd = std::env::current_dir()?;
+    let turn = turn(line, &cwd, kind)?;
+    let mut c = Command::new(prog);
+    c.args(args).env("PATH", crate::toolchain::path_env()).envs(crate::build_cache::env(&cwd));
+    let Some(turn) = turn else {
+        return Err(replace(c)).with_context(|| format!("running {prog}"));
+    };
+    c.env(crate::turns::IN_TURN, "1");
+    let began = Instant::now();
+    let mut running = start(&mut c)?;
+    let st = running.wait()?;
+    turn_ends(turn, line, &cwd, kind, began, st);
+    if let Some(sig) = running.ended_by(st) {
+        end_with(sig);
+    }
+    Ok(exit_code(st))
 }
 
 /// A running command, and what passes signals on to it.

@@ -344,6 +344,7 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
             match s("action").as_str() {
                 "" | "list" => c.get("/resources").await?,
                 "memory" => c.get("/memory").await?,
+                "turns" => json!(crate::turns::view(&crate::turns::dir(), crate::turns::at_once())),
                 "need" => {
                     need()?;
                     let cwd = local_root().map(|p| p.display().to_string());
@@ -353,7 +354,7 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
                     need()?;
                     c.post(&format!("/resources/{name}/{a}"), json!({})).await?
                 }
-                a => anyhow::bail!("unknown action `{a}`: list, need, start, stop or memory"),
+                a => anyhow::bail!("unknown action `{a}`: list, need, start, stop, memory or turns"),
             }
         }
         "local_services" => {
@@ -745,6 +746,9 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
             let mut body = json!({ "command": s("command"), "node": node });
             if !s("stage").is_empty() {
                 body["stage"] = json!(s("stage"));
+            }
+            if !s("heavy").is_empty() {
+                body["heavy"] = json!(s("heavy"));
             }
             if !s("project").is_empty() {
                 body["project"] = json!(s("project"));

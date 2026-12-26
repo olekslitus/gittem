@@ -82,6 +82,12 @@ fn bash_options(shell: &str) -> Vec<&'static str> {
 }
 
 fn run_one(root: &Path, s: &Step, tmp: &Path, timeout: Duration) -> (Option<i32>, bool, String, f64) {
+    // Its time starts with its turn.
+    let line = s.command.as_deref().unwrap_or("");
+    let turn = crate::turns::listed(root, line).and_then(|h| {
+        let said = crate::turns::turn(&h.command, root, h.kind, |x| eprintln!("gm: {}: {x}", s.name));
+        said.map_err(|e| tracing::warn!("no turn for `{}`: {e:#}", h.command)).ok().flatten()
+    });
     let t = Instant::now();
     let script = clean_tree_checks(root, &super::repo_checks::script(s));
     let mut c = match s.shell.as_str() {
@@ -121,6 +127,9 @@ fn run_one(root: &Path, s: &Step, tmp: &Path, timeout: Duration) -> (Option<i32>
     {
         use std::os::unix::process::CommandExt;
         c.process_group(0);
+    }
+    if turn.is_some() {
+        c.env(crate::turns::IN_TURN, "1");
     }
     let mut child = match c.spawn() {
         Ok(ch) => ch,

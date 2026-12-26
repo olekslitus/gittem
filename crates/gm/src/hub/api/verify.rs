@@ -176,6 +176,9 @@ pub(super) async fn verify_record(State(hub): State<SharedHub>, Json(q): Json<Ve
     if !q.all && q.job.is_none() {
         cmd.arg("--since").arg("auto");
     }
+    // It has had its turn here. The job that asked for it may hold the machine's, so waiting for
+    // that one could wait for ever.
+    cmd.env(crate::turns::IN_TURN, "1");
     cmd.stdin(std::process::Stdio::null()).kill_on_drop(true);
     let out = match cmd.output().await {
         Ok(o) => o,

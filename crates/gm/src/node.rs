@@ -123,10 +123,10 @@ async fn session(request: Request<()>, hello: &NodeHello, ctx: Arc<Ctx>) -> anyh
         };
         match serde_json::from_str::<HubMsg>(t.as_str()) {
             Ok(HubMsg::Welcome { node_id }) => println!("connected to hub as `{node_id}`"),
-            Ok(HubMsg::RunJob { job_id, command, sync, project, agent, stage, repo }) => {
+            Ok(HubMsg::RunJob { job_id, command, sync, project, agent, stage, heavy, repo }) => {
                 let (cancel_tx, cancel_rx) = oneshot::channel();
                 ctx.cancels.lock().unwrap().insert(job_id.clone(), cancel_tx);
-                let spec = JobSpec { command, sync, project, agent, stage, repo };
+                let spec = JobSpec { command, sync, project, agent, stage, heavy, repo };
                 tokio::spawn(run_job(ctx.clone(), out_tx.clone(), job_id, spec, cancel_rx));
             }
             Ok(HubMsg::CancelJob { job_id }) => {
@@ -150,6 +150,8 @@ struct JobSpec {
     agent: Option<String>,
     /// Run with this stage's secrets.
     stage: Option<String>,
+    /// Waits for its turn on this machine.
+    heavy: Option<crate::turns::Kind>,
     repo: Option<String>,
 }
 
@@ -160,7 +162,7 @@ async fn run_job(
     spec: JobSpec,
     cancel: oneshot::Receiver<()>,
 ) {
-    let JobSpec { command, sync, project, agent, stage, repo } = spec;
+    let JobSpec { command, sync, project, agent, stage, heavy, repo } = spec;
     let log = |stream: &str, text: String| {
         let _ = out.send(NodeMsg::JobLog { job_id: job_id.clone(), stream: stream.into(), text });
     };
@@ -188,14 +190,20 @@ async fn run_job(
 
     // With a stage, gm run starts the command with that stage's secrets (and, for an agent,
     // applies the agent rules). The log is kept, and agents can read it: values never go in.
-    let mut cmd = match &stage {
-        Some(st) => {
-            let gm = std::env::current_exe().unwrap_or_else(|_| "gm".into());
-            let mut c = Command::new(gm);
-            c.args(["run", "--redact", "--stage", st, "--", "sh", "-c", &command]);
+    let gm = || Command::new(std::env::current_exe().unwrap_or_else(|_| "gm".into()));
+    let mut cmd = match (&stage, heavy) {
+        (Some(st), _) => {
+            let mut c = gm();
+            c.args(["run", "--redact", "--stage", st]);
+            c.args(heavy.iter().flat_map(|k| ["--heavy", k.name()])).args(["--", "sh", "-c", &command]);
             c
         }
-        None => {
+        (None, Some(k)) => {
+            let mut c = gm();
+            c.args(["run", "--heavy", k.name(), "--no-secrets", "--", "sh", "-c", &command]);
+            c
+        }
+        (None, None) => {
             let mut c = Command::new("sh");
             c.arg("-c").arg(&command);
             c
