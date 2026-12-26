@@ -138,5 +138,36 @@ fn lost_files(git: &Git, s: &Snapshot, rebase: bool) -> Vec<String> {
         let now: HashSet<String> = git.status().unwrap_or_default().into_iter().map(|(_, p)| p).collect();
         lost.retain(|p| !now.contains(p));
     }
+    lost.retain(|p| {
+        let oid = kept.iter().find(|f| f.path == *p).and_then(|f| f.oid.as_deref()).unwrap_or("");
+        !committed(git, p, oid) && !rewritten(git, p)
+    });
     lost
+}
+
+/// Whether one of the checkout's last commits has the file like this: the command line, or someone
+/// since the snapshot, committed it.
+fn committed(git: &Git, path: &str, oid: &str) -> bool {
+    let list = git.run(None, &["reflog", "-n", "20", "--format=%H", "HEAD"], None).unwrap_or_default();
+    let ask: String = list.lines().map(|c| format!("{c}:{path}\n")).collect();
+    let args = ["cat-file", "--batch-check=%(objectname)"];
+    // The snapshot has the bytes as they were, a commit what git's filters make of them.
+    let filtered = || {
+        let was = git.bytes(None, &["cat-file", "blob", oid], None).ok()?;
+        git.run(None, &["hash-object", "--stdin", "--path", path], Some(&was)).ok()
+    };
+    let found = |o: String| o.lines().any(|l| l == oid) || filtered().is_some_and(|f| o.lines().any(|l| l == f));
+    !oid.is_empty() && git.run(None, &args, Some(ask.as_bytes())).is_ok_and(found)
+}
+
+/// Whether the file holds something git has never seen: it was written again, not put back. Other
+/// agents work in the checkout while the command runs.
+fn rewritten(git: &Git, path: &str) -> bool {
+    if !git.root.join(path).is_file() {
+        return false;
+    }
+    // Through git's filters too: a checkout may write other line ends than are stored.
+    let clean = git.run(None, &["hash-object", "--", path], None).unwrap_or_default();
+    let raw = git.hash(&[path], false).unwrap_or_default();
+    !raw.iter().chain([&clean]).any(|o| git.run(None, &["cat-file", "-e", o], None).is_ok())
 }

@@ -138,6 +138,24 @@ fn each_command_can_be_undone_to_the_same_bytes_and_index() {
 }
 
 #[test]
+fn what_is_still_there_or_committed_isnt_called_lost() {
+    let r = repo();
+    // Another agent goes on with a file while this one removes its own.
+    before(&r.0, "rm run.sh");
+    sh(&r.0, "rm run.sh && echo 'written meanwhile' >> a && echo more >> 'un tracked'");
+    let n = notes_after("rm run.sh", &r.0, Some("s1"));
+    assert!(n.len() == 1 && n[0].contains("in 1 file (`run.sh`)"), "{n:?}");
+
+    let r = repo();
+    let cmd = "git add -A && git commit -qm all && git reset -q --hard HEAD~1";
+    before(&r.0, cmd);
+    sh(&r.0, "git reset -q later");
+    sh(&r.0, "git add -A && git commit -qm all && git branch kept && git reset -q --hard HEAD~1");
+    let n = notes_after(cmd, &r.0, Some("s1"));
+    assert!(n.is_empty(), "a branch has it all: {n:?}");
+}
+
+#[test]
 fn a_dropped_stash_comes_back() {
     let r = repo();
     sh(&r.0, "git reset -q later && git stash -u && echo other >> b && git stash");
