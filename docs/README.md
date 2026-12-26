@@ -1,22 +1,27 @@
 # gittem documentation
 
-gittem is an open-source git platform built for coding agents first. It runs on your own machines, next to GitHub. A hub indexes your repositories and watches the work in flight. Agents use its tools through MCP and a CLI, and people see the same things in a web GUI. These docs explain each feature, walk through whole tasks, and list every command, tool and route.
+gittem lets you run many coding agents on one repository without collisions. It is a hub on your own machine: it indexes your code, watches every worktree and pull request, and tells each agent what it needs to know. You keep your agent, your GitHub and your CI.
 
-## What it does for an agent
+**New here?** The [quick start](guide/getting-started.md) takes about five minutes. gittem is open source, and `gm down` takes it out again.
 
-A coding agent without gittem greps, reads whole files, polls CI, and can't see the other agents working next to it. With gittem it can:
+## What do you want to do?
 
-| Instead of | It | With |
-|---|---|---|
-| Grepping and reading whole files | Asks for the code a task needs, reads one function, lists who calls it | [`explore`, `read_symbol`, `find_references`](guide/code-intelligence.md) |
-| Rediscovering the team's rules and history | Is told, before it edits a file, what matters there: rules, notes, who else is changing it | [Context, hooks and notes](guide/context.md) |
-| Finding out at merge time that two agents changed the same lines | Sees predicted conflicts with other worktrees and open PRs before it edits | [`conflicts`](guide/in-flight.md#conflicts), [`lease_paths`](guide/team.md) |
-| Running the whole test suite, or none of it | Runs the tests its change reaches, and what CI would run, here | [`gm test`](guide/tests.md), [`gm verify`](guide/checks.md) |
-| Polling CI every 30 seconds | Parks the change and is woken when CI fails, a review lands or a conflict appears | [`watch`, `gm wait`](guide/ci.md) |
-| Sharing one checkout, ports and database with other agents | Works in its own worktree, ready in about a second, with its own ports | [Worktrees](guide/worktrees.md) |
-| Asking for `.env` files and leaving Docker running | Starts services by name with their secrets, which it never sees; gittem stops what nobody uses | [Local services](guide/local-services.md), [secrets](guide/secrets.md), [resources](guide/resources.md) |
+| You want | Start with |
+|---|---|
+| Two agents at once that don't break each other's work | [Run agents in parallel](walkthroughs/parallel-agents.md) · [Conflicts](guide/conflicts.md) · [Worktrees](guide/worktrees.md) |
+| Agents that find code without reading whole files | [Reading code](guide/code-intelligence.md) |
+| Agents that know your team's rules and traps | [Context and hooks](guide/context.md) · [Notes](guide/notes.md) · [Checks](guide/checks.md) |
+| To know why CI failed, without reading the log | [CI failed: is it your change?](walkthroughs/red-ci.md) · [CI](guide/ci.md) |
+| Agents that wait without polling | [Watches](guide/watches.md) |
+| Faster feedback before a push | [Tests a change affects](guide/tests.md) · [Verify](guide/verify.md) |
+| Services and secrets for agents, without `.env` files | [Services and secrets](walkthroughs/services-and-secrets.md) |
+| One list of what needs you | [Inbox](guide/inbox.md) |
+| To bring in a project with agents already at work | [An existing project](guide/adopt.md) |
+| To connect your team, or more machines | [Team](guide/team.md) · [Machines](guide/system.md) |
+| To know whether it helps on your own code | [Does gittem help?](guide/stats.md) · [Benchmarks](https://gittem.com/benchmarks/) |
+| To fix a problem with gittem | [When something goes wrong](guide/troubleshooting.md) |
 
-The [benchmarks](https://gittem.com/benchmarks/) measure these against what agents use without gittem, on public repositories.
+To look something up: [commands](reference/cli.md), [MCP tools](reference/mcp.md), [HTTP API](reference/api.md), [settings](reference/config.md), [checks](reference/checks.md), [environment variables](reference/environment.md). For the words these docs use, see [concepts](guide/concepts.md).
 
 ## How it fits together
 
@@ -51,26 +56,10 @@ Your code stays on your machines. gittem calls out only to:
 - your secret manager, when a person runs `gm secrets sync`;
 - the hubs of teammates you pair with.
 
-## Start here
-
-| You want to | Read |
-|---|---|
-| Try it on a repository in a few minutes | [Quick start](guide/getting-started.md), or paste the [setup prompt](https://gittem.com/setup.md) into your agent |
-| Know the words these docs use: hub, project, worktree, watch, lease | [Concepts](guide/concepts.md) |
-| Set up an agent and know which tool to call when | [An agent's workflow](guide/agents.md) |
-| See a whole task done with gittem | The walkthroughs: [fix a bug](walkthroughs/fix-a-bug.md), [change shared code](walkthroughs/change-shared-code.md), [run agents in parallel](walkthroughs/parallel-agents.md), [CI failed](walkthroughs/red-ci.md), [services and secrets](walkthroughs/services-and-secrets.md), [agent instructions](walkthroughs/agent-instructions.md), [a release](walkthroughs/release.md), [a team](walkthroughs/team.md) |
-| Understand one feature | The feature pages, from [code intelligence](guide/code-intelligence.md) to [machines and jobs](guide/system.md) |
-| Look up a command, tool, route, file or variable | The reference: [CLI](reference/cli.md), [MCP tools](reference/mcp.md), [HTTP API](reference/api.md), [configuration files](reference/config.md), [checks file](reference/checks.md), [environment variables](reference/environment.md) |
-
 ## For agents reading this
 
 Every page here is Markdown at the same address with `.md` added: `https://gittem.com/docs/guide/worktrees.md`. [llms.txt](https://gittem.com/llms.txt) lists them all, and [llms-full.txt](https://gittem.com/docs/llms-full.txt) has every page in one file. To set gittem up in a repository, follow [setup.md](https://gittem.com/setup.md). Once connected, call `explore` with your task before you grep, and `check_changes` before you say you are done; [the workflow](guide/agents.md) has the rest.
 
-## How these docs are organized
+## About these pages
 
-- **Start**: this overview, the [quick start](guide/getting-started.md), [concepts](guide/concepts.md) and [an agent's workflow](guide/agents.md).
-- **Walkthroughs**: whole tasks, step by step, with the calls and what comes back.
-- **Features**: one page each: what it's for, how it works, how to use it from an agent, the CLI and the GUI, how to configure it, and its limits.
-- **Reference**: exact behavior, for looking things up.
-
-The source of these pages is [`docs/`](https://github.com/picolayer/gittem/tree/main/docs) in the repository. Beyond them are the [feature list](FEATURES.md), the [vision](VISION.md), the [specs](spec/09-roadmap.md) and the [demo script](demo/README.md). Found something wrong? [Open an issue](https://github.com/picolayer/gittem/issues) or edit the page on GitHub.
+They come from [`docs/`](https://github.com/picolayer/gittem/tree/main/docs) in the repository, which also has the [feature list](FEATURES.md), the [vision](VISION.md) and the [specs](spec/09-roadmap.md). Found something wrong? [Open an issue](https://github.com/picolayer/gittem/issues), or edit the page on GitHub.

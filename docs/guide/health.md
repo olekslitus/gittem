@@ -1,8 +1,17 @@
-# Health: make the codebase better
+# Health
 
-These pages answer "is this codebase, and the context our agents work from, getting better or worse, and what should we clean up?".
+Is the code getting better or worse, and what should be cleaned up? These pages show it for tests, dead code and comments, and for the instructions your agents read.
 
 ![The Agent context page: a score for the instructions agents read, and what lowers it](../images/context-light.webp)
+
+## Try it
+
+```sh
+gm context check          # agent rules that never load, hooks that don't run
+gm coverage --affected    # lines of this change that no test runs
+```
+
+The rest is in the GUI, under **Health** and **Agents**.
 
 | Page | URL | Question it answers |
 |---|---|---|

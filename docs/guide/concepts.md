@@ -54,11 +54,11 @@ The branch a change goes into: the default branch, unless [project settings](../
 
 ### Conflict
 
-Two pieces of in-flight work that will collide: edits to the same lines of a file, a definition one side removes or renames while the other still uses it, or a branch that must rebase first. The hub predicts conflicts between worktrees and open pull requests before anyone pushes. See [conflicts](in-flight.md#conflicts).
+Two pieces of in-flight work that will collide: edits to the same lines of a file, a definition one side removes or renames while the other still uses it, or a branch that must rebase first. The hub predicts conflicts between worktrees and open pull requests before anyone pushes. See [conflicts](conflicts.md).
 
 ### Watch and event
 
-A watch asks the hub to say when something happens to a pull request, a branch or a worktree. The events are `ci_failed`, `ci_passed`, `merged`, `changes_requested`, `conflict`, `base_moved`, `message` and others. You can block on one (`gm wait`), have it run a command, or have it wake a parked agent's session, so no agent has to poll. See [CI](ci.md) and [watches](in-flight.md#watches).
+A watch asks the hub to say when something happens to a pull request, a branch or a worktree. The events are `ci_failed`, `ci_passed`, `merged`, `changes_requested`, `conflict`, `base_moved`, `message` and others. You can block on one (`gm wait`), have it run a command, or have it wake a parked agent's session, so no agent has to poll. See [CI](ci.md) and [watches](watches.md).
 
 ## Checking a change
 

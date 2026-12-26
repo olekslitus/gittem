@@ -1,12 +1,6 @@
 # Extensions
 
-A team has tools of its own: a service dashboard, a deploy command, an internal API. An extension plugs one into gittem. It is a folder in the repository with a manifest and a program, in any language, that speaks [MCP](https://modelcontextprotocol.io) over stdio. An MCP server you already have works as it is.
-
-| | |
-|---|---|
-| CLI | [`gm ext`](../reference/cli.md#gm-ext) |
-| MCP | [`extensions`](../reference/mcp.md#tools-made-of-commands) |
-| Files | [`.gittem/extensions/<id>/gittem-extension.yaml`](../reference/config.md#gittem-extensionyaml) |
+Your team has tools of its own: a dashboard, a deploy command, an internal API. An extension gives them to your agents. It is a folder in the repository with a manifest and a program, in any language, that speaks [MCP](https://modelcontextprotocol.io) over stdio. An MCP server you already have works as it is.
 
 ## Start one
 
@@ -22,6 +16,14 @@ $ gm ext new bookshop.orders --description "Orders and stock of the bookshop"
 `--lang typescript` makes one that Node runs as it is (22.18 or newer). Neither installs anything. To have an agent write it, tell it what the tool should do and which API it is for: `AGENTS.md` in the folder has the steps and the rules, and ends with asking you to trust it.
 
 There is a whole one in [examples/extensions/bookshop.orders](https://github.com/picolayer/gittem/tree/main/examples/extensions/bookshop.orders): a REST API's dashboard and orders, with a secret, a tool a person approves, and a stand-in for the API to try it against.
+
+## Where to find it
+
+| | |
+|---|---|
+| CLI | [`gm ext`](../reference/cli.md#gm-ext) |
+| MCP | [`extensions`](../reference/mcp.md#tools-made-of-commands) |
+| Files | [`.gittem/extensions/<id>/gittem-extension.yaml`](../reference/config.md#gittem-extensionyaml) |
 
 ## The manifest
 

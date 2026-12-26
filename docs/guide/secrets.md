@@ -1,13 +1,6 @@
 # Secrets
 
-Secrets (API keys, database passwords) come from your team's secret manager. Today that is AWS Secrets Manager. They are kept encrypted on your machine and given to the commands that need them. No `.env` file holds them. Agents can use them without seeing them, within the limits the reviewed policy sets.
-
-| | |
-|---|---|
-| GUI | **Settings → Secrets**: what's on this machine, what agents may use, and who used what |
-| CLI | [`gm secrets`](../reference/cli.md#gm-secrets), [`gm run`](../reference/cli.md#gm-run) |
-| MCP | [`secrets`](../reference/mcp.md#secrets) |
-| API | [`/api/secrets`](../reference/api.md#secrets-apisecrets) |
+Commands get the API keys and passwords they need, and agents can run them without seeing the values, [within limits](#limits-what-is-guaranteed-and-what-is-best-effort). Secrets come from your team's secret manager (today, AWS Secrets Manager), are kept encrypted on your machine, and need no `.env` file.
 
 ## Day to day
 
@@ -28,6 +21,15 @@ The store belongs to the repository, not the folder: every checkout and worktree
 A sync that can't read a secret (the network drops, your sign-in expires) keeps the value it had. It says which ones and from when, and exits with 1, so a script notices.
 
 The page shows what agents get under the policy they work under: the reviewed one, or a copy you trusted. When `[secrets]` in the checkout's own `gittem.toml` says something else, the page names the sections that differ.
+
+## Where to find it
+
+| | |
+|---|---|
+| GUI | **Settings → Secrets**: what's on this machine, what agents may use, and who used what |
+| CLI | [`gm secrets`](../reference/cli.md#gm-secrets), [`gm run`](../reference/cli.md#gm-run) |
+| MCP | [`secrets`](../reference/mcp.md#secrets) |
+| API | [`/api/secrets`](../reference/api.md#secrets-apisecrets) |
 
 ## Programs that only read a file
 

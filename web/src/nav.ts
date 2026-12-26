@@ -48,7 +48,7 @@ import {
 export const SITE_URL = "https://gittem.com"
 export const SOURCE_URL = "https://github.com/picolayer/gittem"
 /**
- * A page of the docs (`docs/<path>`) on gittem.com/docs, e.g. `guide/in-flight.md#watches`.
+ * A page of the docs (`docs/<path>`) on gittem.com/docs, e.g. `guide/watches.md`.
  * `scripts/site/build.py --check` fails when the page or its heading doesn't exist.
  */
 export const docsUrl = (path: string) => {

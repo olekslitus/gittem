@@ -1,14 +1,6 @@
 # Does gittem help?
 
-gittem claims to save agents time. `gm stats` checks that on your own projects: it counts how agents' work went with gittem and without it, and says what got better, what got worse, and what can't be told. It is off until you turn it on.
-
-| | |
-|---|---|
-| CLI | [`gm stats`](../reference/cli.md#gm-stats) |
-| GUI | **Agents → Agent context → Does it help** |
-| MCP | [`stats`](../reference/mcp.md#tools-made-of-commands) |
-| API | [`/api/stats`](../reference/api.md#stats-apistats) |
-| Settings | [`[stats]`](../reference/config.md#stats) in your own `gittem.toml` |
+`gm stats` counts how agents' work went on your own projects, with gittem and without it. It says what got better, what got worse, and what can't be told. It is off until you turn it on.
 
 ## Turn it on
 
@@ -20,6 +12,16 @@ gm stats          # what was counted so far
 This covers every project of the hub, now and later. `skip` in the [settings](../reference/config.md#stats) leaves some out. Only a person can turn it on or off, not an agent.
 
 The first count starts right away with the files your agents still have, up to 60 days back, so there is something to see within minutes. After that the hub looks once an hour. It reads slowly on purpose, and an agent is counted once it was quiet for an hour.
+
+## Where to find it
+
+| | |
+|---|---|
+| CLI | [`gm stats`](../reference/cli.md#gm-stats) |
+| GUI | **Agents → Agent context → Does it help** |
+| MCP | [`stats`](../reference/mcp.md#tools-made-of-commands) |
+| API | [`/api/stats`](../reference/api.md#stats-apistats) |
+| Settings | [`[stats]`](../reference/config.md#stats) in your own `gittem.toml` |
 
 ## What is counted
 

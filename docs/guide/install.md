@@ -1,0 +1,129 @@
+# Install, update, remove
+
+The [quick start](getting-started.md) is enough for most people. This page has the other ways to install gittem, how to keep it running and up to date, and how to take it out.
+
+## Install a release
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+```
+
+It puts `gm` and `gittem` (one program, two names) in `~/.local/bin`, after checking the archive's SHA-256. There are builds for Linux and macOS, on x86_64 and arm64. `GITTEM_VERSION=0.1.1` picks a release, and `GITTEM_INSTALL_DIR` another folder.
+
+If your shell then doesn't find `gm`, add `~/.local/bin` to your `PATH`.
+
+## Build from source
+
+You need Rust (cargo), Node.js with pnpm, and git. Docker is optional (for the cloud node). The hub embeds the GUI, so build the GUI first:
+
+```sh
+git clone https://github.com/picolayer/gittem && cd gittem
+(cd web && pnpm install && pnpm build)
+cargo build --release          # produces target/release/gm
+cargo install --path crates/gm # puts gm and gittem on your PATH
+```
+
+## Start the hub at login
+
+`gm up` starts the hub in the background, and a restart of the machine ends it.
+
+```sh
+gm hub install      # start it now, at every login, and again after a crash
+gm hub status       # does it run, and with which projects?
+gm hub stop         # stop it
+```
+
+See [`gm hub`](../reference/cli.md#gm-hub).
+
+## Update
+
+Install the new version the way you installed the old one, then:
+
+```sh
+gm hub restart
+```
+
+The hub becomes the new version with its ports open: agents' requests wait a moment, and none fails. Agents pick up new tools in their next session.
+
+## Add a project
+
+A hub can serve several projects (repositories). Add them in any of these ways:
+
+| You have | Run | What happens |
+|---|---|---|
+| An empty folder | `gm init [path]` | `git init -b main`, `gittem.toml` with an example check, `AGENTS.md`, `CLAUDE.md` (which imports `AGENTS.md`) and `.gitignore`, then adds the project to the hub. Existing files are never overwritten. |
+| An existing repository | `gm onboard [path]` | Indexes it and reports git, the GitHub origin and sign-in, languages, test files and runners, CI/CD, agent rule files and gaps, checks (and how many prose rules could become checks), and the services map. Writes only `gittem.toml` (if missing) and adds the project to the hub. `--dry-run` writes nothing. |
+| A path, and a running hub | `gm hub --repo PATH` | Adds PATH if needed and makes it the default project. |
+
+`gm init` on a folder that already has code onboards it instead. Projects are remembered in `~/.gittem/hub-projects.json`. Switch between them in the GUI's top bar.
+
+## Desktop app (macOS)
+
+```sh
+cd desktop && pnpm install && pnpm start   # dev: uses ../target/release/gm
+cd desktop && pnpm dist                    # builds dist/mac-arm64/gittem.app with gm bundled (unsigned)
+```
+
+The app connects to a hub already running on `127.0.0.1:7420`, such as one started by `scripts/demo.sh`. If there isn't one, it asks for a repository, starts `gm hub` for it, and joins this machine as a node. It stays in the menu bar while windows are closed, so the machine keeps working as a node. It only stops processes it started itself. Logs are in `~/Library/Logs/gittem/`.
+
+## What the GUI has
+
+The hub serves its GUI at http://127.0.0.1:7420. The first visit asks for the token, which is in `~/.gittem/hub.token`; `gm hub` also prints a URL with the token in it. Each group in the sidebar answers one question:
+
+| Group | Question | Pages | Guide |
+|---|---|---|---|
+| Home | What needs me? | Counts that need attention, across everything below | |
+| Work | What's happening right now? | Worktrees, Team, Pull requests, Conflicts, Watches | [work in flight](in-flight.md) |
+| Agents | What are my agents doing? | Agent context, Left behind | [agent context](health.md#agent-context), [left behind](in-flight.md#left-behind) |
+| Code | What is this code? | Code, Services, Dependencies, Design system, Changelog | [codebase map](codebase.md) |
+| Health | Is the code getting better or worse? | Coverage, Dead code, Comments | [health](health.md) |
+| Ship | What's running and live? | Jobs, CI wait | [jobs](in-flight.md#jobs), [CI wait](in-flight.md#ci-wait) |
+| Machines | What runs the work? | Nodes, Resources | [machines](system.md), [resources](resources.md) |
+| Settings | How is it set up? | Settings, Secrets | [settings](system.md#settings), [secrets](secrets.md) |
+
+Press ⌘K to search. Pages that show sample data (previews of planned features) are hidden unless you turn on **Settings → Show previews**.
+
+## Run the pieces yourself
+
+```sh
+gm hub --repo ~/src/my-repo                     # hub on 127.0.0.1:7420
+gm node --token <token> --workdir ~/src/my-repo # this machine as a node
+```
+
+The hub prints a URL like `http://127.0.0.1:7420/?token=<token>`. Open it once: the GUI stores the token and removes it from the address bar. When its output goes to a file, the hub leaves the token out and says where it is (`~/.gittem/hub.token`). If the token is ever rejected, the GUI asks you to paste it.
+
+The hub's token comes from `--token`, else `GITTEM_TOKEN`, else `~/.gittem/hub.token` (created if missing). The other commands read `GITTEM_HUB` and `GITTEM_TOKEN` from the environment, so you can export them once instead of passing `--hub` and `--token` each time.
+
+To connect an agent to a hub at another address or with another token:
+
+```sh
+claude mcp add gittem -- gm mcp --hub http://127.0.0.1:7420 --token <token>
+```
+
+## A demo from a clone
+
+```sh
+scripts/demo.sh                 # hub + this machine + a cloud node (Docker container), indexes this repo
+SIM_DESKTOP=1 scripts/demo.sh   # also adds a simulated always-on "mac-mini" node, to show job placement
+scripts/demo.sh ~/src/some-repo # index and run jobs against another repo
+scripts/demo.sh stop
+```
+
+The script:
+- builds the web GUI and `gm`;
+- starts the hub on `127.0.0.1:7420` (set `PORT` to change it);
+- connects this machine as a node, with the repo as its working directory;
+- starts a cloud node in a Docker container, if Docker is running;
+- prints the GUI URL and the Claude Code MCP command, and opens the GUI.
+
+Logs go to `target/demo/*.log`. The token is kept in `~/.gittem/hub.token` (created if missing).
+
+## Remove
+
+```sh
+gm down             # in each repository
+gm down --purge     # also delete gittem's own files there, after asking
+gm hub uninstall    # if you had it start at login
+```
+
+`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, such as the hub's data in `~/.gittem`, with the command that removes each. A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`.

@@ -221,7 +221,7 @@ From here the change follows [fix a bug](fix-a-bug.md#10-wait-for-ci-without-pol
 | Lease | `lease_paths` | `gm tool lease_paths` | [Team](../guide/team.md#path-leases-say-what-youre-about-to-change) | [MCP](../reference/mcp.md#lease_paths) |
 | Rename | `edit` | | [Code intelligence](../guide/code-intelligence.md) | [MCP](../reference/mcp.md#edit) |
 | Reach | `detect_changes` | `gm test --affected --plan` | [Tests](../guide/tests.md#for-agents-detect_changes) | [MCP](../reference/mcp.md#detect_changes), [CLI](../reference/cli.md#gm-test) |
-| Other work | `conflicts` | `gm tool conflicts` | [Conflicts](../guide/in-flight.md#conflicts) | [MCP](../reference/mcp.md#conflicts) |
+| Other work | `conflicts` | `gm tool conflicts` | [Conflicts](../guide/conflicts.md) | [MCP](../reference/mcp.md#conflicts) |
 | Checks | `check_changes`, `verify` | `gm check`, `gm verify`, `gm changelog` | [Checks and verify](../guide/checks.md), [Changelog](../guide/changelog.md) | [CLI](../reference/cli.md#gm-check) |
 
 ## When things go differently

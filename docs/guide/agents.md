@@ -92,7 +92,7 @@ gm notes add 'src/ingest/batch.py:42' -m "3 retries match the device firmware's 
 # .gittem/notes/flush-3-retries-match-the-device-firmware-s-back.md: decision note on `src/ingest/batch.py#Batcher.flush > for[0]`
 ```
 
-The anchor can also be a pattern, for every place it matches: `code: datetime.now() in src/app/**`, `text: …` or `regex: …` ([notes on patterns](context.md#notes-on-patterns)). Or it can be something no one file is: `table:orders`, `route:POST /api/loans`, `unit:web`, `dep:requests` ([which there are](context.md#notes-on-tables-routes-and-packages)).
+The anchor can also be a pattern, for every place it matches: `code: datetime.now() in src/app/**`, `text: …` or `regex: …` ([notes on patterns](notes.md#notes-on-patterns)). Or it can be something no one file is: `table:orders`, `route:POST /api/loans`, `unit:web`, `dep:requests` ([which there are](notes.md#notes-on-tables-routes-and-packages)).
 
 `path:LINE` anchors the innermost loop, condition or other block at that line, or the function. A note applies to everything inside its anchor, and to the code that uses what it's on: a note on `send_batch` reaches whoever edits a function that calls it.
 
@@ -104,7 +104,7 @@ Each note keeps a fingerprint of its code without comments, docstrings, whitespa
 
 A note on a function watches its body. One on a class, file or folder watches its public surface, so edits inside don't flag it; `--watch body` changes that. Agents' notes start as proposed; `gm notes verify <id>` records that a note still holds, and accepts it when a person runs it.
 
-Notes already written for sgx or Serena, and architecture decision records, come across with `gm notes import` ([cli](../reference/cli.md#gm-notes)). `gm notes import --from reverts` proposes a lesson for each revert of code in the last year, on the functions it changed, saying what was undone, when, and why when the revert's message says; `--from incidents` does it for [incident write-ups](context.md#lessons-from-incidents).
+Notes already written for sgx or Serena, and architecture decision records, come across with `gm notes import` ([cli](../reference/cli.md#gm-notes)). `gm notes import --from reverts` proposes a lesson for each revert of code in the last year, on the functions it changed, saying what was undone, when, and why when the revert's message says; `--from incidents` does it for [incident write-ups](notes.md#lessons-from-incidents).
 
 ## The workflow at a glance
 
@@ -271,7 +271,7 @@ watch {"pr":123,"events":["ci_failed","changes_requested"],
 
 The hub runs the command as a job when the watch fires. The event is in `$GITTEM_EVENT_KIND`, `$GITTEM_PR`, `$GITTEM_EVENT_SEQ` and `$GITTEM_EVENT_B64` (base64 JSON). Watches expire after 24 hours by default (`hours` up to 168).
 
-**Park, and start the next task.** With gittem's hooks installed, a Claude Code agent doesn't need its session id: `watch {"resume": true}` from its worktree has the hub resume that session there, headless, when CI fails, changes are requested or a conflict appears ([park](in-flight.md#three-ways-to-be-woken)).
+**Park, and start the next task.** With gittem's hooks installed, a Claude Code agent doesn't need its session id: `watch {"resume": true}` from its worktree has the hub resume that session there, headless, when CI fails, changes are requested or a conflict appears ([park](watches.md#three-ways-to-be-woken)).
 
 GitHub state is polled every 30 seconds while a watch exists, so expect events up to about 30 seconds after they happen on GitHub.
 
@@ -296,7 +296,7 @@ Teams can paste this into `AGENTS.md` so every agent follows the workflow:
 The GUI shows what the agents are doing:
 - [Worktrees](in-flight.md#worktrees): every agent's checkout, whether it is active, and its PR.
 - [Worktree lifecycle](worktrees.md): worktrees ready in a second with their own ports, for agents and for Claude Code, T3 Code, Orca and Conductor (`gm worktree integrate`).
-- [Conflicts](in-flight.md#conflicts): which agents will collide.
-- [Watches](in-flight.md#watches): what each agent is waiting for, and recent events.
+- [Conflicts](conflicts.md): which agents will collide.
+- [Watches](watches.md): what each agent is waiting for, and recent events.
 - [Jobs](in-flight.md#jobs): wake commands and test runs, with output.
 - [Agent context](health.md#agent-context): whether the instructions they read are any good.

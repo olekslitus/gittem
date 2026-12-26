@@ -1,10 +1,14 @@
-# Machines, settings and previews
+# Machines and settings
 
-| Page | URL | Question it answers |
-|---|---|---|
-| [Nodes](#nodes) | `/nodes` | Which machines can run work, and are they healthy? |
-| [Settings](#settings) | `/settings` | Hub details, appearance, previews, sign out |
-| [Roadmap](#previews-and-the-roadmap) | `/roadmap` | What is planned, and what do the previews show? |
+gittem can run jobs on any machine you connect: your laptop, a desktop that is always on, a server or a container. This page covers those machines, the hub's settings, and what gittem keeps on disk.
+
+## Try it
+
+```sh
+gm node --hub http://<hub>:7420 --token <token> --kind desktop   # connect this machine
+gm resources memory                                              # how much memory the hub may use
+gm hub status                                                    # whether the hub runs, and with which projects
+```
 
 ## Nodes
 

@@ -1,13 +1,20 @@
 # Team
 
-Each person runs their own hub on their own machine. Hubs that are paired:
-- see each other's in-flight work and the agents on it;
-- share a task board, messages and path leases;
-- serve each other's caches.
-
-Code never leaves your machine. Only branch names, PR numbers, agent names and the paths your in-flight work changes are shared, and you can turn the paths off.
+Each person runs their own hub, and paired hubs show each other who is working on what. Agents on both sides can claim tasks, warn before they change shared paths, and write to each other. Code never leaves your machine: only branch names, pull request numbers, agent names and changed paths are shared, and you can turn the paths off.
 
 ![The Team page: two people's hubs, and what each has in flight](../images/team-light.webp)
+
+## Try it
+
+One person makes an invite, and the other joins with it ([set up a team](#set-up-a-team) has the network part):
+
+```sh
+gm team invite            # prints a one-time invite, valid for 24 hours
+gm team join <invite>     # on the teammate's machine
+gm team status            # who is online, and what they work on
+```
+
+## Where to find it
 
 | | |
 |---|---|
@@ -16,7 +23,7 @@ Code never leaves your machine. Only branch names, PR numbers, agent names and t
 | MCP | [`team`](../reference/mcp.md#team), [`board`](../reference/mcp.md#board), [`send_message`](../reference/mcp.md#send_message), [`inbox`](../reference/mcp.md#inbox), [`lease_paths`](../reference/mcp.md#lease_paths) |
 | API | [`/api/team`](../reference/api.md#team-apiteam-team) |
 
-Sidebar: **Work → Team**. Its badge is your unread messages, or else how many teammates are online.
+The badge on **Team** in the sidebar is your unread messages, or else how many teammates are online.
 
 - [Set up a team](#set-up-a-team)
 - [People: who is working on what](#people-who-is-working-on-what)

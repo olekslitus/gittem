@@ -1,15 +1,8 @@
 # Worktrees
 
-Parallel agents each work in their own git worktree. A plain `git worktree add` gives a bare checkout: no installed packages, no local env files, local services that fight over the same ports, and a first `git status` that rehashes every file. gittem makes worktrees that are ready to work in, in about a second. It removes them into a trash you can restore from, and cleans up the ones whose work has landed. Claude Code, T3 Code, Orca, Conductor, Codex and Grok Build (formerly Cursor) can hand their worktrees to gittem too.
+Agents that work in parallel each need their own checkout. `git worktree add` gives a bare one: no packages, no local env files, and services that fight over the same ports. gittem makes one that is ready to work in, in about a second, and cleans up when its work has landed.
 
 ![The Worktrees page: five checkouts, which agent made each, and which will conflict](../images/worktrees-light.webp)
-
-| | |
-|---|---|
-| GUI | **Work → Worktrees**: **New worktree**, **Remove** and **Snapshots** on each row, the template line, and **Removed** with **Restore** |
-| CLI | [`gm worktree`](../reference/cli.md#gm-worktree) (alias `gm wt`) |
-| MCP | [`worktrees`](../reference/mcp.md#worktrees) |
-| API | [`/api/worktrees`](../reference/api.md#worktree-lifecycle) |
 
 ## Day to day
 
@@ -33,6 +26,15 @@ removed /src/app.worktrees/feat-login (gm worktree restore feat-login-1797452657
 - `rm` takes a branch, a worktree's folder name or its path, or `.` for the one you're in. It stops the worktree's local services, runs the teardown commands, and moves the worktree to the trash. With uncommitted changes it refuses unless you pass `-f`; the changes go to the trash with it. `-d` also deletes the branch, but only when every commit on it is pushed or already in the default branch.
 - `restore` lists the trash, and `restore ID` puts a worktree back, branch included. If the branch has moved since, a worktree without uncommitted changes comes back at the branch's new commit. One with changes comes back at the commit they were made on, without a branch, and gm prints the commands that take them to the branch. The trash keeps removed worktrees for 3 days.
 - `clean` removes worktrees whose work has landed and that have nothing uncommitted. Landed means the pull request was merged, the remote branch was deleted, or the branch's commits are all in the default branch. A branch that never had commits of its own doesn't count as landed, also after a rebase or a fast-forward. `--dry-run` lists them first.
+
+## Where to find it
+
+| | |
+|---|---|
+| GUI | **Work → Worktrees**: **New worktree**, **Remove** and **Snapshots** on each row, the template line, and **Removed** with **Restore** |
+| CLI | [`gm worktree`](../reference/cli.md#gm-worktree) (alias `gm wt`) |
+| MCP | [`worktrees`](../reference/mcp.md#worktrees) |
+| API | [`/api/worktrees`](../reference/api.md#worktree-lifecycle) |
 
 ## Going back
 

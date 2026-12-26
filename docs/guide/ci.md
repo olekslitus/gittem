@@ -1,6 +1,17 @@
-# CI: wait without polling, why it failed, flaky tests
+# CI: why it failed, and what is flaky
 
-After a push, agents tend to poll GitHub, read whole logs and "fix" tests that would have passed on a re-run. gittem waits for CI on the agent's behalf and wakes it with the answer: what failed, the failing tests with the log lines around them, and whether a test is known to be flaky or quarantined. For the team, it shows where the time between push and merge goes, which tests are flaky, and what the pull requests' checks missed.
+A failed run hides one useful line in thousands. gittem finds the failing test and its error, says whether that test is known to be flaky, and shows where the time between push and merge goes.
+
+## Try it
+
+```sh
+gm ci --pr 57                    # why its last run failed: the test, the error, the log lines
+gm wait --pr 57 --until ci       # exit when CI has finished, instead of polling
+gm ci flaky                      # tests that failed, then passed on the same commit
+gm ci report                     # where the time goes between push and merge
+```
+
+## Where to find it
 
 | | |
 |---|---|
@@ -127,7 +138,7 @@ A watch with a `wake` command needs nothing to stay running. When it fires, the 
 
 **Park** fills in the wake command for a Claude Code agent: `watch {"resume": true}` from its worktree. The hub knows from gittem's hooks which session works there, and resumes it in that worktree, headless (`claude -p`), with a prompt that names the event and the pull request and asks it to find out what happened, fix it, verify, push and park again. The events default to `ci_failed`, `changes_requested` and `conflict`. The agent can then stop waiting and start its next task in another worktree. The machine that runs the wake job needs `claude` on its `PATH`, and the resumed session runs with its usual permission settings, so anything they don't allow is refused rather than asked. Parking is refused before the hooks have seen a session in that worktree, and for other agents; give them a `wake` command.
 
-Watches expire after `hours` (default 24, at most 168), or after the first event with `once`. Wake jobs don't trigger watches, so a failing wake job can't start a loop. `watch {"list": true}` lists watches and the recent events, and `remove` deletes one. More on events and targets: [Watches](in-flight.md#watches).
+Watches expire after `hours` (default 24, at most 168), or after the first event with `once`. Wake jobs don't trigger watches, so a failing wake job can't start a loop. `watch {"list": true}` lists watches and the recent events, and `remove` deletes one. More on events and targets: [Watches](watches.md).
 
 ## Why it failed: `gm ci` and `ci_failure`
 
@@ -210,7 +221,7 @@ only quarantined tests failed (1 from 4445cafb03f4):
 Quarantined: `tests/test_payments.py::test_refund_timeout` (owner @payments, https://github.com/acme/shop/issues/88). It still runs but doesn't block: re-run the job, don't change code for it.
 ```
 
-[`gm verify`](checks.md#gm-verify-what-ci-would-run-run-here) counts a test step whose only failures are quarantined as passed, marked `!`, with each test's owner.
+[`gm verify`](verify.md) counts a test step whose only failures are quarantined as passed, marked `!`, with each test's owner.
 
 ## Where the time goes: `gm ci report` and `gm ci times`
 
@@ -257,7 +268,7 @@ A test that broke the default branch more than once in the period is marked, and
 
 ## Skip jobs a trusted hub verified
 
-A pull request whose commit a trusted hub verified with [`gm verify --record --publish`](checks.md#verified-results---record-and-gm-verified) can skip the CI jobs that result covers, through [`gm ci verified`](checks.md#skip-a-ci-job-a-trusted-hub-verified-gm-ci-verified) in each job. `gittem.toml` on the base branch says where that's allowed:
+A pull request whose commit a trusted hub verified with [`gm verify --record --publish`](verify.md#verified-results---record-and-gm-verified) can skip the CI jobs that result covers, through [`gm ci verified`](verify.md#skip-a-ci-job-a-trusted-hub-verified-gm-ci-verified) in each job. `gittem.toml` on the base branch says where that's allowed:
 
 ```toml
 # gittem.toml

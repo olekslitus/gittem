@@ -219,7 +219,7 @@ export function WatchesPage() {
       <PageHeader
         title="Watches"
         actions={
-          <DocsLink path="guide/in-flight.md#watches">
+          <DocsLink path="guide/watches.md">
             How agents wait and get woken
           </DocsLink>
         }

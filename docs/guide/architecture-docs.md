@@ -1,6 +1,16 @@
 # Architecture docs
 
-**Question:** are the architecture docs still true, and which ones does my change make wrong?
+A file is renamed, and the doc that names it is wrong from then on. Agents read that doc and act on it. gittem checks every file, command and name your architecture docs mention against the code.
+
+## Try it
+
+```sh
+gm docs check           # references that are broken
+gm docs check --fix     # rewrite the ones this change renamed
+gm docs for src/api     # which docs name this folder?
+```
+
+## Where to find it
 
 | | |
 |---|---|
@@ -8,14 +18,6 @@
 | CLI | [`gm docs`](../reference/cli.md#gm-docs) |
 | MCP | [`architecture_docs`](../reference/mcp.md#architecture_docs) |
 | API | `GET /api/docs/check` ([HTTP API](../reference/api.md#routes)) |
-
-Architecture docs say:
-- which services exist;
-- where the code for each one lives;
-- how they connect;
-- which commands run them.
-
-Agents read the docs and act on them. A doc goes wrong quietly: a file is renamed, a service is removed, a command is dropped, and the doc that names it isn't part of that change.
 
 `gm docs check` reads each doc's references and checks them against the repository. The [spec](../spec/13-architecture-docs.md) describes what comes next: docs bound to the code they describe, generated inventories, diagrams checked against the services map, and comparisons with deployed infrastructure.
 

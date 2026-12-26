@@ -1,13 +1,6 @@
 # Heavy work in turn
 
-Four agents that each start a full build at the same moment slow each other down, and one may run out of memory. gittem has one queue per machine for such work. Every agent and person on the machine shares it, whatever project they work in.
-
-| | |
-|---|---|
-| GUI | **Machines → Resources**, under **Heavy work** |
-| CLI | [`gm run --heavy`](../reference/cli.md#heavy-work), [`gm resources turns`](../reference/cli.md#gm-resources) |
-| MCP | [`run_job`](../reference/mcp.md#run_job) with `heavy`, [`resources`](../reference/mcp.md#resources) with `action: turns` |
-| API | [`/api/turns`](../reference/api.md#resources-apiresources) |
+Four agents that each start a full build at the same moment slow each other down, and one may run out of memory. gittem has one queue per machine for such work, shared by every agent, person and project on it.
 
 ## Run something in its turn
 
@@ -27,6 +20,15 @@ In a project with [secrets](secrets.md), the command gets them as with any `gm r
 - **Heavy work that heavy work starts** belongs to the same turn and doesn't wait.
 
 An agent can start it in the background and do something else. Its own tool wakes it when the command ends.
+
+## Where to find it
+
+| | |
+|---|---|
+| GUI | **Machines → Resources**, under **Heavy work** |
+| CLI | [`gm run --heavy`](../reference/cli.md#heavy-work), [`gm resources turns`](../reference/cli.md#gm-resources) |
+| MCP | [`run_job`](../reference/mcp.md#run_job) with `heavy`, [`resources`](../reference/mcp.md#resources) with `action: turns` |
+| API | [`/api/turns`](../reference/api.md#resources-apiresources) |
 
 ## Commands that are always heavy
 

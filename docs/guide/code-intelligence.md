@@ -1,6 +1,18 @@
-# Code intelligence
+# Reading code
 
-An agent that greps and reads whole files spends most of its context on code it doesn't need. gittem keeps an index of every function, class and import in the repository, so an agent can ask for the code behind an issue, read one function, see who calls it and from where, and change it by name. People get the same answers on the Code page. It helps agents finish with fewer tokens and turns, and helps you see what a change reaches before you make it.
+An agent that greps and reads whole files spends most of its context on code it doesn't need. gittem indexes every function, class and import, so an agent can ask for the code behind an issue, read one function, and see who calls it.
+
+## Try it
+
+```sh
+gm explore "where do we retry failed payments"     # the code for a question or an issue
+gm tool read_symbol name=retry_payment             # one function, not its file
+gm tool find_references name=retry_payment         # who calls it, and from which function
+```
+
+An agent calls the same tools over MCP. [What this saves](#how-much-it-saves) is measured on public repositories.
+
+## Where to find it
 
 | | |
 |---|---|
@@ -193,7 +205,7 @@ gittem's index is of `~/src/gittem` (main at 4445cafb03), not of your checkout `
 
 ## In the GUI
 
-**Code → Code** has three tabs. **Symbols** searches definitions by name; open one to see its references, each with its line, its blast radius (the files that depend on it), **Used by work in flight** (other worktrees and open pull requests that start using it) and **Why it's like this** (its notes, the commits that changed it and the docs that name it, see [context and notes](context.md#why-code-is-like-it-is)). **Files** lists every indexed file with its language, symbols, lines and fan-in and fan-out. **Graph** draws the file dependency graph. `explore`, `ast_search`, `repo_map` and `edit` answer in text sized for an agent and have no page of their own. The other code pages (services, dependencies, design system) are in [Codebase](codebase.md).
+**Code → Code** has three tabs. **Symbols** searches definitions by name; open one to see its references, each with its line, its blast radius (the files that depend on it), **Used by work in flight** (other worktrees and open pull requests that start using it) and **Why it's like this** (its notes, the commits that changed it and the docs that name it, see [context and notes](notes.md#why-code-is-like-it-is)). **Files** lists every indexed file with its language, symbols, lines and fan-in and fan-out. **Graph** draws the file dependency graph. `explore`, `ast_search`, `repo_map` and `edit` answer in text sized for an agent and have no page of their own. The other code pages (services, dependencies, design system) are in [Codebase](codebase.md).
 
 ## Limits
 

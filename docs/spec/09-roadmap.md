@@ -149,7 +149,7 @@ Two lessons shape all of them. Most of an agent's cost is before the work (dupli
 | # | Request | What it does | Stage | Status |
 |---|---|---|---|---|
 | R1, I1 | **Stale checkout and instructions guard** | At session start, how far the checkout is behind its base, and which agent instruction files (`CLAUDE.md`, `AGENTS.md`, `.claude/rules`…) changed there, with how to read the current ones. | 1 | built |
-| R2 | **Consumers across work in flight** | Before a symbol, route or field is removed or renamed: who still uses it on the target branch's tip, in open PRs and in other worktrees. Two green PRs can merge into a red base when one removes what the other just started using. Built for one repository: the conflict report's [Breaks](../guide/in-flight.md#conflicts), and `find_references`. Other repositories and deployed versions are I10. | 1 | built in part |
+| R2 | **Consumers across work in flight** | Before a symbol, route or field is removed or renamed: who still uses it on the target branch's tip, in open PRs and in other worktrees. Two green PRs can merge into a red base when one removes what the other just started using. Built for one repository: the conflict report's [Breaks](../guide/conflicts.md), and `find_references`. Other repositories and deployed versions are I10. | 1 | built in part |
 | R3 | **Agent rules by path** | The repository's own rules (`.claude/rules` with `paths:` globs, nested `CLAUDE.md` and `AGENTS.md`) that apply to the file being read or edited. | 1 | built |
 | R4, I12 | **Ready to merge, as the repo defines it** | `gm wait --until ready`: CI plus the review bot's comments answered, returning at once when already reached, knowing when no review will come, listing unresolved threads. | 1 | built: `gm wait --until ready`, `wait_for` and watches; reviewers declared under `ready:`, not inferred from history yet |
 | R5 | **Symbol-level test selection with a cost** | Tests of the changed symbols, run with the runner's own narrowing (`vitest related`, `--findRelatedTests`, pytest node ids), with an estimated runtime and a shortlist of five to run now. | 1 | built; the time estimate comes from recorded runs' time per test |
@@ -399,7 +399,7 @@ On the same list, and built already:
 - Agents and people share a [board](../guide/team.md#board-claim-work-so-no-one-does-it-twice) and [messages](../guide/team.md#messages-people-and-agents-talk).
 - An agent that edits code another agent left a [note](../guide/agents.md#notes) on is shown the note.
 - Agents learn before the push what CI would reject, with [`gm verify`](../reference/cli.md#gm-verify) and [affected tests](../guide/tests.md).
-- [Work that will conflict](../guide/in-flight.md#conflicts) is found while it's in progress, across worktrees and pull requests.
+- [Work that will conflict](../guide/conflicts.md) is found while it's in progress, across worktrees and pull requests.
 - [Secrets](../guide/secrets.md) are synced for local development, and agents use them without seeing them, [databases](../guide/secrets.md#databases-without-the-password) included.
 - Local branches are [kept current](../reference/cli.md#gm-base) with the remote.
 - Several [GitHub Apps](../reference/cli.md#gm-github) share the hub's requests.

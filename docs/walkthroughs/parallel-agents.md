@@ -70,7 +70,7 @@ gm tool conflicts
  …}
 ```
 
-Both branches change line 250, the doc comment of `seconds`. The prediction compares each worktree's uncommitted edits with its target, shifted to the target's current lines, so it works before anyone commits or pushes ([how prediction works](../guide/in-flight.md#how-prediction-works)). Here the fix is small: one agent leaves the doc comment alone, or the smaller change lands first and the other rebases onto it. Changes to different parts of one file show up as low risk; they merge cleanly.
+Both branches change line 250, the doc comment of `seconds`. The prediction compares each worktree's uncommitted edits with its target, shifted to the target's current lines, so it works before anyone commits or pushes ([how prediction works](../guide/conflicts.md#how-prediction-works)). Here the fix is small: one agent leaves the doc comment alone, or the smaller change lands first and the other rebases onto it. Changes to different parts of one file show up as low risk; they merge cleanly.
 
 To ask about a file before editing it, pass `paths`. It lists only the other work:
 
@@ -114,7 +114,7 @@ An agent gets the same from `conflicts`:
  …}
 ```
 
-The hub fetches the important branches every 5 minutes, so the answer is current without a fetch. A watch on a worktree with the `base_moved` event is told, each time the base moves, whether what came in reaches the change's tests ([the base moved](../guide/in-flight.md#the-base-moved-does-it-matter)).
+The hub fetches the important branches every 5 minutes, so the answer is current without a fetch. A watch on a worktree with the `base_moved` event is told, each time the base moves, whether what came in reaches the change's tests ([the base moved](../guide/watches.md#the-base-moved-does-it-matter)).
 
 ### 6. Park an agent instead of having it wait
 
@@ -131,7 +131,7 @@ gittem {"tool": "watch", "args": {"resume": true}}
  "fired": 0, …}
 ```
 
-When CI fails, a reviewer asks for changes or a new conflict appears, the hub resumes this session in its worktree, headless, with a prompt that names the event and asks it to find out what happened, fix it, verify, push and park again. Meanwhile you, or the agent, start the next task in another worktree. Other ways to wait: `wait_for` blocks in the tool call for up to 590 seconds, and `gm wait` exits when the event comes ([three ways to be woken](../guide/in-flight.md#three-ways-to-be-woken)).
+When CI fails, a reviewer asks for changes or a new conflict appears, the hub resumes this session in its worktree, headless, with a prompt that names the event and asks it to find out what happened, fix it, verify, push and park again. Meanwhile you, or the agent, start the next task in another worktree. Other ways to wait: `wait_for` blocks in the tool call for up to 590 seconds, and `gm wait` exits when the event comes ([three ways to be woken](../guide/watches.md#three-ways-to-be-woken)).
 
 ### 7. See what the agents left behind
 
@@ -180,10 +180,10 @@ A removed worktree goes to the trash, uncommitted changes included, and its loca
 | Step | Agent | Person | Feature | Reference |
 |---|---|---|---|---|
 | Worktrees | `worktrees` | `gm worktree new`, `rm`, `clean`, `restore` | [Worktrees](../guide/worktrees.md) | [MCP](../reference/mcp.md#worktrees), [CLI](../reference/cli.md#gm-worktree) |
-| Other work | hooks, `conflicts` | `gm tool conflicts` | [Conflicts](../guide/in-flight.md#conflicts) | [MCP](../reference/mcp.md#conflicts) |
+| Other work | hooks, `conflicts` | `gm tool conflicts` | [Conflicts](../guide/conflicts.md) | [MCP](../reference/mcp.md#conflicts) |
 | Leases | `lease_paths` | `gm tool lease_paths` | [Team](../guide/team.md#path-leases-say-what-youre-about-to-change) | [MCP](../reference/mcp.md#lease_paths) |
-| The base | `conflicts`, `base` | `gm base` | [The base moved](../guide/in-flight.md#the-base-moved-does-it-matter) | [CLI](../reference/cli.md#gm-base) |
-| Park | `watch` with `resume` | | [Watches](../guide/in-flight.md#watches) | [MCP](../reference/mcp.md#watch) |
+| The base | `conflicts`, `base` | `gm base` | [The base moved](../guide/watches.md#the-base-moved-does-it-matter) | [CLI](../reference/cli.md#gm-base) |
+| Park | `watch` with `resume` | | [Watches](../guide/watches.md) | [MCP](../reference/mcp.md#watch) |
 | Left behind | `effects` | `gm effects` | [Left behind](../guide/in-flight.md#left-behind) | [MCP](../reference/mcp.md#effects), [CLI](../reference/cli.md#gm-effects) |
 
 ## When things go differently

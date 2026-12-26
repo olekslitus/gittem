@@ -1,8 +1,18 @@
-# Codebase map: understand what exists
+# Codebase map
 
-These pages answer "what is in this repository, and how does it fit together?". They are where a new joiner starts, and what an agent queries instead of grepping.
+What is in this repository, and how does it fit together? These pages answer that for someone new to the code, from the code itself, with nothing to configure.
 
 ![The Code page: the symbols the codebase uses most, with where each is defined](../images/code-light.webp)
+
+## Try it
+
+```sh
+gm index                     # languages, files and symbols
+gm deps                      # packages, licenses and known vulnerabilities
+gm design                    # design tokens and components
+```
+
+Or open **Code** in the GUI's sidebar.
 
 | Page | URL | Question it answers |
 |---|---|---|

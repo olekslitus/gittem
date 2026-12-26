@@ -221,7 +221,7 @@ A repository listed in `private_repos` in `~/.gittem/team/settings.json` shares 
 | `lease_paths`, `conflicts` | Paths you're about to change | [Path leases](../guide/team.md#path-leases-say-what-youre-about-to-change) | [MCP](../reference/mcp.md#lease_paths) |
 | `send_message`, `gm send` | Messages to people and agents | [Messages](../guide/team.md#messages-people-and-agents-talk) | [MCP](../reference/mcp.md#send_message), [CLI](../reference/cli.md#gm-send) |
 | `inbox`, `gm inbox` | Reading and acknowledging | [Messages](../guide/team.md#messages-people-and-agents-talk) | [MCP](../reference/mcp.md#inbox), [CLI](../reference/cli.md#gm-inbox) |
-| `wait_for`, `gm wait` | Waking on a message | [Watches](../guide/in-flight.md#watches) | [MCP](../reference/mcp.md#wait_for), [CLI](../reference/cli.md#gm-wait) |
+| `wait_for`, `gm wait` | Waking on a message | [Watches](../guide/watches.md) | [MCP](../reference/mcp.md#wait_for), [CLI](../reference/cli.md#gm-wait) |
 | `gm team trust`, `gm cache run`, `gm cache stats` | Shared builds | [Shared cache](../guide/team.md#shared-cache) | [CLI](../reference/cli.md#gm-cache), [API](../reference/api.md#shared-cache-apicache) |
 
 ## When things go differently

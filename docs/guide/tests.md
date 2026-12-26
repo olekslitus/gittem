@@ -1,13 +1,6 @@
-# Tests: run what a change affects
+# Tests a change affects
 
-A full test suite is slow, and most of it can't see a given change. gittem traces the change through the code index to the tests that use what changed, and runs those. It also says whether a failing test is the change's at all, which changed lines no test runs, and when the branch has fallen far enough behind its base to rebase. An agent gets the same answers, so it runs a few tests instead of the suite and leaves alone failures that aren't its own.
-
-| | |
-|---|---|
-| GUI | **Work → Worktrees**: an open row's failing tests with their labels, and on the main checkout what the change reaches; **Jobs**: **Affected tests only**; **Health → Coverage** |
-| CLI | [`gm test --affected`](../reference/cli.md#gm-test), [`gm failures`](../reference/cli.md#gm-failures), [`gm coverage`](../reference/cli.md#gm-coverage), [`gm base`](../reference/cli.md#gm-base) |
-| MCP | [`detect_changes`](../reference/mcp.md#detect_changes), [`run_job`](../reference/mcp.md#run_job) with `affected`, [`coverage`](../reference/mcp.md#coverage), `failures` and `base` ([tools made of commands](../reference/mcp.md#tools-made-of-commands)) |
-| API | [`GET /api/code/changes`](../reference/api.md#change-impact-apicodechanges), `POST /api/jobs` with `affected` ([routes](../reference/api.md#routes)), [`GET /api/failures`, `GET /api/coverage/patch`](../reference/api.md#toolchain-diagnostics-and-coverage), [`GET /api/base-impact`](../reference/api.md#the-base-moved-apibase-impact) |
+A full test suite is slow, and most of it can't see a given change. gittem traces the change through the code to the tests that use it, and runs those. It also says whether a failing test is your change's fault.
 
 ## Day to day
 
@@ -21,6 +14,15 @@ gm base                                            # far enough behind to rebase
 ```
 
 "The change" is the working tree (committed, staged, unstaged and untracked files) against [the base branch](../reference/cli.md#the-base-branch), the long-lived branch it started from. `--base REV` picks another base, and `--rev REV` selects for one commit (against its parent) or a range `A..B` instead of the working tree.
+
+## Where to find it
+
+| | |
+|---|---|
+| GUI | **Work → Worktrees**: an open row's failing tests with their labels, and on the main checkout what the change reaches; **Jobs**: **Affected tests only**; **Health → Coverage** |
+| CLI | [`gm test --affected`](../reference/cli.md#gm-test), [`gm failures`](../reference/cli.md#gm-failures), [`gm coverage`](../reference/cli.md#gm-coverage), [`gm base`](../reference/cli.md#gm-base) |
+| MCP | [`detect_changes`](../reference/mcp.md#detect_changes), [`run_job`](../reference/mcp.md#run_job) with `affected`, [`coverage`](../reference/mcp.md#coverage), `failures` and `base` ([tools made of commands](../reference/mcp.md#tools-made-of-commands)) |
+| API | [`GET /api/code/changes`](../reference/api.md#change-impact-apicodechanges), `POST /api/jobs` with `affected` ([routes](../reference/api.md#routes)), [`GET /api/failures`, `GET /api/coverage/patch`](../reference/api.md#toolchain-diagnostics-and-coverage), [`GET /api/base-impact`](../reference/api.md#the-base-moved-apibase-impact) |
 
 ## See the plan first
 
@@ -203,7 +205,7 @@ Branch `fix/check-render` is 40 commits behind `origin/main`. Changed on both si
   main: current
 ```
 
-It advises a rebase when the branch is 30 commits behind or more, misses a commit 3 days old or more, changed a file the base changed too, or the base changed the agents' instruction files. `[branches]` in `gittem.toml` changes the numbers. The hub fetches the important branches every 5 minutes, so the answer is current; `--refresh` fetches first. An agent is told the same at the start of a session and again when it gets worse. When the base moves, a watch on the worktree is told whether what came in reaches the change's tests, and which to run again ([the base moved](in-flight.md#the-base-moved-does-it-matter)). The MCP tool is `base`.
+It advises a rebase when the branch is 30 commits behind or more, misses a commit 3 days old or more, changed a file the base changed too, or the base changed the agents' instruction files. `[branches]` in `gittem.toml` changes the numbers. The hub fetches the important branches every 5 minutes, so the answer is current; `--refresh` fetches first. An agent is told the same at the start of a session and again when it gets worse. When the base moves, a watch on the worktree is told whether what came in reaches the change's tests, and which to run again ([the base moved](watches.md#the-base-moved-does-it-matter)). The MCP tool is `base`.
 
 ## In the GUI
 

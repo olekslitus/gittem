@@ -1,6 +1,18 @@
 # Resources on demand
 
-Software a machine runs for many projects and sessions, such as a container engine. People leave Docker running all day because starting and stopping it by hand is a chore, and it holds gigabytes of memory while doing nothing. Agents don't mind waiting a few seconds, and gittem knows when they need it. So gittem starts it when an agent's command needs it, and stops it when no session has used it for a while.
+Docker holds gigabytes of memory all day, often for nothing. gittem starts it when an agent's command needs it, and stops it when no session has used it for a while.
+
+## Try it
+
+```sh
+gm resources                 # what runs, who started it, who uses it
+gm resources need docker     # start it if needed, and wait until it is ready
+gm resources stop docker     # stop it now
+```
+
+With [hooks](context.md#install-the-hooks), this happens by itself.
+
+## Where to find it
 
 | | |
 |---|---|

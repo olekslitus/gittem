@@ -111,7 +111,7 @@ gm test --affected
 gm verify            # CI's steps for this change, run here
 ```
 
-`gm verify` ends with `gm verify: N steps passed in …` or with the failing steps. Its test steps run the tests the change reaches, and a test step whose only failures are quarantined counts as passed, marked `!` ([gm verify](../guide/checks.md#gm-verify-what-ci-would-run-run-here)).
+`gm verify` ends with `gm verify: N steps passed in …` or with the failing steps. Its test steps run the tests the change reaches, and a test step whose only failures are quarantined counts as passed, marked `!` ([gm verify](../guide/verify.md)).
 
 ### 5. Re-run the flaky job instead of fixing it
 
@@ -181,7 +181,7 @@ Or park again with `gittem {"tool": "watch", "args": {"resume": true}}`. When CI
 ## When things go differently
 
 - **The test fails on `main` too.** `gm ci` and `ci_failure` end with ``Fails on `main` too: `<test>` failed in `CI` at `<sha>` (<date>: <url>). It isn't this change's: rebase once `main` is fixed, or leave it.`` Don't fix it in this pull request; say so in a comment.
-- **The base moved and the failure came with it.** CI tests the pull request merged with its base. `conflicts` and `gm base` say how far behind the branch is and whether the base changed your files. Rebase, then run the tests the `base_moved` event names ([the base moved](../guide/in-flight.md#the-base-moved-does-it-matter)).
+- **The base moved and the failure came with it.** CI tests the pull request merged with its base. `conflicts` and `gm base` say how far behind the branch is and whether the base changed your files. Rebase, then run the tests the `base_moved` event names ([the base moved](../guide/watches.md#the-base-moved-does-it-matter)).
 - **It fails only here.** A failure labelled `this machine` names what's missing, such as `a service it connects to isn't reachable from this machine`. Start the service, or leave the test to CI.
 - **No test failed, but the job did.** The answer shows the errors that stopped the job instead, such as a build error, a lint or `gm check`. Run that step here: `gm verify` runs CI's steps for this change.
 - **A job only checks that the others passed.** It's one line: ``Job `…` failed because the jobs above did``.

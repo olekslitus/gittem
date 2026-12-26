@@ -176,7 +176,7 @@ Left out:
   sets up the runner (11): …
 ```
 
-`gm verify` runs the plan and ends with `gm verify: N steps passed in …`, or with the failing tests and the lines that say why. The agent's call is `gittem {"tool": "verify", "args": {}}`; on a committed tree the hub runs it and keeps a signed result ([checks and verify](../guide/checks.md#gm-verify-what-ci-would-run-run-here)).
+`gm verify` runs the plan and ends with `gm verify: N steps passed in …`, or with the failing tests and the lines that say why. The agent's call is `gittem {"tool": "verify", "args": {}}`; on a committed tree the hub runs it and keeps a signed result ([checks and verify](../guide/verify.md)).
 
 ### 9. Push and open the pull request
 
@@ -256,12 +256,12 @@ Ready means what `[ready]` in `gittem.toml` on the base branch says ([ready to m
 |---|---|---|---|---|
 | Worktree | `worktrees` | `gm worktree new` | [Worktrees](../guide/worktrees.md) | [MCP](../reference/mcp.md#worktrees), [CLI](../reference/cli.md#gm-worktree) |
 | Find code | `explore`, `read_symbol`, `find_references` | `gm tool …` | [Code intelligence](../guide/code-intelligence.md) | [explore](../reference/mcp.md#explore), [read_symbol](../reference/mcp.md#read_symbol), [find_references](../reference/mcp.md#find_references) |
-| Collisions | `conflicts` | `gm tool conflicts` | [Conflicts](../guide/in-flight.md#conflicts) | [MCP](../reference/mcp.md#conflicts) |
+| Collisions | `conflicts` | `gm tool conflicts` | [Conflicts](../guide/conflicts.md) | [MCP](../reference/mcp.md#conflicts) |
 | Edit | `edit` | | [Code intelligence](../guide/code-intelligence.md) | [MCP](../reference/mcp.md#edit) |
 | Rules | `check_changes` | `gm check` | [Checks](../guide/checks.md) | [MCP](../reference/mcp.md#check_changes), [CLI](../reference/cli.md#gm-check) |
 | Tests | `run_job` | `gm test --affected` | [Tests](../guide/tests.md) | [MCP](../reference/mcp.md#run_job), [CLI](../reference/cli.md#gm-test) |
 | What CI runs | `verify` | `gm verify` | [Checks and verify](../guide/checks.md) | [MCP](../reference/mcp.md#verify), [CLI](../reference/cli.md#gm-verify) |
-| Wait | `wait_for`, `watch` | `gm wait` | [Watches](../guide/in-flight.md#watches) | [wait_for](../reference/mcp.md#wait_for), [watch](../reference/mcp.md#watch), [CLI](../reference/cli.md#gm-wait) |
+| Wait | `wait_for`, `watch` | `gm wait` | [Watches](../guide/watches.md) | [wait_for](../reference/mcp.md#wait_for), [watch](../reference/mcp.md#watch), [CLI](../reference/cli.md#gm-wait) |
 | CI failure | `ci_failure` | `gm ci` | [CI](../guide/ci.md) | [MCP](../reference/mcp.md#ci_failure), [CLI](../reference/cli.md#gm-ci) |
 
 ## When things go differently

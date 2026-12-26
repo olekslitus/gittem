@@ -1,6 +1,17 @@
 # Inbox: what needs you
 
-One list, over all your projects, of what waits for a person, with the most urgent first. You don't have to look at the other pages to know whether something is wrong.
+One list, over all your projects, of what waits for a person, with the most urgent first. If it's empty, nothing needs you.
+
+## Try it
+
+```sh
+gm inbox            # what needs you, and messages from teammates
+gm inbox list       # without the messages
+```
+
+In the GUI it is at the top of the sidebar.
+
+## Where to find it
 
 | | |
 |---|---|
@@ -20,7 +31,7 @@ One list, over all your projects, of what waits for a person, with the most urge
 | **Soon** | CI failed on your pull request, or on a branch you pushed | A run of the branch passes, or the pull request closes |
 | **Soon** | Changes are requested on your pull request, or a review thread waits for your answer | The review changes, or you push |
 | **Soon** | Your pull request is ready to merge | It is merged |
-| **Soon** | Your work will [conflict](in-flight.md#conflicts) with other work or its base | It doesn't any more |
+| **Soon** | Your work will [conflict](conflicts.md) with other work or its base | It doesn't any more |
 | **Soon** | A machine is offline, or low on disk space (less than 10% and 25 GB) | It reconnects, or there is room again |
 | **Soon** | A [teammate](team.md) wrote to you | You mark it read on the Team page |
 | **When you have time** | Bugs in gittem were [reported](feedback.md), one item for all of them | They are marked done |

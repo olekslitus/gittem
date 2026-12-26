@@ -1,6 +1,17 @@
 # Local services
 
-The long-running processes a checkout needs while you work: an API, a web app, a worker. You declare them once in `gittem.toml`. Then you, or an agent, start them by name, and the hub runs them with their secrets and keeps their recent output. Nobody pastes values or keeps a terminal tab open per service.
+The API, the web app and the worker you need while you work. Declare them once in `gittem.toml`, and then you or an agent start them by name. The hub runs them with their secrets and keeps their output.
+
+## Try it
+
+```sh
+gm services                  # what is declared, and what runs
+gm services start api        # start it, and what it depends on
+gm services logs api         # its recent output
+gm services stop             # stop them all
+```
+
+## Where to find it
 
 | | |
 |---|---|

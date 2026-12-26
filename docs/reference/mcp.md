@@ -194,7 +194,7 @@ The team's [notes](../guide/agents.md#notes) on the code. Hooks already show the
 |---|---|---|
 | `action` | string | required: `list` or `add` |
 | `path` | string | for `list`: a file or folder; all notes without it |
-| `anchor` | string | for `add`: `.`, a folder, a file, `path#Class.method`, `path:LINE`, or a [pattern](../guide/context.md#notes-on-patterns) (`code: … in GLOB`, `text: …`, `regex: …`), or a [table, route, unit, package or the like](../guide/context.md#notes-on-tables-routes-and-packages) (`table:orders`) |
+| `anchor` | string | for `add`: `.`, a folder, a file, `path#Class.method`, `path:LINE`, or a [pattern](../guide/notes.md#notes-on-patterns) (`code: … in GLOB`, `text: …`, `regex: …`), or a [table, route, unit, package or the like](../guide/notes.md#notes-on-tables-routes-and-packages) (`table:orders`) |
 | `dry_run` | boolean | for `add`: say where the note would apply, with how many places a pattern matches; writes nothing |
 | `broad` | boolean | for `add`: save a pattern that matches in more than 200 files |
 | `text` | string | for `add`: the note; its first line is its title |
@@ -934,7 +934,7 @@ Code nothing uses: functions, classes and methods with no reference anywhere (co
 
 ### `conflicts`
 
-Who else is changing the code you are about to touch, before it becomes a merge conflict. The hub diffs every worktree (other agents' too, uncommitted edits included) and open pull request against the branch it merges into, and compares changed line ranges. How it works: [in-flight guide](../guide/in-flight.md#how-prediction-works).
+Who else is changing the code you are about to touch, before it becomes a merge conflict. The hub diffs every worktree (other agents' too, uncommitted edits included) and open pull request against the branch it merges into, and compares changed line ranges. How it works: [in-flight guide](../guide/conflicts.md#how-prediction-works).
 
 | Parameter | Type | |
 |---|---|---|
@@ -962,7 +962,7 @@ Without `paths`: your own work (found from the directory `gm mcp` runs in), the 
 
 `drops_changes_of_target` asks about each file you delete or mostly rewrite that the target changed after your branch started ([`gm base`](cli.md#gm-base)), merged in or not.
 
-`regenerated_on_merge` lists generated files several change that [`gm generate --merges on`](cli.md#gm-generate) writes again after a merge; it's there only when there are some. `migrations` are [database migrations in the place of another](../guide/in-flight.md#parallel-migrations); `in` is a branch name when the other one has merged already.
+`regenerated_on_merge` lists generated files several change that [`gm generate --merges on`](cli.md#gm-generate) writes again after a merge; it's there only when there are some. `migrations` are [database migrations in the place of another](../guide/conflicts.md#parallel-migrations); `in` is a branch name when the other one has merged already.
 
 At most 12 conflicts are listed, the worst first, with 10 files each; `overlaps_more` and `likely_conflicts_total` count the rest. Work that only changes the same files, which git merges, is named under `same_files_only`, and branches that are your own work too under `same_work`, as `stacked` or `copy`.
 

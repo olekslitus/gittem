@@ -1,6 +1,16 @@
 # Changelog
 
-**Question:** what does this change do to the code's public surface, and what should the changelog say about it?
+gittem works out from the code what a change does to its public surface: what was added, what was removed, and what breaks callers. It then checks that the changelog says so.
+
+## Try it
+
+```sh
+gm changelog                                               # what this change does, and the version it asks for
+gm changelog add --type fixed "Refunds no longer round up" # write its entry
+gm changelog check                                         # fail when an entry is missing (for CI)
+```
+
+## Where to find it
 
 | | |
 |---|---|
@@ -9,7 +19,7 @@
 | MCP | [`changelog`](../reference/mcp.md#changelog) |
 | API | `GET /api/changelog` ([HTTP API](../reference/api.md#routes)) |
 
-gittem works out the first part from the code, not from commit messages. The second part is written by a person or an agent, and gittem checks it against the first.
+What a change does is read from the code, not from commit messages. The entry is written by a person or an agent, and gittem checks it against the code.
 
 ## What a change does
 
@@ -74,7 +84,7 @@ Version bump it asks for: major
 
 ## Entries
 
-Each change gets its own entry file in `.gittem/changes/`, named after the branch. Two branches never edit the same lines of `CHANGELOG.md`, so it stops being a merge conflict [hotspot](in-flight.md#conflicts).
+Each change gets its own entry file in `.gittem/changes/`, named after the branch. Two branches never edit the same lines of `CHANGELOG.md`, so it stops being a merge conflict [hotspot](conflicts.md).
 
 ```
 $ gm changelog add -t changed --breaking --scope core "`keep` takes a flag saying whether to keep history."

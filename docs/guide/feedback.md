@@ -1,13 +1,6 @@
-# Feedback: tell gittem what was wrong
+# Feedback
 
-An agent notices when gittem gets something wrong: a hook says a failing test isn't its change's, and it is; a search answers with the wrong files; a tool it needs doesn't exist. `feedback` lets it say so in one call. A person sees what was said, and which kinds of context are worth their tokens.
-
-| | |
-|---|---|
-| MCP | [`feedback`](../reference/mcp.md#feedback) |
-| CLI | [`gm feedback`](../reference/cli.md#gm-feedback) |
-| GUI | **Agents → Agent context → Feedback** |
-| API | [`/api/feedback`](../reference/api.md#feedback-apifeedback) |
+Agents notice when gittem gets something wrong, says something that doesn't matter, or lacks a tool. They can say so in one call, and you see what was said.
 
 ## Report something
 
@@ -33,6 +26,15 @@ gm feedback request "file_outline for .proto files"
 `irrelevant`, `wrong` and `helpful` are about the last thing the session was given: a context item, or the answer of an MCP tool. When several items came at once, it's the one the words point at, else the last. The answer names it, so an agent that meant another says which with `about`: a tool, a kind of item (`docs`), or part of a path.
 
 People can report too, with the same command.
+
+## Where to find it
+
+| | |
+|---|---|
+| MCP | [`feedback`](../reference/mcp.md#feedback) |
+| CLI | [`gm feedback`](../reference/cli.md#gm-feedback) |
+| GUI | **Agents → Agent context → Feedback** |
+| API | [`/api/feedback`](../reference/api.md#feedback-apifeedback) |
 
 ## What gittem adds
 

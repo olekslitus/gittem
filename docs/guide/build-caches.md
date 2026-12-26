@@ -1,6 +1,16 @@
 # Build caches
 
-Several worktrees of one repository compile the same dependencies again and again. A compile cache keeps each result once per machine and gives it to every worktree. gittem shows which caches your tools have and whether worktrees share them. It can turn on two that need setting up: [sccache](https://github.com/mozilla/sccache) for Rust, and [ccache](https://ccache.dev) for C and C++ built with CMake.
+Worktrees of one repository compile the same dependencies again and again. A compile cache keeps each result once per machine and gives it to all of them. gittem shows which caches you have, and can turn on [sccache](https://github.com/mozilla/sccache) for Rust and [ccache](https://ccache.dev) for C and C++ built with CMake.
+
+## Try it
+
+```sh
+gm cache builds         # which caches this repository's tools have
+gm cache on sccache     # share compiled crates between worktrees
+gm cache off            # turn them off again; the files stay
+```
+
+## Where to find it
 
 | | |
 |---|---|

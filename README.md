@@ -19,8 +19,8 @@ The list follows the GUI's sidebar.
 - [Worktrees](docs/guide/in-flight.md#worktrees): every checkout, which agent made it, whether it is active, and its PR.
 - [Team](docs/guide/team.md): teammates' hubs see each other's work and agents; a shared board with claims, messages that wake agents, path leases, and a shared build and index cache.
 - [Pull requests](docs/guide/in-flight.md#pull-requests): a GitHub mirror of PRs, issues and project boards, with conflict risk on every PR.
-- [Conflicts](docs/guide/in-flight.md#conflicts): merge conflicts between in-flight work, predicted before anyone merges.
-- [Watches](docs/guide/in-flight.md#watches): wake a person or an agent when a PR merges, CI fails or a conflict appears.
+- [Conflicts](docs/guide/conflicts.md): merge conflicts between in-flight work, predicted before anyone merges.
+- [Watches](docs/guide/watches.md): wake a person or an agent when a PR merges, CI fails or a conflict appears.
 
 **Agents** ([guide](docs/guide/agents.md))
 - [Agent context](docs/guide/health.md#agent-context): the quality of CLAUDE.md, AGENTS.md and friends, and the checks that enforce them.
@@ -89,7 +89,7 @@ scripts/demo.sh                     # hub + this machine as a node; opens the GU
 claude mcp add gittem -- target/release/gm mcp --hub http://127.0.0.1:7420 --token <token>
 ```
 
-`scripts/demo.sh` builds both parts itself and prints the MCP command with your token. Details in [getting started](docs/guide/getting-started.md).
+`scripts/demo.sh` builds both parts itself and prints the MCP command with your token. Details in [install, update, remove](docs/guide/install.md#a-demo-from-a-clone).
 
 ## Documentation
 
