@@ -78,6 +78,7 @@ More memory than the projects need makes nothing faster; it only saves loading u
 - Each machine that runs a hub has its own setting.
 - It covers the hub's own process. Nodes and MCP servers take little. Checkers and language servers have a [limit of their own](../reference/environment.md), an eighth of the machine's memory by default. Builds and services have none.
 - While an index is being built the hub can go over for a moment.
+- At eight times the amount (4 GB at least, and never more than half of the machine's memory) something is wrong in gittem. The hub then [starts anew](../reference/cli.md#gm-hub) with its ports open, before the system runs out of memory and ends it. Its log says so.
 
 ### What took the memory
 

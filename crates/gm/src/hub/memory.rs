@@ -35,8 +35,16 @@ const UNUSED: u64 = 30 * 60 * 1000;
 /// After taking less, the hub waits this long before it takes more, so it doesn't go back and
 /// forth.
 const CALM: Duration = Duration::from_secs(10 * 60);
+/// Loading every index takes a multiple of keeping them: the hub isn't judged by its first minutes.
+const SETTLED: Duration = Duration::from_secs(120);
 /// Texts smaller than this aren't worth moving.
 const WORTH: usize = 4 * 1024 * 1024;
+
+/// More than this is a fault in gittem, and the system would end the hub, and other programs with
+/// it, when none is left. The hub starts anew before that: see [`super::handover`].
+fn too_much(allowed: u64, machine: u64) -> u64 {
+    (allowed * 8).max(4096 * MB).min(machine / 2)
+}
 
 /// Whether to return free memory: `rss` is well above `floor`, what was left the last time.
 fn grown(rss: u64, floor: u64) -> bool {
@@ -275,6 +283,7 @@ fn run(hub: &SharedHub) {
     let mut last = Instant::now();
     let mut calm_until = Instant::now();
     let mut settled = HashMap::new();
+    let (begun, mut asked_anew) = (Instant::now(), false);
     let trim = || {
         system::give_back();
         system::used()
@@ -311,6 +320,10 @@ fn run(hub: &SharedHub) {
             floor = now;
             calm_until = Instant::now() + CALM;
         }
+        if now > too_much(a.bytes, system::total()) && begun.elapsed() > SETTLED && !asked_anew {
+            asked_anew = true;
+            super::handover::ask(&format!("it takes {} MB of memory and may take {} MB", now / MB, a.bytes / MB));
+        }
         hub.memory.state.lock().unwrap().over = now > a.bytes && !building;
         if !building && Instant::now() >= calm_until {
             let (projects, ps) = hub.memory.loaded(hub.projects());
@@ -343,6 +356,14 @@ mod tests {
         // A hub that needs 4 GB isn't trimmed for every few hundred MB.
         assert!(!grown(4500 * MB, 4000 * MB));
         assert!(grown(5100 * MB, 4000 * MB));
+    }
+
+    #[test]
+    fn starts_anew_long_before_the_machine_is_out_of_memory() {
+        let gb = 1024 * MB;
+        assert_eq!(too_much(gb, 64 * gb), 8 * gb);
+        assert_eq!(too_much(256 * MB, 64 * gb), 4 * gb);
+        assert_eq!(too_much(2 * gb, 16 * gb), 8 * gb);
     }
 
     #[test]

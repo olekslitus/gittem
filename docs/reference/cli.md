@@ -199,12 +199,13 @@ The hub prints the GUI URL with the token. Anyone with the token can run command
 | `gm hub install [flags]` | Starts the hub now and at every login, with the flags above: a launchd agent on macOS (`~/Library/LaunchAgents/com.gittem.hub.plist`), a systemd user unit on Linux (`~/.config/systemd/user/gittem-hub.service`). It restarts after a crash. Replaces a hub already running on the port. The token isn't written to the file. |
 | `gm hub uninstall` | Stops it and no longer starts it at login. Its data stays. |
 | `gm hub stop` | Stops the hub on this machine, however it was started |
+| `gm hub restart` | Starts the hub anew with the gm now installed, for after an update, without a gap: its ports stay open, requests that arrive meanwhile wait a moment, and waits (`gm wait`) go on. When the new gm doesn't start, the old hub goes on. Services the hub runs for a person are started again. Not on Windows. |
 | `gm hub key add <MACHINE>` | Makes a key with which an agent on that machine or in that container reads code from this hub [over MCP](mcp.md#over-http). `--project <ID>` (repeatable) says what it opens, or `--all-projects`. The key is shown once. People only. |
 | `gm hub key list` | The keys, what each opens and whether it was used since the hub started. `--json` for scripts. |
 | `gm hub key revoke <KEY>` | Takes a key back, by name or id. It stops working at once. People only. |
 | `gm hub status` | The version, address, process and projects of the hub running here, and whether it starts at login. Exits 1 when none runs. |
 
-`uninstall`, `stop` and `status` take `--port` (default 7420). `key` takes `--hub` and `--token` like other commands.
+`uninstall`, `stop`, `restart` and `status` take `--port` (default 7420). `key` takes `--hub` and `--token` like other commands.
 
 ```sh
 gm hub install                                  # the hub gm up started, from now on at every login

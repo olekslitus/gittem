@@ -96,7 +96,9 @@ Press ⌘K to search. Pages that show sample data (previews of planned features)
 
 ## Start the hub at login
 
-`gm up` starts the hub in the background, and a restart of the machine ends it. `gm hub install` starts it at every login. `gm hub status` says whether it runs, and `gm hub stop` stops it. See [`gm hub`](../reference/cli.md#gm-hub).
+`gm up` starts the hub in the background, and a restart of the machine ends it. `gm hub install` starts it at every login, and again after a crash. `gm hub status` says whether it runs, and `gm hub stop` stops it. See [`gm hub`](../reference/cli.md#gm-hub).
+
+**After updating gm**, run `gm hub restart`. The hub becomes the new version with its ports open: agents' requests wait a moment and none fails.
 
 ## Undo it
 

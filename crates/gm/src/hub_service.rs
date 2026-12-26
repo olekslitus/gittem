@@ -54,6 +54,12 @@ pub enum HubCmd {
         #[arg(long, default_value_t = 7420)]
         port: u16,
     },
+    /// Start the hub anew with the gm now installed, without a gap: its ports stay open, requests
+    /// wait a moment, and none fails. Run it after updating gm.
+    Restart {
+        #[arg(long, default_value_t = 7420)]
+        port: u16,
+    },
     /// Whether a hub runs here, since when, with which projects, and whether it starts at login.
     /// Exits 1 when none runs.
     Status {
@@ -169,6 +175,7 @@ pub async fn run(cmd: HubCmd) -> anyhow::Result<i32> {
                 }
             }
         }
+        HubCmd::Restart { port } => restart(port).await?,
         HubCmd::Status { port } => return status(port).await,
     }
     Ok(0)
@@ -431,6 +438,31 @@ async fn gone(pid: u32) -> bool {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     false
+}
+
+/// Ask the hub on `port` to become the installed program, and wait until it has.
+async fn restart(port: u16) -> anyhow::Result<()> {
+    let Some(v) = info(port).await else {
+        anyhow::bail!("no hub that takes this token runs on port {port}: `gm hub status` says more")
+    };
+    let pid = v["pid"].as_u64().unwrap_or(0) as u32;
+    anyhow::ensure!(
+        v["hands_over"] == true && command_of(pid).is_some_and(|c| is_hub(&c)),
+        "the hub on port {port} ({}) can't hand over. Once: `gm hub stop`, then start it as before (`gm hub install` if it is installed)",
+        v["version"].as_str().unwrap_or("of unknown version")
+    );
+    sh("kill", &["-USR2", &pid.to_string()])?;
+    // Up to 20 s for the new program to say its version, and 5 s for requests in progress.
+    let until = std::time::Instant::now() + Duration::from_secs(60);
+    while std::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        if let Some(n) = info(port).await.filter(|n| n["started_at"] != v["started_at"]) {
+            let of = |v: &serde_json::Value| v["version"].as_str().unwrap_or("").to_string();
+            println!("The hub on port {port} went from {} to {}, without closing its port.", of(&v), of(&n));
+            return Ok(());
+        }
+    }
+    anyhow::bail!("the hub on port {port} goes on as it was: its log says why")
 }
 
 async fn status(port: u16) -> anyhow::Result<i32> {

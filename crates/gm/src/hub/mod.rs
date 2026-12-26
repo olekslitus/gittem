@@ -14,6 +14,7 @@ pub mod edit;
 pub mod ext_hooks;
 pub mod feedback;
 pub mod fresh;
+pub mod handover;
 pub mod helpers;
 pub mod inbox;
 pub mod keys;
@@ -120,6 +121,7 @@ fn spawn_own_machine(hub: SharedHub) {
 }
 
 pub async fn run(args: HubArgs) -> anyhow::Result<()> {
+    handover::begin();
     close_home_to_others();
     let from_file = args.token.is_none() && std::env::var_os("GITTEM_TOKEN").is_none();
     let token = load_or_create_token(args.token)?;
@@ -148,7 +150,10 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
         *hub.team.url.write().unwrap() = Some(u);
     }
     team::spawn(hub.clone());
-    cache::pull_parse_packs(&hub, std::time::Duration::from_secs(20)).await;
+    // A hub that takes over has connections waiting, and its own parses.
+    if !handover::took_over() {
+        cache::pull_parse_packs(&hub, std::time::Duration::from_secs(20)).await;
+    }
     let app = served(&hub)
         .merge(api::github::app_pages())
         .merge(crate::mcp::http::router())
@@ -217,30 +222,30 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
     }
     if let Some(addr) = args.team_listen {
         let peers = team_api::peer_router().with_state(hub.clone());
-        let l = tokio::net::TcpListener::bind(addr).await?;
+        let l = handover::listen(addr)?;
         println!(
             "  team:   teammates reach this hub at {} (signed requests only)",
             hub.team.url.read().unwrap().clone().unwrap_or_default()
         );
         tokio::spawn(async move {
-            if let Err(e) = axum::serve(l, peers).await {
+            if let Err(e) = axum::serve(l, peers).with_graceful_shutdown(handover::stopping()).await {
                 tracing::error!("the team listener stopped; teammates can't reach this hub: {e}");
             }
         });
     }
     if let Some(addr) = args.mcp_listen {
-        let l = tokio::net::TcpListener::bind(addr).await?;
+        let l = handover::listen(addr)?;
         let addr = l.local_addr()?;
         let _ = hub.keys.listen.set(addr);
         println!("  mcp:    agents elsewhere read code at http://{addr}/mcp, with a key from `gm hub key add`");
         let app = crate::mcp::http::router().with_state(hub.clone());
         tokio::spawn(async move {
-            if let Err(e) = axum::serve(l, app).await {
+            if let Err(e) = axum::serve(l, app).with_graceful_shutdown(handover::stopping()).await {
                 tracing::error!("the MCP listener stopped; agents elsewhere can't reach this hub: {e}");
             }
         });
     }
-    let listener = tokio::net::TcpListener::bind(args.listen).await?;
+    let listener = handover::listen(args.listen)?;
     let addr = listener.local_addr()?;
     let host = if addr.ip().is_unspecified() { "127.0.0.1".to_string() } else { addr.ip().to_string() };
     println!();
@@ -268,6 +273,8 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
     // Child processes the hub started (component previews) stop with it. Not a graceful
     // shutdown: live event streams never finish, so waiting for connections would hang.
     let on_stop = hub.clone();
+    let served = std::sync::Arc::new(tokio::sync::Notify::new());
+    let done = served.clone();
     tokio::spawn(async move {
         let term = async {
             #[cfg(unix)]
@@ -277,21 +284,39 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
             }
             std::future::pending::<()>().await
         };
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {}
-            _ = term => {}
+        let anew = tokio::select! {
+            _ = tokio::signal::ctrl_c() => false,
+            _ = term => false,
+            () = handover::wanted() => true,
+        };
+        // A language server in the middle of an answer is held until it is done, which can take
+        // most of a minute.
+        let h = on_stop.clone();
+        let checkers = tokio::task::spawn_blocking(move || {
+            h.diag.stop_all();
+            h.lsp.stop_all();
+        });
+        if anew {
+            handover::finish(&done).await;
+            on_stop.watches.pass_on();
         }
         on_stop.feedback.close();
         on_stop.previews.stop_all().await;
-        on_stop.diag.stop_all();
-        on_stop.lsp.stop_all();
         on_stop.procs.stop_all();
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), checkers).await;
         // The guard over each process stops it if this takes too long.
         let _ = tokio::time::timeout(std::time::Duration::from_secs(4), on_stop.extensions.shut_down()).await;
+        if anew {
+            tracing::error!("couldn't start anew: {}", handover::replace());
+            // launchd or systemd starts it again.
+            std::process::exit(1);
+        }
         std::process::exit(0);
     });
-    axum::serve(listener, app).await?;
-    Ok(())
+    axum::serve(listener, app).with_graceful_shutdown(handover::stopping()).await?;
+    // Only a handover ends it: the task above replaces this process.
+    served.notify_one();
+    std::future::pending().await
 }
 
 /// `/api`, for those with the hub's token.

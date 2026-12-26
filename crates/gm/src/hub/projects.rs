@@ -69,12 +69,29 @@ impl Project {
     pub fn index(&self) -> Option<Arc<CodeIndex>> {
         self.used_at.store(now_ms(), Ordering::Relaxed);
         if !self.asleep() {
+            if !self.indexed() && super::handover::loading() {
+                self.first_index();
+            }
             return self.loaded();
         }
         // On a thread that serves requests, the others go on elsewhere.
         match tokio::runtime::Handle::try_current().map(|h| h.runtime_flavor()) {
             Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(|| self.wake()),
             _ => self.wake(),
+        }
+    }
+
+    /// Waits for the first index of a hub that has just taken over: it is on its way, and the one
+    /// who asks never saw the hub without it.
+    fn first_index(&self) {
+        let wait = || {
+            while !self.indexed() && self.status() != "error" && super::handover::loading() {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        };
+        match tokio::runtime::Handle::try_current().map(|h| h.runtime_flavor()) {
+            Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(wait),
+            _ => wait(),
         }
     }
 

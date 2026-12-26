@@ -58,6 +58,7 @@ pub async fn ci_cli(
         told_unparsed: Default::default(),
         home: Default::default(),
         calls: Default::default(),
+        answered: Default::default(),
     };
     println!("{}", ci_failure(&c, run, pr, branch, project).await?);
     Ok(0)
@@ -81,6 +82,7 @@ pub async fn ci_report_cli(
         told_unparsed: Default::default(),
         home: Default::default(),
         calls: Default::default(),
+        answered: Default::default(),
     };
     let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
     let sep = if what.ends_with('?') || what.ends_with('&') { "" } else { "?" };
@@ -209,6 +211,7 @@ pub async fn wait(hub: &str, token: &str, what: WaitFor, as_json: bool) -> anyho
         told_unparsed: Default::default(),
         home: Default::default(),
         calls: Default::default(),
+        answered: Default::default(),
     };
     let mut events: Vec<&str> = Vec::new();
     for u in until.split(',').map(str::trim).filter(|u| !u.is_empty()) {

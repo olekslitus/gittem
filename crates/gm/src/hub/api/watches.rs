@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{ProjQ, err, project_err, request_agent};
+use crate::hub::handover;
 use crate::hub::state::SharedHub;
 
 pub(super) async fn list_watches(State(hub): State<SharedHub>, Query(q): Query<ProjQ>) -> Response {
@@ -103,11 +104,17 @@ pub(super) async fn watch_events(State(hub): State<SharedHub>, Query(q): Query<E
         // Register interest before looking, so an event between the look and the wait isn't missed.
         let notified = hub.watches.notify.notified();
         let (events, seq, alive) = hub.watches.poll(since, q.watch.as_deref(), q.project.as_deref(), 200);
-        if !events.is_empty() || tokio::time::Instant::now() >= deadline || !alive {
+        if !events.is_empty() || tokio::time::Instant::now() >= deadline || !alive || handover::is_stopping() {
             let next = events.last().map(|e| e.seq).unwrap_or(seq.max(since));
-            return Json(json!({ "events": events, "next": next, "watching": alive })).into_response();
+            return Json(
+                json!({ "events": events, "next": next, "watching": alive, "again": handover::is_stopping() }),
+            )
+            .into_response();
         }
-        let _ = tokio::time::timeout_at(deadline, notified).await;
+        tokio::select! {
+            _ = tokio::time::timeout_at(deadline, notified) => {}
+            () = handover::stopping() => {}
+        }
     }
 }
 

@@ -208,6 +208,8 @@ async fn hub_info(State(hub): State<SharedHub>) -> Response {
         "projects": hub.project_views(),
         "default_project": hub.default_project_id(),
         "started_at": hub.started_at,
+        // `gm hub restart` can ask this one to hand over.
+        "hands_over": cfg!(unix),
         "token_hint": format!("{}…", &hub.token[..hub.token.len().min(7)]),
     }))
     .into_response()
@@ -339,7 +341,12 @@ async fn events(State(hub): State<SharedHub>) -> Sse<impl Stream<Item = Result<S
     let looking = super::usage::Looking::at(&hub);
     let stream = futures_util::stream::unfold((rx, looking), |(mut rx, looking)| async move {
         loop {
-            match rx.recv().await {
+            let next = tokio::select! {
+                e = rx.recv() => e,
+                // The page connects again, to the hub that takes over.
+                () = super::handover::stopping() => return None,
+            };
+            match next {
                 Ok(ev) => {
                     let e = SseEvent::default().event(ev.name).data(ev.data.to_string());
                     return Some((Ok(e), (rx, looking)));

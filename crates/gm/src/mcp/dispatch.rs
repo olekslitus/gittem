@@ -536,7 +536,15 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
                     (w["id"].as_str().unwrap_or("").to_string(), seq)
                 }
             };
-            let v = c.get(&format!("/watch/events?watch={}&since={since}&wait={timeout}", urlencode(&id))).await?;
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(timeout);
+            let v = loop {
+                let left = until.saturating_duration_since(std::time::Instant::now()).as_secs();
+                let v = c.get(&format!("/watch/events?watch={}&since={since}&wait={left}", urlencode(&id))).await?;
+                // The hub hands over to a new one, which goes on with the watch.
+                if v["again"] != true || left == 0 || v["events"].as_array().is_some_and(|a| !a.is_empty()) {
+                    break v;
+                }
+            };
             match v["events"].as_array().and_then(|a| a.first()) {
                 Some(e) => json!({ "event": e }),
                 None if v["watching"].as_bool() == Some(false) => {

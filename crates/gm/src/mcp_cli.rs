@@ -27,6 +27,7 @@ pub const CLI: &[(&str, Agent)] = {
         ("hub install", Only("it runs the hub at every login: a person's choice")),
         ("hub uninstall", Only("it undoes `gm hub install`")),
         ("hub stop", Only("it stops the server an agent talks to")),
+        ("hub restart", Only("it replaces the server an agent talks to, after a person updated gm")),
         ("hub key add", Only(TRUST)),
         ("hub key list", Only(TRUST)),
         ("hub key revoke", Only(TRUST)),

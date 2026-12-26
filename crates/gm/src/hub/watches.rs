@@ -113,7 +113,7 @@ pub struct NewWatch {
     pub agent: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Event {
     pub seq: u64,
     pub at: u64,
@@ -131,7 +131,7 @@ pub struct Event {
     /// The wake job started for it, if any.
     pub jobs: Vec<String>,
     /// For `ci_failed`: the failing tests and the log lines around them, when they could be read.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
 }
 
@@ -182,6 +182,14 @@ impl Watches {
             s.restore(&mut inner);
         }
         inner.seq = inner.seq.max(now_ms());
+        if let Some(f) = file.as_deref().map(passed_on) {
+            if super::handover::took_over()
+                && let Ok(t) = std::fs::read_to_string(&f)
+            {
+                inner.events = serde_json::from_str(&t).unwrap_or_default();
+            }
+            let _ = std::fs::remove_file(f);
+        }
         Watches {
             inner: Mutex::new(inner),
             notify: tokio::sync::Notify::new(),
@@ -200,6 +208,17 @@ impl Watches {
         if *last != t {
             crate::files::save(&seen::file(f), t.clone());
             *last = t;
+        }
+    }
+
+    /// Leave the recent events to the hub that takes over: a wait that fired while nobody listened
+    /// is answered by that one.
+    pub fn pass_on(&self) {
+        self.save_seen();
+        if let Some(f) = &self.file
+            && let Ok(t) = serde_json::to_string(&self.inner.lock().unwrap().events)
+        {
+            crate::files::save(&passed_on(f), t);
         }
     }
 
@@ -336,6 +355,10 @@ impl Watches {
             .filter_map(|w| w.pr.map(|p| (p, w.branch.clone())))
             .collect()
     }
+}
+
+fn passed_on(watches: &std::path::Path) -> PathBuf {
+    watches.with_file_name("hub-events-passed-on.json")
 }
 
 fn matches(w: &Watch, e: &Event) -> bool {
