@@ -117,6 +117,9 @@ pub struct Record {
     /// Each step left out, with its job: what CI checks before it skips a job (`gm ci verified`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub left_out: Vec<LeftOut>,
+    /// Tests the change removed, skipped or emptied, as `gm check` says it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weakened: Vec<String>,
     pub machine: Machine,
     /// ed25519 over this record with `sig` empty, by `machine.hub`.
     pub sig: String,
@@ -317,6 +320,9 @@ pub fn from_outcome(out: &Value, root: &Path, commit: &str, tree: &str, started:
             })
         })
         .collect();
+    let strings = |v: &Value| -> Vec<String> {
+        v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect()
+    };
     let pairs = |v: &Value| -> Vec<(String, String)> {
         v.as_array()
             .into_iter()
@@ -352,6 +358,7 @@ pub fn from_outcome(out: &Value, root: &Path, commit: &str, tree: &str, started:
         job: None,
         all: false,
         left_out,
+        weakened: strings(&plan["weakened"]),
         steps: ran,
         not_run,
         jobs_left_out: pairs(&plan["jobs_left_out"]),
@@ -730,6 +737,7 @@ pub fn render(r: &Record, valid: bool, signer: &str) -> String {
             "THE SIGNATURE DOES NOT MATCH: the record was changed after it was signed"
         }
     ));
+    o.push_str(&crate::verify::render_weakened(&r.weakened));
     let mut job = String::new();
     for s in &r.steps {
         let j = format!("{} · {}", s.workflow, s.job);

@@ -154,6 +154,7 @@ The full plan is in [VISION.md](VISION.md#roadmap-at-a-glance) and [spec/09-road
 - [x] **Unified rules**: one merged view of the rules every agent should follow ([health](guide/health.md#coverage-files-unified-rules)).
 - [x] **MCP server coverage**: the MCP servers configured per agent, and which agents are missing one ([health](guide/health.md#mcp-servers)).
 - [x] **Enforced checks**: rules in `gittem.toml`, checked by `gm check` locally, in a git hook, in CI and by agents through MCP ([checks](reference/checks.md)).
+- [x] **Weakened tests**: `gm check`, `gm verify` and its signed result, agents about to stop and "ready to merge" name the tests a change removes, skips or empties ([checks](guide/checks.md#weakened-tests)).
 - [x] **Commit message rules**: a `commit_message` check holds commits to Conventional Commits 1.0.0, in `gm check` for a change's commits, as the `commit-msg` hook, and for agents through `check_changes`; each problem says what to change ([checks](reference/checks.md#kinds)).
 - [x] **Check suggestions**: proposes checks for prose rules that a machine could verify ([checks](reference/checks.md#suggestions-from-prose-rules)).
 - [x] **Notes anchored anywhere in the code**: decisions, rules, gotchas, concepts, questions and lessons on the repository, a folder, a file, a function or a block inside one, in `.gittem/notes/`; followed when the code moves or is renamed, flagged only when what they describe changes, and shown to agents as they read and edit ([guide](guide/agents.md#notes)).

@@ -259,8 +259,8 @@ pub fn run_config(root: &Path, cfg: &Config, mode: Mode, base: Option<&str>, bod
                         "`gm verify` runs command checks, with CI's steps; `gm check` doesn't run commands".into(),
                     );
                 }
-                // `breaking::check` and `credentials::check` fill them in for a change.
-                Spec::ContractBreaks | Spec::Credentials => {
+                // `breaking::check`, `credentials::check` and `weakened::check` fill them in for a change.
+                Spec::ContractBreaks | Spec::Credentials | Spec::WeakenedTests => {
                     if mode == Mode::Tree {
                         res.status = "skipped".into();
                         res.note = Some("looks at a change, against a base".into());
@@ -390,6 +390,7 @@ pub fn run_config(root: &Path, cfg: &Config, mode: Mode, base: Option<&str>, bod
         existing: if cfg.found { vec![] } else { super::existing(root) },
         notes: vec![],
         contracts: vec![],
+        weakened: vec![],
     };
     report.notes = known::orphans(root, &report);
     report.notes.extend(cfg.notes.iter().cloned());

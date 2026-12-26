@@ -91,6 +91,7 @@ mod turns;
 mod up;
 mod verified;
 mod verify;
+mod weakened;
 mod worktree;
 
 use clap::FromArgMatches;

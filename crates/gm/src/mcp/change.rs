@@ -278,6 +278,9 @@ pub(super) fn check_view(r: &Value) -> Value {
     if !unclear.is_empty() {
         v["contracts_unclear"] = json!(unclear);
     }
+    if r["weakened"].as_array().is_some_and(|w| !w.is_empty()) {
+        v["weakened_hint"] = json!(crate::weakened::check::MEANT);
+    }
     if failing_contracts {
         v["contracts_hint"] = json!(crate::breaking::check::MEANT);
     }

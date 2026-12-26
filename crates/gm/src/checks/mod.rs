@@ -53,6 +53,7 @@ pub const KINDS: &[&str] = &[
     "code",
     "contract_breaks",
     "credentials",
+    "weakened_tests",
 ];
 const MAX_VIOLATIONS: usize = 200;
 pub const MAX_FILE_BYTES: u64 = 2_000_000;
@@ -80,6 +81,8 @@ pub enum Kind {
     ContractBreaks,
     /// Credentials the change adds. gittem adds it by itself too, with the same use of an entry.
     Credentials,
+    /// Tests the change removes, skips or empties. gittem adds it by itself too.
+    WeakenedTests,
     /// gittem's own: generated files edited by hand. Not written in the checks file.
     Generated,
 }
@@ -100,6 +103,7 @@ impl Kind {
             "code" => Kind::Code,
             "contract_breaks" => Kind::ContractBreaks,
             "credentials" => Kind::Credentials,
+            "weakened_tests" => Kind::WeakenedTests,
             _ => return None,
         })
     }
@@ -143,6 +147,7 @@ enum Spec {
     Code(code::Code),
     ContractBreaks,
     Credentials,
+    WeakenedTests,
 }
 
 enum ModPat {
@@ -386,6 +391,9 @@ pub struct CheckReport {
     /// What the change does to API, schema and event contracts, unclear and accepted included.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub contracts: Vec<crate::breaking::Change>,
+    /// Tests the change removes, skips or empties, without those it gives a reason for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub weakened: Vec<crate::weakened::Weakened>,
 }
 
 /// Whether one of these lines has a `gittem-allow:` for check `id`, or for all.
@@ -431,9 +439,14 @@ fn all(root: &Path, mode: Mode, base: Option<&str>, asked: &Asked) -> anyhow::Re
     if wanted(crate::credentials::check::ID) || own(Kind::Credentials).is_some() {
         crate::credentials::check::add(&root, &mut report, asked.store);
     }
+    if wanted(crate::weakened::check::ID) || own(Kind::WeakenedTests).is_some() {
+        let own = own(Kind::WeakenedTests);
+        crate::weakened::check::add(&root, &mut report, |p| own.is_none_or(|c| c.applies_to(p)));
+    }
     if let Some(id) = asked.only
         && !report.checks.iter().any(|c| c.def.id == id)
-        && ![generated::ID, crate::breaking::check::ID, crate::credentials::check::ID].contains(&id)
+        && ![generated::ID, crate::breaking::check::ID, crate::credentials::check::ID, crate::weakened::check::ID]
+            .contains(&id)
     {
         anyhow::bail!("no check `{id}` in {}", cfg.path);
     }

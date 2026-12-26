@@ -626,6 +626,7 @@ interface VerifiedView {
     not_run: Record<string, number>;      // steps left out, by why
     jobs_left_out: [string, string][];
     wrote: string[];                      // files the steps changed
+    weakened?: string[];                  // tests the change removed, skipped or emptied, with their place
     tools: Record<string, string>;        // toolchain versions
     since?: string;                       // the verified commit it built on
     carried?: string[];                   // "workflow · job · step" test steps carried over from it

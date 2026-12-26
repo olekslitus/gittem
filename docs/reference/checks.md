@@ -47,6 +47,7 @@ Globs are relative to the project root. `*` stays inside one directory. `**` cro
 | `code` | `language`, `rule`, `constraints`, `utils`, `transform` | code in a file of `paths` has the shape of an [ast-grep rule](https://ast-grep.github.io/reference/rule.html): see [below](#rules-about-the-shape-of-code). |
 | `change_together` | `when`, `require`, `require_section` | a change touches one thing and leaves out what must come with it: see [below](#what-a-change-brings-along). Needs git, and a change to look at. |
 | `credentials` | none | a change adds a token, a key or a password: see [below](#credentials-in-a-change). It runs without an entry; one sets its severity, `paths` and `except`, or switches it off. |
+| `weakened_tests` | none | a change removes, skips or empties tests: see [below](#weakened-tests). It runs without an entry; one sets its severity, `paths` and `except`, or switches it off. |
 | `contract_breaks` | none | a change breaks an API, a schema or an event: see [below](#breaking-changes-to-contracts). It runs without an entry; one sets its severity, `paths` and `except`, or switches it off. |
 
 How `forbid_import` reads imports (line-based, no build needed):
@@ -307,6 +308,51 @@ except = ["fixtures/**"]
 **How often is it right?** Read as if one change had added them whole, 41 public repositories (143,540 files) gave 10 findings: 3 real keys, two of them public on purpose, and 7 that are examples, test keys or meant to be public. Two of the 7 failed the check, the others only warned. Its rules were adjusted on these repositories. What it misses there wasn't counted.
 
 **Limits.** It runs on changes, not on the whole tree (`--all`). It reads the newest 200 commits of a branch, not the content of merge commits, and no untracked file over 2 MB. It can't tell a revoked credential from a live one.
+
+## Weakened tests
+
+`weakened-tests` is a check gittem adds itself, with or without a checks file. An agent that can't make a test pass sometimes changes the test, and the run that passes then says less than it seems. The check names what a change does to the tests that were there:
+
+```
+warn  weakened-tests  A change keeps the tests that were there  (2 violations)
+      tests/test_cart.py:7  test `CartTest > test_total` is skipped now (`@unittest.skip('later')`). It names `src/cart.py:total`, which this change edits too
+      tests/test_cart.py  test `CartTest > test_empty` is gone. It names `src/cart.py:total`, which this change edits too
+```
+
+| Reported | For example |
+|---|---|
+| A test that is gone | |
+| A test that is skipped or expected to fail now, by itself or with its class or `describe` | `@pytest.mark.skip`, `@pytest.mark.xfail`, `@unittest.skip`, `it.skip`, `it.todo`, `t.Skip`, `#[ignore]`, `[Fact(Skip = "…")]`, `@Disabled`, `@Ignore`, `xit`, `markTestSkipped` |
+| A test marked to run alone, so the file's others don't run | `it.only`, `fit` |
+| A test that had an assertion and has none now | |
+| Settings that make the runner find fewer tests | `testpaths`, `testMatch`, `collect_ignore`, `--ignore`, `--deselect`, `--testPathIgnorePatterns` |
+| A test command that no GitHub Actions workflow runs any more | |
+
+It reads tests in Python, TypeScript, JavaScript, Go, Rust, C#, Java, Kotlin, Ruby and PHP.
+
+Not reported: a test that moved or was renamed, one that went with the code it was for, a skip that holds only somewhere (`skipif`, `if testing.Short()`), a new test that starts out skipped, and another expected value, which is what a change of behaviour looks like.
+
+Tests whose code the change edits too come first. The check says what happened and doesn't judge it, since taking a test out is often right.
+
+**When it's right**, say why, and it isn't reported again: `gittem-allow: weakened-tests <reason>` in a comment next to the test, anywhere in the file when the test is gone, or in the message of a commit that touches the file. Without a reason it doesn't count.
+
+It warns. To make it fail, or to leave files out, add it to the checks file:
+
+```toml
+# gittem.toml
+[[checks]]
+id = "weakened-tests"
+description = "Tests stay"
+kind = "weakened_tests"
+severity = "error"
+except = ["experiments/**"]
+```
+
+As an error it's a step of `gm verify`, and it holds up [ready to merge](cli.md#ready-to-merge). `enabled = false` switches it off. `gm check --json` lists the tests under `weakened`, and a [verified result](cli.md#verified-results) keeps them.
+
+**How often is it right?** Of the last 1,440 commits of 12 public repositories it named tests in 14. Read by hand, 24 of the 28 tests are really gone, and 4 were rewritten under another name. One of the commits is called "Fix the failing CI" and takes out five. Its rules for renames were adjusted on these repositories. None of the 14 has a new skip: those commits add skips only to new tests, or with a condition.
+
+**Limits.** It runs on changes, not on the whole tree. It knows assertions by their usual names, and counts a call to a helper named like `check_total` as one, so an emptied test can be missed. A test and its code are tied by name. It doesn't follow a `-k` or a filter given to the runner. A change to more than 1,500 files that may hold tests isn't compared, and the note says so.
 
 ## Breaking changes to contracts
 

@@ -37,6 +37,8 @@ Checks (see README.md for what each one asserts):
   generate  two generators planted, one reading the other's output: run in order, only when a
             change needs them, named when stale or edited by hand, the tree put back by a check
   build-caches  the caches of the repository's tools against the files git tracks, and nothing turned on
+  weakened  the last commits of 12 repositories, each compared with its parent: which remove, skip or empty
+            tests, against the ones read by hand (weakened.json); then test files moved and deleted
   ready     whether open pull requests are ready to merge (AS16; GitHub, read-only)
   failures  whether failing tests are the change's (AS12; GitHub Actions, read-only)
 
@@ -72,7 +74,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 RESULTS = HERE / "results"
-FEATURES = ["breaks", "effects", "resources", "latency", "routes", "own-checks", "setup", "rules", "code", "incidents", "notes", "dropped", "ci", "env-import", "references", "deploys", "migrations", "generate", "build-caches", "contracts", "credentials", "snapshots", "similar", "ready", "failures", "config"]
+FEATURES = ["breaks", "effects", "resources", "latency", "routes", "own-checks", "setup", "rules", "code", "incidents", "notes", "dropped", "ci", "env-import", "references", "deploys", "migrations", "generate", "build-caches", "contracts", "credentials", "weakened", "snapshots", "similar", "ready", "failures", "config"]
 BASE_PORT = 7440
 LAST_PORT = 7449
 
@@ -1928,6 +1930,59 @@ def check_credentials(gm, work, name, r):
             "extra": sorted(lines - want), "all_ms": all_ms, "ms": ms, "pass": want == lines and not unread and count == len(found)}
 
 
+WEAKENED = ["gin", "hono", "celery", "sinatra", "gson", "axum", "pydantic", "vite", "caddy", "jellyfin", "okhttp", "laravel"]
+WEAKENED_COMMITS = 120
+
+
+def check_weakened(gm, work, name, r):
+    """The last commits before the pin, each checked out and compared with its parent. weakened.json
+    has the ones that name tests, read by hand: true when right, a text for a false alarm, and why.
+    Then test files moved, which must say nothing, and deleted, which must name each file."""
+    src = work / "history" / f"{name}-{WEAKENED_COMMITS}"
+    if not (src / ".git").exists():
+        src.mkdir(parents=True, exist_ok=True)
+        git(src, "init", "-q")
+        git(src, "fetch", "-q", "--depth", str(WEAKENED_COMMITS + 1), r["url"], r["commit"])
+    env = dict(os.environ, GITTEM_HOME=str(work / "run" / STAMP / name / "home"), GITTEM_HUB="http://127.0.0.1:9", GITTEM_FETCH="off", RUST_LOG="warn")
+
+    def ask(base):
+        t = time.time()
+        d = json.loads(sh([gm, "check", "--only", "weakened-tests", "--base", base, "--json", "--repo", str(src)], env=env, check=False))
+        return d.get("weakened", []), (time.time() - t) * 1000
+
+    shas = [l.split() for l in git(src, "log", "--first-parent", "--format=%H %P", f"-{WEAKENED_COMMITS}", r["commit"]).splitlines()]
+    flagged, ms, tests = {}, [], 0
+    for sha, *parents in shas:
+        if not parents or subprocess.run(["git", "cat-file", "-e", parents[0]], cwd=src, capture_output=True).returncode:
+            continue  # where the shallow clone ends
+        git(src, "checkout", "-q", "-f", "--detach", sha)
+        found, took = ask(parents[0])
+        ms.append(took)
+        if found:
+            flagged[sha[:10]] = len(found)
+            tests += len(found)
+    judged = json.loads((HERE / "weakened.json").read_text()).get(name, {})
+    unread = sorted(set(flagged) - set(judged))
+    missed = sorted(set(judged) - set(flagged))
+
+    git(src, "checkout", "-q", "-f", "--detach", r["commit"])
+    marks = re.compile(r"^\s*(def test_|func Test|(it|test)\(['\"`]|@Test|\[Fact|#\[(crate::|tokio::)?test\]|public function test|it ['\"])", re.M)
+    files = [f for f in git(src, "ls-files").splitlines() if re.search(r"(^|/)(test_[^/]*\.py|tests/[^/]*\.rs|[^/]*(_test\.(go|rb)|_spec\.rb|\.(test|spec)\.tsx?|Tests?\.(cs|java|kt|php)))$", f)]
+    files = [f for f in files if len(marks.findall((src / f).read_text(errors="replace"))) > 1][:5]
+    for f in files:
+        to = src / "gm-moved" / "tests" / f
+        to.parent.mkdir(parents=True, exist_ok=True)
+        (src / f).rename(to)
+    moved, _ = ask("HEAD")
+    shutil.rmtree(src / "gm-moved", ignore_errors=True)
+    gone = {w["path"] for w in ask("HEAD")[0]}
+    git(src, "checkout", "-q", "-f", "HEAD", "--", ".")
+    return {"repo": name, "commits": len(ms), "flagged": flagged, "tests": tests, "false": sorted(s for s in flagged if isinstance(judged.get(s), str)),
+            "unread": unread, "missed": missed, "files": len(files), "moved_said": len(moved), "deleted_named": len(gone & set(files)),
+            "ms": statistics.median(ms) if ms else 0,
+            "pass": bool(ms) and not unread and not missed and not moved and gone == set(files)}
+
+
 SNAPSHOT_COMMANDS = ["git reset --hard", "git reset --hard HEAD~1", "git checkout -- .", "git restore --staged --worktree .", "git clean -fd", "rm -r {folder}",
                      "git stash -u && git stash drop", "git reset --hard && git clean -fd"]
 
@@ -2418,6 +2473,12 @@ def md_summary(results):
         for x in ct:
             L.append(f"| {x['repo']} | {x['commits']} | {len(x['flagged'])} | {x['judged']} | {len(x['wrong']) + len(x['known_false']) or 'none'} | {len(x['missed']) or 'none'} | {x['ms']:.0f} ms | {'yes' if x['pass'] else '**no**'} |")
         L.append("")
+    wk = [x for x in results.get("weakened", []) if x]
+    if wk:
+        L += ["### Weakened tests", "", "| repo | commits | that name tests | tests named | false alarms | not read by hand | not named any more | test files moved: said | deleted: named | a commit | pass |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+        for x in wk:
+            L.append(f"| {x['repo']} | {x['commits']} | {len(x['flagged'])} | {x['tests']} | {len(x['false']) or 'none'} | {len(x['unread']) or 'none'} | {len(x['missed']) or 'none'} | {x['moved_said'] or 'nothing'} | {x['deleted_named']} of {x['files']} | {x['ms']:.0f} ms | {'yes' if x['pass'] else '**no**'} |")
+        L.append("")
     cr = [x for x in results.get("credentials", []) if x]
     if cr:
         L += ["### Credentials in a change", "", "| repo | files, all as if new | fails on | only warns on | false alarms | not read by hand | planted found | look-alikes flagged | whole repository | a small change | pass |", "|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -2496,7 +2557,7 @@ def main():
     args = ap.parse_args()
     if args.summarize:
         # Later files win for the same check on the same repository.
-        merged, by = {"errors": []}, {k: {} for k in ("breaks", "effects", "resources", "latency", "routes", "own_checks", "setup", "rules", "code", "incidents", "notes", "dropped", "ci", "env_import", "references", "deploys", "migrations", "generate", "build_caches", "contracts", "credentials", "snapshots", "similar", "forge")}
+        merged, by = {"errors": []}, {k: {} for k in ("breaks", "effects", "resources", "latency", "routes", "own_checks", "setup", "rules", "code", "incidents", "notes", "dropped", "ci", "env_import", "references", "deploys", "migrations", "generate", "build_caches", "contracts", "credentials", "weakened", "snapshots", "similar", "forge")}
         for f in args.summarize:
             d = json.loads(Path(f).read_text())
             for k in by:
@@ -2520,7 +2581,7 @@ def main():
     gm = str(Path(args.gm).resolve())
     version = sh([gm, "--version"]).strip()
     results = {"stamp": STAMP, "gm_version": version, "gm_commit": args.gm_commit or gm_commit(gm), "breaks": [], "effects": [], "resources": [], "latency": [], "routes": [], "own_checks": [], "setup": [], "rules": [], "code": [], "incidents": [], "notes": [], "dropped": [], "ci": [], "env_import": [], "references": [],
-               "deploys": [], "migrations": [], "generate": [], "build_caches": [], "contracts": [], "credentials": [], "snapshots": [], "similar": [], "config": [], "forge": [], "errors": []}
+               "deploys": [], "migrations": [], "generate": [], "build_caches": [], "contracts": [], "credentials": [], "weakened": [], "snapshots": [], "similar": [], "config": [], "forge": [], "errors": []}
 
     ports = list(range(BASE_PORT, LAST_PORT + 1))
     free = list(ports)
@@ -2590,6 +2651,8 @@ def main():
             steps.append(("contracts", lambda p: check_contracts(gm, work, name, r)))
         if "credentials" in feats:
             steps.append(("credentials", lambda p: check_credentials(gm, work, name, r)))
+        if "weakened" in feats and name in WEAKENED:
+            steps.append(("weakened", lambda p: check_weakened(gm, work, name, r)))
         if "snapshots" in feats:
             steps.append(("snapshots", lambda p: check_snapshots(gm, work, name, r, rng)))
         if "similar" in feats:

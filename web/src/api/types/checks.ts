@@ -17,6 +17,7 @@ export type CheckKind =
   | "generated"
   | "contract_breaks"
   | "credentials"
+  | "weakened_tests"
 
 export interface CheckDef {
   id: string

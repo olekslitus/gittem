@@ -295,14 +295,14 @@ pub struct Sides<'a> {
     pub to: Option<&'a str>,
 }
 
-type Texts = HashMap<String, String>;
+pub(crate) type Texts = HashMap<String, String>;
 
 impl Sides<'_> {
-    fn before(&self, paths: &[String]) -> Texts {
+    pub(crate) fn before(&self, paths: &[String]) -> Texts {
         at_commit(self.root, self.from, paths).unwrap_or_default()
     }
 
-    fn after(&self, paths: &[String]) -> Texts {
+    pub(crate) fn after(&self, paths: &[String]) -> Texts {
         match self.to {
             Some(rev) => at_commit(self.root, rev, paths).unwrap_or_default(),
             None => paths.iter().filter_map(|p| Some((p.clone(), on_disk(self.root, p)?))).collect(),

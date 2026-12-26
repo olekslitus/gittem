@@ -78,6 +78,7 @@ pub fn render_plan(p: &Plan) -> String {
         }
     }
     o.push_str(&render_left_out(p));
+    o.push_str(&render_weakened(&p.weakened));
     o
 }
 
@@ -196,8 +197,17 @@ pub fn render_ran(s: &Step, r: &Ran) -> String {
     o
 }
 
+/// The tests the change weakens: a pass counts for less.
+pub fn render_weakened(lines: &[String]) -> String {
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!("\nThe change weakens tests, so a pass says less:\n  {}\n", lines.join("\n  "))
+}
+
 pub fn render_end(out: &Outcome) -> String {
     let mut o = render_left_out(&out.plan);
+    o.push_str(&render_weakened(&out.plan.weakened));
     if !out.wrote.is_empty() {
         o.push_str(&format!(
             "\nSteps changed {} file{} here: {}. See `git diff`.\n",

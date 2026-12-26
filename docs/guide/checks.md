@@ -348,6 +348,21 @@ Nothing needs to be set up. The value itself is never shown. `gm verify` and the
 
 For a value that's made up, write `gittem-allow: credentials <why>` on the line or above it. If the repository has a `.gitleaks.toml`, its rules and allowlists apply. What is found, what only warns and what isn't covered is in the [reference](../reference/checks.md#credentials-in-a-change).
 
+## Weakened tests
+
+An agent that can't get a test to pass may skip it, delete it or take out its assertion. Everything is green then, and the verified result looks like proof. gittem names such tests:
+
+```text
+$ gm check
+  warn  weakened-tests  A change keeps the tests that were there  (2 violations)
+        tests/test_cart.py:7  test `CartTest > test_total` is skipped now (`@unittest.skip('later')`). It names `src/cart.py:total`, which this change edits too
+        tests/test_cart.py  test `CartTest > test_empty` is gone. It names `src/cart.py:total`, which this change edits too
+```
+
+Nothing needs to be set up. An agent hears it before it stops, `gm verify` says it next to its result and signs it, and it's among the things to look at when a pull request is [ready to merge](ci.md#ready-to-merge). A test that moved, was renamed or went with its code isn't reported.
+
+Often it's right to take a test out. Then say why with `gittem-allow: weakened-tests <reason>`, next to the test or in the commit's message. To have it fail instead of warn, see the [reference](../reference/checks.md#weakened-tests).
+
 ## Breaking changes to contracts
 
 An API, a schema or an event has users the author of a change doesn't see. When a change breaks one, the agent that makes hears so right after the edit and again before it finishes, with who is affected and how to make the change without breaking them:

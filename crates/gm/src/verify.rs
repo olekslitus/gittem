@@ -35,7 +35,7 @@ mod tests;
 mod triggers;
 
 pub use plan::plan;
-pub use render::{render_end, render_header, render_plan, render_ran};
+pub use render::{render_end, render_header, render_plan, render_ran, render_weakened};
 pub use run::run;
 
 type Vars = BTreeMap<String, String>;
@@ -107,6 +107,9 @@ pub struct Plan {
     /// `--allow-side-effects`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub side_effects: Vec<SideEffect>,
+    /// Tests the change removes, skips or empties: a green run says less than it seems.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub weakened: Vec<String>,
     /// `--allow-side-effects`: those steps run.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub side_effects_allowed: bool,

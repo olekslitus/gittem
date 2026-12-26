@@ -454,6 +454,7 @@ fn read(cfg: &mut Config, text: &str, items: Vec<serde_yaml_ng::Value>, starts: 
             }
             Kind::ContractBreaks => Spec::ContractBreaks,
             Kind::Credentials => Spec::Credentials,
+            Kind::WeakenedTests => Spec::WeakenedTests,
             Kind::CommitMessage => {
                 let convention = rc.convention.clone().unwrap_or_else(|| "conventional".into());
                 if convention != "conventional" {

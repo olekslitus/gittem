@@ -55,6 +55,7 @@ const KIND_LABEL: Record<CheckResult["kind"], string> = {
   generated: "generated files",
   contract_breaks: "contracts",
   credentials: "credentials",
+  weakened_tests: "tests kept",
 }
 
 const HOOK = `#!/bin/sh

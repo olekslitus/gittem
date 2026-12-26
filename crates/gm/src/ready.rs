@@ -321,6 +321,30 @@ fn base_ref(root: &Path, base: &str) -> Option<String> {
     })
 }
 
+/// The tests the pull request weakens, and whether the project makes that an error. A watch asks
+/// again and again, so the answer for a commit is kept.
+fn weakened(root: &Path, base: &str, head: &str, files: &[String], cfg: &crate::checks::Config) -> (bool, Vec<String>) {
+    type Kept = std::collections::HashMap<(std::path::PathBuf, String, String), (bool, Vec<String>)>;
+    static KEPT: std::sync::LazyLock<std::sync::Mutex<Kept>> = std::sync::LazyLock::new(Default::default);
+    let Some(from) = crate::git::read_trimmed(root, &["merge-base", base, head]) else { return (false, vec![]) };
+    // The rules are the base's: they change when it does.
+    let rules = crate::git::read_trimmed(root, &["rev-parse", base]).unwrap_or_default();
+    let key = (root.to_path_buf(), rules, head.to_string());
+    if let Some(v) = KEPT.lock().unwrap().get(&key) {
+        return v.clone();
+    }
+    let sides = crate::breaking::Sides { root, from: &from, to: Some(head) };
+    let out = crate::weakened::check::judged(&sides, cfg, files)
+        .map(|(_, error, found)| (error, crate::weakened::lines(&found.open)))
+        .unwrap_or_default();
+    let mut kept = KEPT.lock().unwrap();
+    if kept.len() > 200 {
+        kept.clear();
+    }
+    kept.insert(key, out.clone());
+    out
+}
+
 /// Fill in what the rules of the base branch ask of the change and it doesn't have yet (`kind:
 /// change_together` in `gittem.toml`). An `error` rule holds the merge up; a `warn` rule,
 /// or one that can't be told for sure from here, is a note.
@@ -333,6 +357,10 @@ pub fn obligations(root: &Path, f: &mut Facts) {
     let checks = crate::checks::load_at(root, Some(&r));
     let here = crate::git::read(root, &["cat-file", "-e", &format!("{}^{{commit}}", f.head)]).is_some();
     let text = |p: &str| crate::git::read(root, &["show", &format!("{}:{p}", f.head)]);
+    if here && f.files_complete {
+        let (error, lines) = weakened(root, &r, &f.head, &f.files, &checks);
+        if error { f.owed.extend(lines) } else { f.notes.extend(lines) }
+    }
     for (severity, what) in crate::checks::together::owed(&checks, &f.changes, &f.body, text) {
         if severity == "error" && here && f.files_complete {
             f.owed.push(what);

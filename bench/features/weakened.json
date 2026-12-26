@@ -1,0 +1,36 @@
+{
+  "gin": {},
+  "hono": {
+    "ade16fef0e": true,
+    "354836132e": true,
+    "8a103aa59b": true
+  },
+  "celery": {
+    "a651e086b7": "rewritten under another name, for the new behaviour"
+  },
+  "sinatra": {
+    "fa99a21461": true,
+    "4a558503a0": true
+  },
+  "gson": {
+    "866bc38923": true
+  },
+  "axum": {
+    "42236ec2c2": true,
+    "0936b2424d": true,
+    "7c3c67879d": true
+  },
+  "pydantic": {
+    "216a1ec6bd": true
+  },
+  "vite": {
+    "9a95c1878f": "rewritten under another name",
+    "ff9a3d6c52": true
+  },
+  "caddy": {},
+  "jellyfin": {
+    "57d9700309": true
+  },
+  "okhttp": {},
+  "laravel": {}
+}

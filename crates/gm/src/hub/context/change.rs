@@ -196,7 +196,7 @@ pub(super) fn stop(
             .checks
             .iter()
             .filter(|c| c.status == "fail" && c.def.severity == "error")
-            .filter(|c| !matches!(c.def.kind, Kind::ChangeTogether | Kind::ContractBreaks))
+            .filter(|c| !matches!(c.def.kind, Kind::ChangeTogether | Kind::ContractBreaks | Kind::WeakenedTests))
             .filter_map(|c| {
                 let here: Vec<_> = c.violations.iter().filter(|v| mine.contains(&v.path)).collect();
                 let v = here.first()?;
@@ -249,6 +249,24 @@ pub(super) fn stop(
                     broken.iter().take(5).cloned().collect::<Vec<_>>().join("; ")
                 ),
                 reason: crate::breaking::check::MEANT.into(),
+            });
+        }
+        // A test file deleted with `rm` isn't among the edits.
+        let deleted =
+            |p: &str| !root.join(p).exists() && git::read(root, &["cat-file", "-e", &format!("HEAD:./{p}")]).is_some();
+        let weaker: Vec<_> =
+            r.weakened.iter().filter(|w| mine.contains(&w.path) || deleted(&w.path)).cloned().collect();
+        if !weaker.is_empty() {
+            let lines = crate::weakened::lines(&weaker);
+            let more = if lines.len() > 5 { format!("; and {} more", weaker.len() - 5) } else { String::new() };
+            items.push(Item {
+                key: format!("stop-weakened:{:x}", hash(&lines.join("|"))),
+                kind: "tests",
+                text: format!(
+                    "This change weakens tests: {}{more}. Say so when you report the work.",
+                    lines[..lines.len().min(5)].join("; ")
+                ),
+                reason: crate::weakened::check::MEANT.into(),
             });
         }
         if !failing.is_empty() {

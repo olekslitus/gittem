@@ -80,6 +80,18 @@ pub(super) fn add(root: &Path, changes: &[filters::Change], plan: &mut Plan) {
         plan.steps.push(step(CREDENTIALS, CREDENTIALS, "no credentials in the change", run));
     }
 
+    // A warning belongs to the outcome, where it doesn't fail it. As an error, it's a step.
+    if let Some(base) = plan.base_sha.clone() {
+        let sides = crate::breaking::Sides { root, from: &base, to: None };
+        if let Some((id, error, found)) = crate::weakened::check::judged(&sides, &cfg, &changed) {
+            plan.weakened = crate::weakened::lines(&found.open);
+            if error && !found.open.is_empty() {
+                let run = format!("gm check --only {} --base {base}", crate::impact::shell_quote(&id));
+                plan.steps.push(step(CHECKS, &id, "the change keeps its tests", run));
+            }
+        }
+    }
+
     let Some(file) = [".pre-commit-config.yaml", ".pre-commit-config.yml"].into_iter().find(|f| root.join(f).is_file())
     else {
         return;
