@@ -6,7 +6,7 @@
 //! the upper one built on the lower one would too. They conflict where both views say so: work that
 //! merged the target since they parted has the target's changes in the one, and not in the other.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -90,6 +90,7 @@ pub(super) fn find(
 
     let at: HashMap<&str, usize> = sides.iter().enumerate().map(|(i, s)| (s.work.id.as_str(), i)).collect();
     let mut pairs: BTreeMap<(usize, usize), Vec<FileOverlap>> = BTreeMap::new();
+    let mut met: BTreeSet<(usize, usize)> = BTreeSet::new();
     for (path, ids) in in_flight.iter().filter(|(p, ids)| ids.len() > 1 && !outputs.settles(p)) {
         let who: Vec<usize> = ids.iter().map(|id| at[id.as_str()]).filter(|i| !sides[*i].diff.mass).collect();
         for (n, &x) in who.iter().enumerate() {
@@ -100,6 +101,7 @@ pub(super) fn find(
                 if a.diff.target != b.diff.target || parted.contains_key(&(i, j)) {
                     continue;
                 }
+                met.insert((i, j));
                 // None: the same change on both (cherry-picked).
                 let Some(m) = merge::meet(a.diff, b.diff, path, attributes) else { continue };
                 let mut fo = FileOverlap { path: path.clone(), kind: m.kind, ranges: m.ranges };
@@ -142,15 +144,14 @@ pub(super) fn find(
     };
     parted.keys().for_each(|&(i, j)| relate(i, j, "stacked"));
     let hunks: Vec<HashSet<u64>> = sides.iter().map(|s| hunks(s.diff)).collect();
+    let copies: HashSet<(usize, usize)> = met.into_iter().filter(|&(i, j)| is_copy(&hunks[i], &hunks[j])).collect();
+    copies.iter().for_each(|&(i, j)| relate(i, j, "copy"));
     let mut overlaps: Vec<Overlap> = pairs
         .into_iter()
         .map(|((i, j), mut files)| {
             files.sort_by_key(|f| (matches!(f.kind, "file" | "rebase"), f.path.clone()));
-            let mut risk = if files.iter().any(FileOverlap::conflicts) { "high" } else { "low" };
-            if risk == "high" && is_copy(&hunks[i], &hunks[j]) {
-                relate(i, j, "copy");
-                risk = "low";
-            }
+            let conflict = files.iter().any(FileOverlap::conflicts) && !copies.contains(&(i, j));
+            let risk = if conflict { "high" } else { "low" };
             Overlap { a: sides[i].work.id.clone(), b: sides[j].work.id.clone(), risk, files }
         })
         .collect();

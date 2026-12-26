@@ -493,6 +493,13 @@ fn merged_and_copied_branches_are_the_same_work() {
     let id = |w: &Path| w.to_string_lossy().into_owned();
     assert_eq!((r.pairs.high, r.related[&id(&one)][&id(&two)]), (0, "copy"));
 
+    // Nothing differs between them: a copy all the same.
+    let mine = std::fs::read_to_string(two.join("a.txt")).unwrap();
+    put(&two, "a.txt", &std::fs::read_to_string(one.join("a.txt")).unwrap());
+    let r = report();
+    assert_eq!((r.overlaps.len(), r.related[&id(&one)][&id(&two)]), (0, "copy"));
+    put(&two, "a.txt", &mine);
+
     // The first is merged as one commit: its branch is done, and the other's own line meets main.
     git(&d, &["merge", "-q", "--squash", "b0"]);
     git(&d, &["commit", "-qm", "all of b0"]);
