@@ -400,6 +400,8 @@ pub struct Behind {
     pub both_changed: Vec<String>,
     /// Agent instructions the base changed since they parted, and how: added, changed, removed.
     pub instructions: Vec<(String, &'static str)>,
+    /// Uncommitted edits to files in git.
+    pub dirty: bool,
     pub rebase: bool,
     pub why: Option<String>,
     pub command: Option<String>,
@@ -488,6 +490,7 @@ pub fn behind(root: &Path, s: &Settings, base: Option<&str>) -> Option<Behind> {
         days,
         both_changed,
         instructions,
+        dirty,
         rebase,
         why: (!reasons.is_empty()).then(|| reasons.join("; ")),
         command,
@@ -528,6 +531,31 @@ fn instructions_changed(root: &Path, s: &Settings, from: &str, to: &str) -> Vec<
     let order = |how: &str| ["removed", "added", "changed"].iter().position(|h| *h == how);
     v.sort_by(|a, b| (top(&a.0), order(a.1), &a.0).cmp(&(top(&b.0), order(b.1), &b.0)));
     v
+}
+
+impl Behind {
+    /// No commits and no edits here: there is nothing to rebase.
+    pub fn nothing_of_its_own(&self) -> bool {
+        self.ahead == 0 && !self.dirty && self.both_changed.is_empty()
+    }
+}
+
+/// For an agent in a checkout that is only read: what it reads there may be old.
+pub fn old_checkout(b: &Behind) -> String {
+    let mut s = format!(
+        "This checkout is behind `{0}`, so the code in it may be old. The current version of a file: `git show {0}:<path>`.",
+        b.base
+    );
+    if !b.instructions.is_empty() {
+        let list: Vec<String> = b.instructions.iter().take(8).map(|(f, how)| format!("`{f}` ({how})")).collect();
+        let more = b.instructions.len().saturating_sub(8);
+        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+        s.push_str(&format!(
+            " The agent instructions there differ from the ones this session loaded: {}{more}.",
+            list.join(", ")
+        ));
+    }
+    s
 }
 
 pub fn advice(b: &Behind) -> String {
@@ -666,6 +694,13 @@ mod tests {
         assert!(b.rebase);
         assert_eq!(b.command.as_deref(), Some("git rebase origin/main"));
         assert!(advice(&b).contains("`a.txt`"), "{}", advice(&b));
+
+        // A checkout with nothing of its own has nothing to rebase.
+        assert!(!b.nothing_of_its_own());
+        let idle = behind(&d.join("dev"), &s, Some("origin/develop")).unwrap();
+        assert!(idle.nothing_of_its_own() && old_checkout(&idle).contains("`git show origin/develop:<path>`"));
+        std::fs::write(d.join("dev/a.txt"), "edit\n").unwrap();
+        assert!(!behind(&d.join("dev"), &s, Some("origin/develop")).unwrap().nothing_of_its_own());
 
         assert!(b.instructions.is_empty(), "{b:?}");
 

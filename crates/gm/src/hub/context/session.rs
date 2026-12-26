@@ -59,6 +59,17 @@ pub(super) fn behind(root: &Path, items: &mut Vec<Item>) {
         }
     };
     let Some(b) = b.filter(|b| b.rebase) else { return };
+    if b.nothing_of_its_own() {
+        // Nobody works here (a checkout that is only read, with the work in worktrees). Once, and
+        // again only when other instructions changed: the text has no count, which grows by itself.
+        items.push(Item {
+            key: format!("old:{}", b.base),
+            kind: "behind",
+            text: crate::branches::old_checkout(&b),
+            reason: format!("{}, with no work of its own", b.why.as_deref().unwrap_or("behind its base")),
+        });
+        return;
+    }
     let worse = format!(
         "{}{}{}",
         u8::from(b.behind >= s.rebase_after_commits),
