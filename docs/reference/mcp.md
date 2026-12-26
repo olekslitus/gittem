@@ -993,7 +993,7 @@ Why CI failed, without reading the whole log. For each failed job of the run (th
 - when no test failed, the errors that stopped the job;
 - where the whole log is kept on this machine, to grep.
 
-Jobs that failed the same way are named once. A job that only checks that the others passed is one line. A failing test that failed and then passed on a re-run of the same commit in the last 30 days of CI gets a line saying so ([`gm ci flaky`](cli.md#gm-ci-flaky)). By default it reads the newest failing run on the branch checked out where `gm mcp` runs. It says so when the newest run of each workflow there passed.
+Jobs that failed the same way are named once. A job that only checks that the others passed is one line. A failing test that failed and then passed on a re-run of the same commit in the last 30 days of CI gets a line saying so ([`gm ci flaky`](cli.md#gm-ci-flaky)). By default it reads the newest failing run on the branch checked out where `gm mcp` runs. It says so when the newest run of each workflow there passed. A run in progress that already has a failed job is read too, and the answer says how many jobs still run.
 
 | Parameter | Type | |
 |---|---|---|

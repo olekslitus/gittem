@@ -24,10 +24,10 @@ mod change;
 mod checkout;
 mod cli;
 mod code;
+mod conflicts;
 mod dispatch;
 mod extensions;
 mod feedback;
-mod conflicts;
 pub(crate) mod http;
 mod protocol;
 mod references;
@@ -66,10 +66,10 @@ struct Client {
     home: std::sync::Mutex<Option<String>>,
     /// The session's last tool calls, for a report about one.
     calls: std::sync::Mutex<std::collections::VecDeque<Value>>,
-}
-
     /// The hub has answered this client.
     answered: std::sync::atomic::AtomicBool,
+}
+
 /// An HTTP client that tells the hub which agent is asking (jobs and watch wake-ups it starts
 /// then run under agent rules for secrets).
 fn http_as(agent: Option<String>) -> reqwest::Client {
@@ -91,9 +91,9 @@ impl Client {
             told_unparsed: Default::default(),
             home: Default::default(),
             calls: Default::default(),
+            answered: Default::default(),
         }
     }
-            answered: Default::default(),
     fn keep_index(&self, r: &reqwest::Response) {
         if let Some(v) =
             r.headers().get("x-gittem-index").and_then(|h| h.to_str().ok()).and_then(|s| serde_json::from_str(s).ok())
@@ -116,9 +116,9 @@ impl Client {
             }
         }
         let r = r.map_err(|e| crate::nohub::explain(&self.hub, e))?;
+        self.answered.store(true, Relaxed);
         self.keep_index(&r);
         let status = r.status();
-        self.answered.store(true, Relaxed);
         let v: Value = r.json().await?;
         if !status.is_success() {
             anyhow::bail!("{}", v["error"].as_str().unwrap_or("request failed"));

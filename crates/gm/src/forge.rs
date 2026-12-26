@@ -648,6 +648,9 @@ pub struct RunFailure {
     /// The jobs no runner picked up, when that is all that ended the run.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub no_runner: Vec<String>,
+    /// How many of its jobs haven't finished: more may fail.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unfinished: Option<usize>,
     pub error: Option<String>,
 }
 
@@ -739,12 +742,14 @@ pub async fn run_failure(path: &Path, run: u64) -> RunFailure {
     if let Some(f) = FAILURES.get(&key).filter(|f| f.error.is_none()) {
         return f;
     }
-    let mut f = RunFailure { run, jobs: Vec::new(), no_runner: Vec::new(), error: None };
+    let mut f = RunFailure { run, jobs: Vec::new(), no_runner: Vec::new(), unfinished: None, error: None };
     match read_failure(repo, run, &mut f).await {
         Ok(()) => {}
         Err(e) => f.error = Some(e),
     }
-    FAILURES.put(key, f.clone());
+    if f.unfinished.is_none() {
+        FAILURES.put(key, f.clone());
+    }
     f
 }
 
@@ -763,6 +768,8 @@ async fn read_failed_jobs(gh: &GitHub, repo: &RepoRef, run: u64, f: &mut RunFail
             repo.web_url
         ));
     }
+    let going = all.iter().filter(|j| j["status"].as_str().is_some_and(|s| s != "completed")).count();
+    f.unfinished = (going > 0).then_some(going);
     let none = crate::cireport::unclaimed(&jobs);
     if !none.is_empty() {
         // A run someone cancelled while it was queued has such jobs too.
@@ -794,7 +801,12 @@ async fn read_failed_jobs(gh: &GitHub, repo: &RepoRef, run: u64, f: &mut RunFail
             .and_then(|s| s.iter().find(|x| matches!(x["conclusion"].as_str(), Some("failure" | "timed_out"))))
             .and_then(|x| x["name"].as_str())
             .map(String::from);
-        let text = gh.log(id).await?;
+        let text = match gh.log(id).await {
+            Ok(t) => t,
+            // While the run goes on, a job's log can come later than its result.
+            Err(e) if going > 0 => format!("The log can't be read yet, as the run is still going ({e})."),
+            Err(e) => return Err(e),
+        };
         let file = dir.join(format!("{}-{}-{id}.log", repo.owner, repo.name));
         let log = std::fs::write(&file, &text).ok().map(|_| file.to_string_lossy().into_owned());
         f.jobs.push(JobFailure {
@@ -850,7 +862,7 @@ mod tests {
         tokio::spawn(async move { axum::serve(l, axum::Router::new().fallback(answer)).await.unwrap() });
         let gh = GitHub::test(&api, &[("me", crate::github::Kind::Person)], Need::Now);
         let repo = parse_remote("https://github.com/o/r").unwrap();
-        let empty = |run| RunFailure { run, jobs: Vec::new(), no_runner: Vec::new(), error: None };
+        let empty = |run| RunFailure { run, jobs: Vec::new(), no_runner: Vec::new(), unfinished: None, error: None };
         let mut f = empty(1);
         read_failed_jobs(&gh, &repo, 1, &mut f).await.unwrap();
         assert_eq!(

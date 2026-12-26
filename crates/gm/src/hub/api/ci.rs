@@ -63,6 +63,35 @@ pub(super) struct CiFailQ {
     pr: Option<u64>,
 }
 
+/// CI hasn't finished on a branch, and no job of it has failed so far.
+fn still_running(
+    branch: &str,
+    running: &[&crate::forge::PipelineRun],
+    done: &[&crate::forge::PipelineRun],
+    all: &[crate::forge::PipelineRun],
+) -> String {
+    let list = |r: &[&crate::forge::PipelineRun]| {
+        let one = |r: &&crate::forge::PipelineRun| {
+            format!("{}: {}", r.workflow, r.conclusion.as_deref().unwrap_or(&r.status).replace('_', " "))
+        };
+        r.iter().map(one).collect::<Vec<_>>().join(", ")
+    };
+    let mut s = format!("CI hasn't finished on `{branch}` ({}), and no job of it has failed so far.", list(running));
+    if !done.is_empty() {
+        s.push_str(&format!(" Finished: {}.", list(done)));
+    }
+    // What the run before it said, which may be why this one was started.
+    let before = running.iter().find_map(|n| {
+        let same = |r: &&crate::forge::PipelineRun| r.branch == branch && r.workflow == n.workflow && r.id != n.id;
+        all.iter().find(same).filter(|r| r.conclusion.as_deref() == Some("failure"))
+    });
+    if let Some(r) = before {
+        s.push_str(&format!(" The run of {} before this one failed: `ci_failure` with run {}.", r.workflow, r.id));
+    }
+    s.push_str(&format!(" `gm wait --branch {branch}` returns when it is done."));
+    s
+}
+
 /// Why CI failed: a run's failed jobs, each with its failing tests and the log lines around them.
 /// Without `run`, the newest failed run on `branch` (or the PR's branch), when it's the newest run
 /// of its workflow there.
@@ -91,15 +120,29 @@ pub(super) async fn ci_failure(State(hub): State<SharedHub>, Query(q): Query<CiF
                 },
                 (None, None) => return err(StatusCode::BAD_REQUEST, String::from("give run, branch or pr")),
             };
-            // The newest run of each workflow on the branch; the newest of those that failed.
+            // The newest run of each workflow on the branch, also one that still runs: a job of it can
+            // have failed already, long before the others finish.
             let mut seen = std::collections::HashSet::new();
-            let latest: Vec<&crate::forge::PipelineRun> = v
-                .runs
-                .iter()
-                .filter(|r| r.branch == branch && r.status == "completed" && seen.insert(r.workflow.clone()))
-                .collect();
-            match latest.iter().find(|r| matches!(r.conclusion.as_deref(), Some("failure" | "timed_out"))) {
-                Some(r) => r.id,
+            let newest: Vec<&crate::forge::PipelineRun> =
+                v.runs.iter().filter(|r| r.branch == branch && seen.insert(r.workflow.clone())).collect();
+            let (latest, running): (Vec<_>, Vec<_>) = newest.into_iter().partition(|r| r.status == "completed");
+            let failed = latest.iter().find(|r| matches!(r.conclusion.as_deref(), Some("failure" | "timed_out")));
+            let mut early = None;
+            if failed.is_none() {
+                for r in running.iter().filter(|r| r.status == "in_progress").take(3) {
+                    let f = crate::forge::run_failure(&p.path, r.id).await;
+                    if !f.jobs.is_empty() {
+                        early = Some(r.id);
+                        break;
+                    }
+                }
+            }
+            match early.or(failed.map(|r| r.id)) {
+                Some(id) => id,
+                None if !running.is_empty() => {
+                    return Json(serde_json::json!({ "text": still_running(&branch, &running, &latest, &v.runs) }))
+                        .into_response();
+                }
                 None if latest.is_empty() => return Json(serde_json::json!({ "text": format!("No finished CI run on `{branch}` among the repository's last 50 runs.") })).into_response(),
                 None => return Json(serde_json::json!({ "text": format!("CI isn't failing on `{branch}`: the newest run of each workflow passed or was cancelled ({}).", latest.iter().map(|r| format!("{}: {}", r.workflow, r.conclusion.as_deref().unwrap_or("?"))).collect::<Vec<_>>().join(", ")) })).into_response(),
             }
@@ -110,7 +153,14 @@ pub(super) async fn ci_failure(State(hub): State<SharedHub>, Query(q): Query<CiF
     let base = tokio::time::timeout(Duration::from_secs(20), crate::failures::ci_note(&p.path, f.run, &tests))
         .await
         .unwrap_or_default();
-    let text = f.render()
+    let going = f.unfinished.map_or_else(String::new, |n| {
+        format!(
+            "The run is still going: {n} job{} not finished yet, so more may fail.\n",
+            if n == 1 { " has" } else { "s have" }
+        )
+    });
+    let text = going
+        + &f.render()
         + &crate::cireport::flaky_note(&p.path, &tests)
         + &crate::quarantine::note_for(&p.path, &tests)
         + &base;
@@ -256,5 +306,40 @@ pub(super) async fn ci_quarantined(State(hub): State<SharedHub>, Query(q): Query
     match tokio::task::spawn_blocking(move || crate::quarantine::trusted(&root)).await {
         Ok((qt, from)) => Json(serde_json::json!({ "tests": qt.tests, "from": from })).into_response(),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::forge::PipelineRun;
+
+    #[test]
+    fn a_run_that_goes_on_is_not_called_passed() {
+        let run = |id: u64, workflow: &str, status: &str, conclusion: Option<&str>| PipelineRun {
+            id,
+            workflow: workflow.into(),
+            title: String::new(),
+            url: String::new(),
+            branch: "till".into(),
+            event: "push".into(),
+            status: status.into(),
+            conclusion: conclusion.map(String::from),
+            no_runner: false,
+            actor: "ann".into(),
+            sha: String::new(),
+            started_at: String::new(),
+            updated_at: String::new(),
+            number: id,
+        };
+        let all = [
+            run(9, "tests", "in_progress", None),
+            run(8, "docs", "completed", Some("success")),
+            run(5, "tests", "completed", Some("failure")),
+        ];
+        assert_eq!(
+            still_running("till", &[&all[0]], &[&all[1]], &all),
+            "CI hasn't finished on `till` (tests: in progress), and no job of it has failed so far. Finished: docs: success. The run of tests before this one failed: `ci_failure` with run 5. `gm wait --branch till` returns when it is done."
+        );
     }
 }
