@@ -67,6 +67,18 @@ fn parts(line: &str) -> Vec<String> {
     out
 }
 
+/// A command line as people read it: what `sh -c` runs, when that is all it does.
+pub(super) fn shown(line: &str) -> String {
+    let line = line.trim();
+    if let [c] = crate::text::shell_commands(line).as_slice()
+        && let [sh, "-c", inner] = c.words.iter().map(String::as_str).collect::<Vec<_>>()[..]
+        && matches!(sh, "sh" | "bash" | "zsh")
+    {
+        return inner.trim().to_string();
+    }
+    line.to_string()
+}
+
 /// What a run is remembered by: its one command that does something.
 fn key(cwd: &Path, line: &str) -> Option<String> {
     let mut p = parts(line);

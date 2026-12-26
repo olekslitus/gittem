@@ -66,7 +66,7 @@ pub struct Job {
 impl Job {
     pub fn new(command: &str, cwd: &Path, kind: Kind, agent: Option<String>) -> Job {
         Job {
-            command: command.into(),
+            command: known::shown(command),
             cwd: cwd.display().to_string(),
             agent,
             kind,

@@ -140,6 +140,9 @@ fn knows_heavy_work_from_the_project_and_from_before() {
     // Wrapped already.
     assert_eq!(is("gm run --heavy cpu --no-secrets -- sh -c 'make all'"), None);
 
+    assert_eq!(known::shown("sh -c 'make all | tail -3'"), "make all | tail -3");
+    assert_eq!(known::shown("sh build.sh"), "sh build.sh");
+
     assert_eq!(is("cargo build --release"), None);
     record(&d.0, &root, "sh -c 'cd web && cargo build --release'", Kind::Cpu, 90_000);
     assert_eq!(is("bash -c 'cargo build --release'"), Some((Kind::Cpu, false, "cargo build --release".into())));
