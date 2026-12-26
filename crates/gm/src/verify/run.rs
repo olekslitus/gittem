@@ -170,10 +170,7 @@ fn run_one(root: &Path, s: &Step, tmp: &Path, timeout: Duration) -> (Option<i32>
         }
         if t.elapsed() > timeout {
             timed_out = true;
-            #[cfg(unix)]
-            unsafe {
-                libc::kill(-(child.id() as i32), libc::SIGKILL);
-            }
+            crate::background::end(child.id());
             let _ = child.kill();
             break child.wait().ok();
         }

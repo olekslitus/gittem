@@ -255,10 +255,7 @@ fn sh(cmd: &str, limit: Duration) -> Option<(bool, String)> {
             Ok(Some(st)) => return Some((st.success(), reader.join().unwrap_or_default())),
             Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
             _ => {
-                #[cfg(unix)]
-                unsafe {
-                    libc::kill(-(child.id() as i32), libc::SIGKILL);
-                }
+                crate::background::end(child.id());
                 let _ = child.kill();
                 let _ = child.wait();
                 return None;

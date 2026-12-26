@@ -101,14 +101,27 @@ pub fn started(pid: u32) {
     }
 }
 
-/// End a process started by [`bound`] and everything it started.
+/// End a process that leads a group of its own, as one started by [`bound`] does, and everything
+/// it started.
 pub fn end(pid: u32) {
     #[cfg(unix)]
     if let Ok(pid) = i32::try_from(pid)
         && pid > 1
     {
-        // SAFETY: only signals the session `lower` made. One that is gone gives an error.
-        unsafe { libc::kill(-pid, libc::SIGKILL) };
+        // SAFETY: only signals the group the caller started. One that is gone gives an error.
+        let kill = move || unsafe { libc::kill(-pid, libc::SIGKILL) } == 0;
+        kill();
+        // A program that is just being started isn't in the group yet, so one signal can miss it.
+        // Again until nothing is left; the number isn't another group's while this one has members.
+        std::thread::spawn(move || {
+            let gone = || std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
+            for _ in 0..100 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                if !kill() && gone() {
+                    break;
+                }
+            }
+        });
     }
     #[cfg(not(unix))]
     let _ = pid;
@@ -231,6 +244,23 @@ mod tests {
         let words: Vec<&str> = text.split_whitespace().collect();
         assert_eq!(words, [NICE.to_string(), threads().to_string()]);
         assert!(b.pids().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_is_just_starting_is_stopped_too() {
+        // At another moment each time, some of them while the shell starts one.
+        for i in 0..100 {
+            let t = Instant::now();
+            let mut c = sh("i=0; while [ $i -lt 40 ]; do sleep 20 & i=$((i+1)); done; wait");
+            bound(&mut c, "ty");
+            let c = c.stdout(Stdio::piped()).spawn().unwrap();
+            std::thread::sleep(Duration::from_micros(2_000 + i * 80));
+            end(c.id());
+            // The output ends when the last of them has.
+            c.wait_with_output().unwrap();
+            assert!(t.elapsed() < Duration::from_secs(15), "one was missed");
+        }
     }
 
     #[cfg(unix)]
