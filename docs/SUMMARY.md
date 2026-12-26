@@ -6,6 +6,7 @@ The pages of [gittem.com/docs](https://gittem.com/docs/), in the order its sideb
 
 - [Overview](README.md)
 - [Quick start](guide/getting-started.md)
+- [An existing project](guide/adopt.md)
 - [Concepts](guide/concepts.md)
 - [An agent's workflow](guide/agents.md)
 

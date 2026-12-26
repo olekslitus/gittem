@@ -190,6 +190,7 @@ cargo install --path crates/gm # puts gm and gittem on your PATH
 
 ## Next
 
+- [Bring an existing project](adopt.md): agents that already run, more machines, and your team.
 - [Concepts](concepts.md): the words these docs use.
 - [An agent's workflow](agents.md): which tool to call at each step of a task.
 - [Fix a bug, issue to merge](../walkthroughs/fix-a-bug.md): a whole task, step by step.

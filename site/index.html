@@ -152,7 +152,23 @@
     footer a { text-decoration: none; }
     footer a:hover { color: var(--ink); }
 
+    .swap { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: 15px; }
+    .swap th, .swap td { padding: 16px 24px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .swap thead th { border-top: 0; font: 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .swap tbody th { width: 27%; font-weight: 600; }
+    .swap td:nth-child(2) { width: 33%; }
+    .swap td { color: var(--ink-2); }
+    .aside { margin: 24px 0 0; color: var(--ink-2); font-size: 15px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
     @media (max-width: 820px) {
+      .two { grid-template-columns: 1fr; }
+      .swap, .swap tbody, .swap tr, .swap th, .swap td { display: block; }
+      .swap thead { display: none; }
+      .swap tbody th, .swap td, .swap td:nth-child(2) { width: auto; padding: 0 24px; border: 0; }
+      .swap tr { padding: 16px 0; border-top: 1px solid var(--line); }
+      .swap tr:first-child { border-top: 0; }
+      .swap tbody th::before { content: "Instead of: "; font-weight: 400; color: var(--muted); }
       header { padding-top: 48px; }
       h1 { font-size: 50px; }
       h2 { font-size: 50px; }
@@ -173,6 +189,7 @@
       <div class="links">
         <a class="hide-sm" href="#how">How it works</a>
         <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#replaces">Why</a>
         <a href="/docs/">Docs</a>
         <a href="/benchmarks/">Benchmarks</a>
         <a class="hide-sm" href="#start">Try it</a>
@@ -375,6 +392,49 @@
       </div>
     </section>
 
+    <section id="use">
+      <div class="label">Every day</div>
+      <h2>How you use it</h2>
+      <p class="step">You keep talking to your coding agent. gittem works beside it, from the first question to the merge:</p>
+      <div class="grid">
+        <div class="card">
+          <h3>1. Start</h3>
+          <p>Give an agent a task in its own worktree. It asks gittem where the code is, and hears who is already on it.</p>
+        </div>
+        <div class="card">
+          <h3>2. Change</h3>
+          <p>Before an edit it learns who uses the code. After it, whether another agent is changing the same lines.</p>
+        </div>
+        <div class="card">
+          <h3>3. Check</h3>
+          <p>Before it says it's done, it runs your rules, types and the tests its change reaches.</p>
+        </div>
+        <div class="card">
+          <h3>4. Merge</h3>
+          <p>It sleeps while CI runs and wakes when something fails. Your inbox shows only what needs you.</p>
+        </div>
+      </div>
+      <p class="aside"><a href="/docs/guide/agents/">Each step, with the tool for it</a>.</p>
+    </section>
+
+    <!-- Every number here is on /benchmarks/, with how it was measured. -->
+    <section id="replaces">
+      <div class="label">Why</div>
+      <h2>What it replaces</h2>
+      <table class="swap">
+        <thead><tr><th scope="col">Instead of</th><th scope="col">Your agents use</th><th scope="col">Measured on public repositories</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Grep, then reading whole files</th><td><code>explore</code>, <code>read_symbol</code>, <code>find_references</code></td><td>94–97% fewer tokens to read a function or find its callers.</td></tr>
+          <tr><th scope="row">Finding out at merge</th><td>Hooks that name who else changes the same lines</td><td>27 of 27 changes merged first try, against 18 of 27 without. It took 6% more tokens.</td></tr>
+          <tr><th scope="row">Polling GitHub for CI</th><td><code>gm wait</code></td><td>Woke 0.21 s after a job failed.</td></tr>
+          <tr><th scope="row">Reading CI logs</th><td><code>ci_failure</code></td><td>The part that says why, 156 times shorter than the log.</td></tr>
+          <tr><th scope="row"><code>git worktree add</code>, then installing</th><td><code>gm worktree new</code></td><td>Ready to build in 0.82 s, against 25.7 s.</td></tr>
+          <tr><th scope="row">The whole test suite, each time</th><td><code>gm test --affected</code></td><td>On pytest and astropy it ran every test that 20 commits each needed. On scikit-learn, for 7 of 20, so keep the full run in CI.</td></tr>
+        </tbody>
+      </table>
+      <p class="aside">It doesn't replace your coding agent, GitHub, your CI, or your linters and test runners. It works with the ones you have.</p>
+    </section>
+
     <section id="who">
       <div class="label">Who it's for</div>
       <h2>Built for</h2>
@@ -414,6 +474,30 @@
 <span class="c"># context hooks for Claude Code (or codex, gemini)</span>
 <span class="p">$ </span>gm context install claude</pre>
       <p class="note">Works with any agent that speaks MCP.</p>
+    </section>
+
+    <section id="onboard">
+      <div class="label">Onboarding</div>
+      <h2>You, then your team</h2>
+      <div class="two">
+        <div class="card">
+          <h3>1. Your repository</h3>
+          <p>Run <code>gm up</code> and commit the two files it writes. The worktrees and pull requests you have show up by themselves.</p>
+        </div>
+        <div class="card">
+          <h3>2. Agents already at work</h3>
+          <p>Leave them running. New sessions start with gittem. To bring in a long one, end it and resume it.</p>
+        </div>
+        <div class="card">
+          <h3>3. Your other machines</h3>
+          <p>Where agents work, give the machine its own hub and pair the two. Where you only need its speed, connect it as a node.</p>
+        </div>
+        <div class="card">
+          <h3>4. Your team</h3>
+          <p>A teammate runs <code>gm up</code> in their clone, then joins with your invite. Code stays on each person's machine.</p>
+        </div>
+      </div>
+      <p class="aside">After that, keep working in your agent as before. gittem speaks up when something matters, and its inbox shows what needs you. <a href="/docs/guide/adopt/">The whole guide, step by step</a>. <code>gm down</code> takes it out again.</p>
     </section>
 
     </main>

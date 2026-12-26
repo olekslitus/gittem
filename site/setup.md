@@ -111,6 +111,7 @@ Say, briefly:
 
 ## Using gittem from now on
 
+- Agents already running, more machines, and a team: https://gittem.com/docs/guide/adopt.md
 - The workflow, and which tool to use when: https://gittem.com/docs/guide/agents.md
 - Every MCP tool: https://gittem.com/docs/reference/mcp.md. Every MCP tool also runs as `gm tool NAME` from a shell.
 - Every command: https://gittem.com/docs/reference/cli.md
