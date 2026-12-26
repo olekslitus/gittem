@@ -197,6 +197,7 @@ pub(super) fn parse(content: &str) -> Parsed {
     let mut section: Option<String> = None;
     let mut in_fence = false;
     let mut nonblank = 0;
+    let mut taken = start;
     for (i, raw) in lines.iter().enumerate().skip(start) {
         let t = raw.trim();
         if t.starts_with("```") || t.starts_with("~~~") {
@@ -217,15 +218,22 @@ pub(super) fn parse(content: &str) -> Parsed {
                 continue;
             }
         }
-        if t.starts_with('|') || t.starts_with("<!--") || t.starts_with('<') {
+        // The rest of a rule or a sentence that began on a line above.
+        if i < taken || t.starts_with('|') || t.starts_with('<') {
             continue;
         }
-        let t = t.trim_start_matches('>').trim();
-        let bullet = strip_bullet(t);
-        let candidate = match bullet {
+        let (whole, next) = wrapped(&lines, i);
+        taken = next;
+        let t = whole.trim_start_matches('>').trim();
+        let candidate = match strip_bullet(t) {
             Some(b) => b,
-            None if is_imperative(t) && t.len() <= 200 => t,
-            None => continue,
+            None => {
+                let first = if t.len() <= 200 { t } else { t.split_once(". ").map_or(t, |(s, _)| s) };
+                if !is_imperative(first) || first.len() > 200 {
+                    continue;
+                }
+                first
+            }
         };
         let candidate = candidate.trim();
         if candidate.ends_with(':') || candidate.is_empty() {
@@ -236,11 +244,44 @@ pub(super) fn parse(content: &str) -> Parsed {
             continue;
         }
         if rules.len() < MAX_RULES_PER_FILE {
-            let text: String = candidate.chars().take(400).collect();
+            let mut text: String = candidate.chars().take(MAX_RULE).collect();
+            if text.len() < candidate.len() {
+                text.push_str(&format!(" … (cut; the rest is at line {})", i + 1));
+            }
             rules.push(Rule { text, norm, line: i + 1, section: section.clone(), enforced_by: vec![] });
         }
     }
     Parsed { headings, rules, applies_to, always_apply, description, nonblank }
+}
+
+/// A rule longer than this is cut, and says so.
+const MAX_RULE: usize = 1000;
+
+/// Line `at` with the lines it goes on in, and the first line after them. Text wrapped at a
+/// column is one item: a list item goes on in lines indented past its marker, and any text after a
+/// line that is as long as wrapped ones are, or in a line that starts in the middle of a sentence.
+fn wrapped(lines: &[&str], at: usize) -> (String, usize) {
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let mut text = lines[at].trim().to_string();
+    let item = strip_bullet(&text).is_some();
+    let mut next = at + 1;
+    while let Some(l) = lines.get(next) {
+        let t = l.trim();
+        let other = t.is_empty()
+            || ["#", "|", "<", "```", "~~~", ">"].iter().any(|s| t.starts_with(s))
+            || strip_bullet(t).is_some();
+        let mid = t.chars().next().is_some_and(|c| c.is_lowercase() || matches!(c, '`' | '(' | ','));
+        let long = lines[next - 1].trim_end().chars().count() >= 60;
+        // A sentence of its own after a finished one is the next rule.
+        let another = !item && text.ends_with(['.', '!', ':']) && is_imperative(t);
+        if other || another || !((item && indent(l) > indent(lines[at])) || long || mid) {
+            break;
+        }
+        text.push(' ');
+        text.push_str(t);
+        next += 1;
+    }
+    (text, next)
 }
 
 fn strip_bullet(t: &str) -> Option<&str> {
@@ -338,6 +379,22 @@ mod tests {
         assert_eq!(p.rules[0].section.as_deref(), Some("Style"));
         assert_eq!(p.applies_to.as_deref(), Some("src/**/*.ts"));
         assert_eq!(p.always_apply, Some(false));
+    }
+
+    #[test]
+    fn a_rule_over_several_lines_is_one() {
+        let md = "# Finishing\n\n- **Done means checked.** Before you report work as finished, run\n  `make check` and say what it printed. Don't add\n  `noqa` to get a check passing.\n  - Say which tests you skipped.\n- Keep commits small\n\nNever push to main. The release job takes whatever is there and publishes\nuse of it to every customer, so a mistake is public at once.\nAlways ask before a migration.\n";
+        let texts: Vec<String> = parse(md).rules.into_iter().map(|r| format!("{}:{}", r.line, r.text)).collect();
+        assert_eq!(
+            texts,
+            [
+                "3:**Done means checked.** Before you report work as finished, run `make check` and say what it printed. Don't add `noqa` to get a check passing.",
+                "6:Say which tests you skipped.",
+                "7:Keep commits small",
+                "9:Never push to main. The release job takes whatever is there and publishes use of it to every customer, so a mistake is public at once.",
+                "11:Always ask before a migration.",
+            ]
+        );
     }
 
     #[test]
