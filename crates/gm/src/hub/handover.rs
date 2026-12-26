@@ -14,6 +14,9 @@ use tokio::sync::watch;
 /// Which sockets the next process has: `<pid>|<address>=<fd>,...|<child pid>,...`. With the id, a
 /// program the hub starts doesn't take them for its own.
 const PASSED: &str = "GITTEM_HANDOVER";
+/// A connection that was just taken gets this long to say what it wants: closed before that, its
+/// request would be lost.
+const ARRIVE: Duration = Duration::from_millis(250);
 /// Requests in progress get this long to finish.
 const FINISH: Duration = Duration::from_secs(5);
 /// After taking over, a question about code waits this long for the index instead of failing.
@@ -27,6 +30,36 @@ static TOOK_OVER: OnceLock<Instant> = OnceLock::new();
 fn stop() -> &'static watch::Sender<bool> {
     static STOP: OnceLock<watch::Sender<bool>> = OnceLock::new();
     STOP.get_or_init(|| watch::channel(false).0)
+}
+
+/// Whether no more connections are taken. Comes before [`stop`].
+fn closed() -> &'static watch::Sender<bool> {
+    static CLOSED: OnceLock<watch::Sender<bool>> = OnceLock::new();
+    CLOSED.get_or_init(|| watch::channel(false).0)
+}
+
+/// A listening socket that takes no more connections once `closed`: they wait in the system for
+/// the next process.
+pub struct Listening {
+    socket: tokio::net::TcpListener,
+    closed: watch::Receiver<bool>,
+}
+
+impl axum::serve::Listener for Listening {
+    type Io = tokio::net::TcpStream;
+    type Addr = SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        tokio::select! {
+            biased;
+            true = async { self.closed.wait_for(|c| *c).await.is_ok() } => std::future::pending().await,
+            c = axum::serve::Listener::accept(&mut self.socket) => c,
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<SocketAddr> {
+        self.socket.local_addr()
+    }
 }
 
 fn asked() -> &'static tokio::sync::Notify {
@@ -108,7 +141,7 @@ pub fn took_over() -> bool {
 }
 
 /// Listen on `addr`, on the socket passed on when there is one.
-pub fn listen(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener> {
+pub fn listen(addr: SocketAddr) -> std::io::Result<Listening> {
     let mut sockets = SOCKETS.lock().unwrap();
     let had = sockets.iter().find(|(a, _)| *a == addr).and_then(|(_, l)| l.try_clone().ok());
     let l = match had {
@@ -126,7 +159,7 @@ pub fn listen(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener> {
         }
     };
     l.set_nonblocking(true)?;
-    tokio::net::TcpListener::from_std(l)
+    Ok(Listening { socket: tokio::net::TcpListener::from_std(l)?, closed: closed().subscribe() })
 }
 
 /// Resolves when a person or the hub itself asks to start anew and the installed program runs.
@@ -166,6 +199,8 @@ async fn runs() -> anyhow::Result<String> {
 
 /// Stop taking connections and let the requests in progress finish.
 pub async fn finish(served: &tokio::sync::Notify) {
+    closed().send_replace(true);
+    tokio::time::sleep(ARRIVE).await;
     stop().send_replace(true);
     let _ = tokio::time::timeout(FINISH, served.notified()).await;
 }
@@ -250,6 +285,8 @@ mod unix {
 
 #[cfg(test)]
 mod tests {
+    use axum::serve::Listener;
+
     use super::*;
 
     #[test]
@@ -273,11 +310,20 @@ mod tests {
         drop(listen(addr).unwrap());
         let mut c = std::net::TcpStream::connect(addr).expect("nobody accepts, and it isn't refused");
         std::io::Write::write_all(&mut c, b"hello").unwrap();
-        let next = listen(addr).unwrap();
-        let (mut s, _) = tokio::time::timeout(Duration::from_secs(5), next.accept()).await.unwrap().unwrap();
+        let mut next = listen(addr).unwrap();
+        let (mut s, _) = tokio::time::timeout(Duration::from_secs(5), next.accept()).await.unwrap();
         let mut buf = [0u8; 5];
         tokio::io::AsyncReadExt::read_exact(&mut s, &mut buf).await.unwrap();
         assert_eq!(&buf, b"hello");
+
+        // Closed, it leaves the next connection to the next process.
+        let (close, closed) = watch::channel(false);
+        next.closed = closed;
+        close.send_replace(true);
+        let _c = std::net::TcpStream::connect(addr).unwrap();
+        assert!(tokio::time::timeout(Duration::from_millis(200), next.accept()).await.is_err());
+        let mut after = listen(addr).unwrap();
+        assert!(tokio::time::timeout(Duration::from_secs(5), after.accept()).await.is_ok());
         SOCKETS.lock().unwrap().retain(|(a, _)| *a != addr);
     }
 }

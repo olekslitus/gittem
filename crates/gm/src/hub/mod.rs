@@ -243,7 +243,7 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
     }
     if let Some(addr) = args.mcp_listen {
         let l = handover::listen(addr)?;
-        let addr = l.local_addr()?;
+        let addr = axum::serve::Listener::local_addr(&l)?;
         let _ = hub.keys.listen.set(addr);
         println!("  mcp:    agents elsewhere read code at http://{addr}/mcp, with a key from `gm hub key add`");
         let app = crate::mcp::http::router().with_state(hub.clone());
@@ -254,7 +254,7 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
         });
     }
     let listener = handover::listen(args.listen)?;
-    let addr = listener.local_addr()?;
+    let addr = axum::serve::Listener::local_addr(&listener)?;
     let host = if addr.ip().is_unspecified() { "127.0.0.1".to_string() } else { addr.ip().to_string() };
     println!();
     println!("  gittem hub \"{}\" listening on http://{addr}", hub.name);
