@@ -21,8 +21,9 @@ pub use known::{Heavy, estimate, heavy, listed, record};
 /// its own would never end.
 pub const IN_TURN: &str = "GITTEM_TURN";
 const EVERY: Duration = Duration::from_millis(250);
-/// A build keeps about this many cores busy for most of its time.
-const CORES_EACH: u32 = 10;
+/// With fewer cores for each, test suites run into their time limits: on 22, two of Vitest at once
+/// failed as four did, and one at a time passed (docs/guide/heavy-work.md).
+const CORES_EACH: u32 = 24;
 
 /// What the work needs most of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, clap::ValueEnum)]

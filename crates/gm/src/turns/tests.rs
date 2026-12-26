@@ -29,7 +29,7 @@ impl Drop for Dir {
 
 #[test]
 fn a_big_machine_has_more_turns() {
-    assert_eq!([4, 8, 10, 22, 64].map(for_cores), [1, 1, 1, 2, 6]);
+    assert_eq!([4, 8, 22, 48, 64].map(for_cores), [1, 1, 1, 2, 2]);
 }
 
 #[test]

@@ -918,7 +918,7 @@ How much memory the hub may use, the resources gittem may start for agents' comm
 |---|---|---|---|
 | `hub.memory` | `"auto"`, a size (`"800 MB"`, `"2 GB"`) or a part of the machine's memory (`"10%"`) | `"auto"` | How much memory the hub may use. `auto`: an eighth of the machine's memory, 512 MB at least and 1 GB at most. The least you can set is 256 MB. [What more or less changes](../guide/system.md#memory) |
 | `resources.idle_minutes` | number | `15` | How long a session may go without using a resource before its lease ends |
-| `resources.heavy_at_once` | number | one for every 10 cores, at least 1 | How many [heavy jobs](../guide/heavy-work.md) run at once. `0`: none waits |
+| `resources.heavy_at_once` | number | one for every 24 cores, at least 1 | How many [heavy jobs](../guide/heavy-work.md) run at once. `0`: none waits |
 | `resources.<name>` | table | the built-in ones found installed (`docker`, `podman`) | A change to a built-in resource, or a resource of your own |
 
 Each resource:

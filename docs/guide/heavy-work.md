@@ -45,22 +45,31 @@ A command that isn't listed but ran with `--heavy` before, and usually takes 20 
 
 ## How many at once
 
-One for every 10 cores, and at least one. Set it for your machine in [your own `gittem.toml`](../reference/config.md#your-settings):
+One for every 24 cores, and at least one. Set it for your machine in [your own `gittem.toml`](../reference/config.md#your-settings):
 
 ```toml
 [resources]
 heavy_at_once = 2 # 0: nothing waits
 ```
 
-Four clean release builds of ripgrep, started together:
+Four of the same job, started together on a Linux machine:
 
-| Machine | At once | All four done | One is done after, on average |
-|---|---|---|---|
-| 8 cores | 4 | 43.0 s | 42.7 s |
-| 8 cores | 2 | 42.1 s | 31.5 s |
-| 8 cores | **1** | 43.1 s | **27.0 s** |
-| 22 cores | 4 | 21.9 s | 21.1 s |
-| 22 cores | **2** | 23.8 s | **17.9 s** |
-| 22 cores | 1 | 32.8 s | 20.5 s |
+| Job | Cores | At once | All four done | One is done after, on average | Memory |
+|---|---|---|---|---|---|
+| Nushell, `cargo build` | 8 | 4 | 448 s | 446 s | 12.5 GB |
+| | 8 | **1** | **429 s** | **269 s** | **3.5 GB** |
+| | 22 | 4 | **270 s** | 268 s | 11.0 GB |
+| | 22 | 2 | 282 s | 214 s | 6.4 GB |
+| | 22 | **1** | 313 s | **194 s** | **3.6 GB** |
+| Excalidraw, `vitest run` | 22 | 4 | 226 s, all four **failed** | 226 s | 34.3 GB |
+| | 22 | 2 | 229 s, all four **failed** | 169 s | 17.5 GB |
+| | 22 | **1** | **212 s**, all passed | **131 s** | **9.0 GB** |
+| Excalidraw, `tsc` | 8 | 4 | **17 s** | **17 s** | 5.4 GB |
+| | 8 | 1 | 43 s | 28 s | 0.6 GB |
 
-In turn, the last build is done at about the same time as before, and the others much sooner. A build doesn't keep many cores busy to its end, so a large machine is faster with two.
+- **On a laptop**, turns cost nothing: the last build is done as soon as before, and the others much sooner.
+- **With many cores**, a build leaves some idle near its end, so the last of four is done later. The others are still done sooner. If builds are all you run, try `heavy_at_once = 2`.
+- **Test suites** have time limits, which overlapping runs break. An agent then looks for a bug that isn't there.
+- **A job that keeps one or two cores busy**, such as `tsc`, gains nothing from a turn. Leave it out of `[heavy]`, unless memory is what runs out.
+
+Each row is one run, on a machine that was also in light use.
