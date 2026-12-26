@@ -17,6 +17,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+mod args;
 mod budget;
 mod catalog;
 mod change;

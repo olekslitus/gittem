@@ -142,10 +142,8 @@ pub(super) fn help_of(all: &Value, name: &str) -> anyhow::Result<Value> {
     })
 }
 
-/// An argument the tool doesn't take, or a required one missing: an error saying what it takes.
-/// Answering anyway would answer for the defaults (`why` without its `anchor` explains the whole
-/// repository), which reads like a real answer to the question asked.
-pub(super) fn check_args(name: &str, args: &Value) -> anyhow::Result<()> {
+/// What a tool's arguments may be.
+pub(super) fn schema(name: &str) -> Option<&'static Value> {
     static SCHEMAS: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
     let schemas = SCHEMAS.get_or_init(|| {
         tools()
@@ -155,8 +153,15 @@ pub(super) fn check_args(name: &str, args: &Value) -> anyhow::Result<()> {
             .filter_map(|t| Some((t["name"].as_str()?.to_string(), t["inputSchema"].clone())))
             .collect()
     });
+    schemas.get(name)
+}
+
+/// An argument the tool doesn't take, or a required one missing: an error saying what it takes.
+/// Answering anyway would answer for the defaults (`why` without its `anchor` explains the whole
+/// repository), which reads like a real answer to the question asked.
+pub(super) fn check_args(name: &str, args: &Value) -> anyhow::Result<()> {
     // A tool the catalog doesn't know says so itself.
-    let Some(schema) = schemas.get(name) else { return Ok(()) };
+    let Some(schema) = schema(name) else { return Ok(()) };
     let takes: Vec<&str> =
         schema["properties"].as_object().map(|p| p.keys().map(String::as_str).collect()).unwrap_or_default();
     let list = |v: &[&str]| v.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ");
@@ -174,14 +179,11 @@ pub(super) fn check_args(name: &str, args: &Value) -> anyhow::Result<()> {
             if takes.is_empty() { "no arguments".to_string() } else { list(&takes) }
         );
     }
-    // A number the tool can't read would be dropped, and the default answer for it.
+    // A value the tool can't read would be dropped, and the default answer be for it.
     for (k, v) in given.into_iter().flatten().filter(|(_, v)| !v.is_null()) {
-        let ok = match schema["properties"][k]["type"].as_str() {
-            Some("integer") => v.as_u64().is_some(),
-            Some("number") => v.as_f64().is_some_and(|n| n >= 0.0),
-            _ => true,
-        };
-        anyhow::ensure!(ok, "{name}: `{k}` is a number, 0 or more, not `{v}`. Nothing was run.");
+        if let Some(w) = super::args::wrong(&schema["properties"][k], v) {
+            anyhow::bail!("{name}: `{k}` {w}. Nothing was run.");
+        }
     }
     for k in schema["required"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         let v = given.and_then(|o| o.get(k));
