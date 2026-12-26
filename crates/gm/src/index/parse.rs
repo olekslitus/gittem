@@ -33,6 +33,10 @@ fn text<'a>(n: Node, src: &'a str) -> &'a str {
     n.utf8_text(src.as_bytes()).unwrap_or("")
 }
 
+/// One of an enum's values. It is found by its name, with its uses; what reasons about files (which
+/// tests a change reaches, what is unused, which file uses which) goes by the enum.
+pub(crate) const VARIANT: &str = "variant";
+
 /// Map a node kind to a symbol kind for the given language.
 fn def_kind(lang: Lang, kind: &str) -> Option<&'static str> {
     Some(match (lang, kind) {
@@ -94,6 +98,13 @@ fn def_kind(lang: Lang, kind: &str) -> Option<&'static str> {
         (Lang::C, "type_definition") => "type",
         (Lang::C, "preproc_def") => "const",
         (Lang::C, "preproc_function_def") => "macro",
+        (Lang::Rust, "enum_variant") => VARIANT,
+        (Lang::TypeScript | Lang::Tsx, "enum_assignment") => VARIANT,
+        (Lang::CSharp, "enum_member_declaration") => VARIANT,
+        (Lang::Java, "enum_constant") => VARIANT,
+        (Lang::Kotlin, "enum_entry") => VARIANT,
+        (Lang::Php, "enum_case") => VARIANT,
+        (Lang::C, "enumerator") => VARIANT,
         _ => return None,
     })
 }
@@ -488,6 +499,14 @@ fn extract(
                 }
                 name_node = name_node.or_else(|| child_of_kind(node, "identifier"));
             }
+            (Lang::Kotlin, "enum_entry") => name_node = child_of_kind(node, "identifier"),
+            // `enum Color { Red, Green = 2 }`: the first is only its name.
+            (Lang::TypeScript | Lang::Tsx, "property_identifier")
+                if node.parent().is_some_and(|p| p.kind() == "enum_body") =>
+            {
+                sym_kind = Some(VARIANT);
+                name_node = Some(node);
+            }
             (Lang::Kotlin, "object_declaration" | "type_alias" | "function_declaration") => {
                 name_node = name_node.or_else(|| child_of_kind(node, "identifier"));
             }
@@ -707,6 +726,25 @@ mod tests {
         let uses: Vec<(u32, u32)> = p.occ.iter().filter(|o| o.0 == h).map(|o| (o.1, o.2)).collect();
         assert_eq!(uses, vec![(4, 40), (12, 4)], "{uses:?}");
         assert_eq!(p.syms.len(), 6, "a macro whose braces aren't items adds nothing: {syms:?}");
+    }
+
+    #[test]
+    fn enum_values_are_found_by_name_only() {
+        for (lang, src) in [
+            (Lang::Rust, "enum Fruit { Apple, Pear(u32), Plum { n: u32 } }"),
+            (Lang::TypeScript, "enum Fruit { Apple, Pear = 2, Plum }"),
+            (Lang::CSharp, "enum Fruit { Apple, Pear = 2, Plum }"),
+            (Lang::Java, "enum Fruit { Apple, Pear(2), Plum; }"),
+            (Lang::Kotlin, "enum class Fruit(val n: Int) { Apple(1), Pear(2), Plum(3) }"),
+            (Lang::Php, "<?php\nenum Fruit: int { case Apple = 1; case Pear = 2; case Plum = 3; }"),
+            (Lang::C, "enum Fruit { Apple, Pear = 2, Plum };"),
+        ] {
+            let all = crate::index::parse_all(lang, "f", src).unwrap().syms;
+            let of: Vec<&str> = all.iter().filter(|s| s.kind == VARIANT).map(|s| s.name.as_str()).collect();
+            assert_eq!(of, ["Apple", "Pear", "Plum"], "{lang:?}");
+            assert!(all.iter().filter(|s| s.kind == VARIANT).all(|s| s.container.as_deref() == Some("Fruit")));
+            assert!(!parse_source(lang, "f", src).unwrap().syms.iter().any(|s| s.kind == VARIANT));
+        }
     }
 
     #[test]

@@ -390,8 +390,10 @@ fn finish(
         let test = is_test_path(&f.path);
         rank.extend(f.symbols.clone().map(|s| {
             // A name defined once is a specific thing; one defined in many places is a generic word.
-            let defs = namesakes[s];
-            (test, defs > 2, u32::MAX - links.ref_counts[s] / defs)
+            // An enum's value comes after definitions of its own.
+            let defs = namesakes[s].max(1);
+            let variant = f.parsed.sym(s - f.symbols.start, &names).kind == super::VARIANT;
+            (test, variant || defs > 2, u32::MAX - links.ref_counts[s] / defs)
         }));
     }
     let mut lower = LowerNames::default();

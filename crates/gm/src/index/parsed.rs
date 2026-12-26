@@ -197,6 +197,11 @@ impl Symbols {
         self.recs.iter().map(|r| r.name)
     }
 
+    /// The names of the symbols that aren't of `kind`.
+    pub(super) fn names_but(&self, kind: Option<u32>) -> impl Iterator<Item = u32> + '_ {
+        self.recs.iter().filter(move |r| Some(r.kind) != kind).map(|r| r.name)
+    }
+
     pub(super) fn id(&self, i: usize) -> SymId {
         self.recs[i].id
     }

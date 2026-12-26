@@ -26,8 +26,8 @@ mod text;
 pub(crate) use build::read_blobs;
 pub use build::{header_in_a_string, is_generated};
 pub use explore::Options as ExploreOptions;
-pub(crate) use parse::is_ident;
 use parse::parse_with;
+pub(crate) use parse::{VARIANT, is_ident};
 use parsed::SymId;
 pub use parsed::{Parsed, Sym};
 pub(crate) use parsed::{Raw, RawSym, put_varint, unzigzag, zigzag};
@@ -256,8 +256,16 @@ pub struct FileParse {
     pub occ: Vec<(u32, u32, u32)>,
 }
 
-/// Parse one file with tree-sitter: symbols (with ids) and identifier occurrences.
+/// Parse one file with tree-sitter: symbols (with ids), without enums' values, and identifier
+/// occurrences.
 pub fn parse_source(lang: Lang, rel: &str, content: &str) -> Option<FileParse> {
+    let mut p = parse_all(lang, rel, content)?;
+    p.syms.retain(|s| s.kind != VARIANT);
+    Some(p)
+}
+
+/// [`parse_source`] with enums' values.
+pub fn parse_all(lang: Lang, rel: &str, content: &str) -> Option<FileParse> {
     let mut parser = Parser::new();
     parser.set_language(&lang.language()).ok()?;
     let mut p = parse_with(&mut parser, lang, rel, content)?;
@@ -733,7 +741,8 @@ impl CodeIndex {
         let Some(n) = self.names.find(name) else { return vec![] };
         let defined = |f: &FileEntry| {
             let first = f.symbols.start;
-            f.syms.names().enumerate().filter(move |x| x.1 == n).map(move |(i, _)| first + i).collect::<Vec<_>>()
+            let named = f.syms.names().enumerate().filter(|x| x.1 == n).map(|(i, _)| first + i);
+            named.filter(|&i| self.sym(i).kind != VARIANT).collect::<Vec<_>>()
         };
         self.links.uses.of(n).flat_map(|(f, _)| defined(&self.files[f as usize])).collect()
     }
@@ -765,7 +774,7 @@ impl CodeIndex {
         self.files[i].uses.of(n).map(|(line, col)| (line as usize, col as usize)).collect()
     }
 
-    /// Symbols defined in `path`.
+    /// Symbols defined in `path`, without enums' values.
     pub fn symbols_in(&self, path: &str) -> Vec<Sym<'_>> {
         self.by_path.get(path).map(|&i| self.symbols_of(i).collect()).unwrap_or_default()
     }
@@ -773,7 +782,7 @@ impl CodeIndex {
     /// Symbols defined in file `i`.
     fn symbols_of(&self, i: usize) -> impl Iterator<Item = Sym<'_>> {
         let f = &self.files[i];
-        (0..f.syms.len()).map(|l| f.sym(l, &self.names))
+        (0..f.syms.len()).map(|l| f.sym(l, &self.names)).filter(|s| s.kind != VARIANT)
     }
 
     /// The symbol defined in `path` with this name (and container, when given): its position.

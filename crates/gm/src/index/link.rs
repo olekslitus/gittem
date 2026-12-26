@@ -123,8 +123,9 @@ impl Links {
         // The files defining each name, once each.
         let mut defs: Vec<(u32, u32)> = Vec::new();
         let mut symbols = vec![0u32; names.len()];
+        let variant = names.find(super::VARIANT);
         for (f, file) in files.iter().enumerate() {
-            for n in file.syms.names() {
+            for n in file.syms.names_but(variant) {
                 symbols[n as usize] += 1;
                 defs.push((n, f as u32));
             }

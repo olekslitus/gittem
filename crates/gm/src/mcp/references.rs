@@ -496,13 +496,15 @@ async fn here(c: &Client, args: &Value) -> anyhow::Result<Here> {
     let changed: Vec<String> = my_changed_paths().split(',').filter(|p| !p.is_empty()).map(String::from).collect();
     let mut local_note = 0;
     for path in &changed {
-        let Some((content, p)) = local_parse(path) else { continue };
+        let Some((content, mut p)) = local_parse(path) else { continue };
         refs.retain(|r| &r.0 != path);
         let Some(n) = p.names.iter().position(|x| *x == name) else { continue };
         let lines: Vec<&str> = content.lines().collect();
+        let own: Vec<usize> = p.syms.iter().filter(|s| s.name == name).map(|s| s.line).collect();
+        p.syms.retain(|s| s.kind != crate::index::VARIANT);
         for &(_, line, _) in p.occ.iter().filter(|o| o.0 as usize == n) {
             let line = line as usize;
-            if p.syms.iter().any(|s| s.line == line && s.name == name) {
+            if own.contains(&line) {
                 continue;
             }
             let within = crate::index::enclosing_name(&p.syms, line).unwrap_or_else(|| "(top level)".into());
@@ -647,7 +649,11 @@ fn precise_view(
     refs.truncate(limit);
     let mut parsed: std::collections::HashMap<String, Option<crate::index::FileParse>> = Default::default();
     for r in refs.iter_mut() {
-        let p = parsed.entry(r.0.clone()).or_insert_with(|| local_parse(&r.0).map(|(_, p)| p));
+        let p = parsed.entry(r.0.clone()).or_insert_with(|| {
+            let mut p = local_parse(&r.0)?.1;
+            p.syms.retain(|s| s.kind != crate::index::VARIANT);
+            Some(p)
+        });
         r.2 = p
             .as_ref()
             .and_then(|p| crate::index::enclosing_name(&p.syms, r.1 as usize))

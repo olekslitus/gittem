@@ -21,7 +21,7 @@ use std::time::Instant;
 use crate::index::{Lang, Raw, RawSym, put_varint, unzigzag, zigzag};
 
 /// Bump when symbol or occurrence extraction changes, so old packs are not reused.
-pub const EXTRACT_VERSION: u32 = 8;
+pub const EXTRACT_VERSION: u32 = 9;
 const MAGIC: &[u8; 4] = b"GMPC";
 
 pub type Key = [u8; 32];

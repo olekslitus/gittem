@@ -14,7 +14,7 @@ pub(super) fn local_parse(path: &str) -> Option<(String, crate::index::FileParse
     let full = local_root()?.join(path);
     let lang = crate::index::Lang::from_path(&full)?;
     let content = std::fs::read_to_string(&full).ok().filter(|_| may_read(&full))?;
-    let p = crate::index::parse_source(lang, path, &content)?;
+    let p = crate::index::parse_all(lang, path, &content)?;
     Some((content, p))
 }
 
@@ -433,7 +433,7 @@ pub(super) async fn outline(c: &Client, args: &Value) -> anyhow::Result<Value> {
     let (lines, syms, lang, origin) = match local_parse(&path) {
         Some((content, p)) => (
             content.lines().count(),
-            p.syms,
+            p.syms.into_iter().filter(|s| s.kind != crate::index::VARIANT).collect(),
             crate::index::Lang::from_path(std::path::Path::new(&path)).map(|l| l.name()).unwrap_or(""),
             "",
         ),

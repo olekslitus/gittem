@@ -151,7 +151,7 @@ Every edit is refused when it would leave a file that parses now unparsable, or 
 
 ## How the index works
 
-**What is parsed.** The hub parses each file with tree-sitter into its definitions (functions, methods, classes, structs, enums, traits, interfaces, types, constants, modules), each with its signature and first doc line, and the names it uses. Imports become a file-level dependency graph.
+**What is parsed.** The hub parses each file with tree-sitter into its definitions (functions, methods, classes, structs, enums, traits, interfaces, types, constants, modules, enum values), each with its signature and first doc line, and the names it uses. Imports become a file-level dependency graph.
 
 | Language | Files |
 |---|---|

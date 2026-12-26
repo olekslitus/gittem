@@ -36,7 +36,7 @@ impl CodeIndex {
             let mut syms: Vec<usize> = f
                 .symbols
                 .clone()
-                .filter(|&s| !matches!(self.sym(s).kind, "const" | "property" | "event" | "module"))
+                .filter(|&s| !matches!(self.sym(s).kind, "const" | "property" | "event" | "module" | super::VARIANT))
                 .collect();
             if syms.is_empty() {
                 continue;
