@@ -834,6 +834,9 @@ pub(super) enum Cmd {
         /// Rank test files like code (default: after it).
         #[arg(long)]
         tests: bool,
+        /// A commit, branch or tag to search instead of the checkout.
+        #[arg(long, value_name = "COMMIT")]
+        at: Option<String>,
         #[arg(long)]
         json: bool,
     },

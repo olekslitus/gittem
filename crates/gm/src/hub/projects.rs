@@ -48,7 +48,7 @@ enum Held {
 const PENDING_MAX: usize = 5000;
 
 impl Project {
-    fn new(id: String, name: String, path: PathBuf, added_at: u64) -> Arc<Project> {
+    pub(super) fn new(id: String, name: String, path: PathBuf, added_at: u64) -> Arc<Project> {
         Arc::new(Project {
             id,
             name,

@@ -362,7 +362,11 @@ async fn here(c: &Client, args: &Value) -> anyhow::Result<Here> {
     );
     // The language server is still reading the project: say so first, and when to ask again.
     let mut loading: Option<String> = None;
-    if let Some(root) = local_root() {
+    let named = super::named_at(args).is_some();
+    if named {
+        precise_note = "; matched by name, in the commit you named".into();
+    }
+    if let Some(root) = local_root().filter(|_| !named) {
         let mut found: Vec<(String, u64, String, String)> = Vec::new();
         let mut server = String::new();
         let mut ok = true;
@@ -420,7 +424,7 @@ async fn here(c: &Client, args: &Value) -> anyhow::Result<Here> {
                     .get(&format!(
                         "/code/references/{}?limit=1000&all=false{}",
                         urlencode(d["id"].as_str().unwrap_or("")),
-                        proj(args, false)
+                        super::code_proj(args, false)
                     ))
                     .await
                 else {
@@ -467,7 +471,7 @@ async fn here(c: &Client, args: &Value) -> anyhow::Result<Here> {
             .get(&format!(
                 "/code/references/{}?limit={limit}&all={all}{}",
                 urlencode(d["id"].as_str().unwrap_or("")),
-                proj(args, false)
+                super::code_proj(args, false)
             ))
             .await?;
         add(&mut elsewhere, &r["elsewhere"]);
@@ -493,7 +497,8 @@ async fn here(c: &Client, args: &Value) -> anyhow::Result<Here> {
     limited |= refs.len() as u64 > limit;
     refs.truncate(limit as usize);
     // Files changed in this checkout: use their current content instead of the hub's.
-    let changed: Vec<String> = my_changed_paths().split(',').filter(|p| !p.is_empty()).map(String::from).collect();
+    let changed = if named { String::new() } else { my_changed_paths() };
+    let changed: Vec<String> = changed.split(',').filter(|p| !p.is_empty()).map(String::from).collect();
     let mut local_note = 0;
     for path in &changed {
         let Some((content, mut p)) = local_parse(path) else { continue };

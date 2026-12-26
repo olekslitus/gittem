@@ -37,6 +37,7 @@ mod workdir;
 pub use catalog::tool_names;
 pub use cli::{WaitFor, ci_cli, ci_report_cli, verified_cli, verify_record_cli, wait};
 
+use crate::hub::newest::LATEST;
 use catalog::{help, listed, selected, takes_project};
 use checkout::{checkout_paths, local_root, project_holding, root_dir};
 use dispatch::call;
@@ -210,6 +211,27 @@ fn proj(args: &Value, first: bool) -> String {
     match args.get("project").and_then(|v| v.as_str()).filter(|p| !p.is_empty()) {
         Some(p) => format!("{}project={}", if first { '?' } else { '&' }, urlencode(p)),
         None => String::new(),
+    }
+}
+
+/// The commit a call names with `at`.
+fn named_at(args: &Value) -> Option<&str> {
+    args.get("at").and_then(|v| v.as_str()).map(str::trim).filter(|a| !a.is_empty() && *a != LATEST)
+}
+
+/// Which commit to answer from: the one the call names, or for a worktree of the project, whose
+/// own checkout may be left behind, the latest.
+fn at(args: &Value) -> Option<&str> {
+    let worktree = || checkout::checkout_paths().len() > 1;
+    named_at(args).or_else(|| (args.get("at").is_some() || worktree()).then_some(LATEST))
+}
+
+/// [`proj`] for the routes that answer from a commit.
+fn code_proj(args: &Value, first: bool) -> String {
+    let p = proj(args, first);
+    match at(args) {
+        Some(a) => format!("{p}{}at={}", if first && p.is_empty() { '?' } else { '&' }, urlencode(a)),
+        None => p,
     }
 }
 

@@ -300,6 +300,8 @@ interface DepComponent {
 
 Answers from the code index (`/api/code/file`, `/api/code/symbols`, `/api/code/symbols/:id`, `/api/code/references/:id`, `/api/code/map`, `/api/code/ast`, `/api/code/explore`) carry an `x-gittem-index` header: an `IndexReport` as JSON, with everything outside printable ASCII escaped. `/api/code/explore` also returns it as `index`.
 
+`/api/code/file`, `/api/code/symbols`, `/api/code/symbols/:id`, `/api/code/references/:id` and `/api/code/explore` take `at`: a commit, branch or tag to answer from, or `latest`. `latest` is the default branch as last fetched when the project's checkout is 20 or more commits behind it, has no commits of its own and no changed files; otherwise it is the checkout. The report's `commit` and `branch` say which it was. An unknown commit is a 400.
+
 ```ts
 type IndexReport = {
   state: "current" | "behind" | "unwatched";  // behind: pending or changed files, or a build running

@@ -293,6 +293,7 @@ fn run(hub: &SharedHub) {
             calm_until = Instant::now();
             floor = 0;
         }
+        let dropped = super::newest::drop_unused();
         let Some(mut now) = system::used() else { return };
         let all = hub.projects();
         hub.memory.settle(&all, &mut settled);
@@ -300,7 +301,7 @@ fn run(hub: &SharedHub) {
         let due = now > GROWN && last.elapsed().as_secs() >= wait;
         // Over, and more than after the last time everything was tried.
         let over = now > a.bytes && now > floor + a.bytes / 20;
-        if grown(now, floor) || due || over {
+        if grown(now, floor) || due || over || dropped {
             let (before, t) = (now, Instant::now());
             now = trim().unwrap_or(now);
             floor = now;

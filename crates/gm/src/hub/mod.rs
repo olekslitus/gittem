@@ -21,6 +21,7 @@ pub mod keys;
 pub mod lifecycle;
 pub mod lsp;
 pub mod memory;
+pub mod newest;
 mod outside;
 pub mod procs;
 pub mod projects;

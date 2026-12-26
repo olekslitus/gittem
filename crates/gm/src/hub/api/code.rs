@@ -45,6 +45,31 @@ macro_rules! with_project_index {
     };
 }
 
+/// The project and the index of the commit `at` names (`hub/newest.rs`).
+async fn index_of(
+    hub: &SharedHub,
+    project: Option<&str>,
+    at: Option<String>,
+) -> Result<(std::sync::Arc<Project>, std::sync::Arc<crate::index::CodeIndex>), Response> {
+    let (p, idx) = index_for(hub, project)?;
+    let Some(at) = at.filter(|a| !a.is_empty()) else { return Ok((p, idx)) };
+    let q = p.clone();
+    match tokio::task::spawn_blocking(move || crate::hub::newest::index_at(&q, idx, &at)).await {
+        Ok(Ok(i)) => Ok((p, i)),
+        Ok(Err(e)) => Err(err(StatusCode::BAD_REQUEST, e)),
+        Err(e) => Err(err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
+    }
+}
+
+macro_rules! with_index_of {
+    ($hub:expr, $q:expr) => {
+        match index_of(&$hub, $q.project.as_deref(), $q.at.clone()).await {
+            Ok(x) => x,
+            Err(r) => return r,
+        }
+    };
+}
+
 /// An answer from the index, with what it may be missing in the `x-gittem-index` header
 /// (`hub/fresh.rs`). `scope`: the folder the answer covers.
 fn answered(p: &Project, idx: &crate::index::CodeIndex, v: serde_json::Value, scope: Option<&str>) -> Response {
@@ -80,10 +105,12 @@ pub(super) async fn code_files(State(hub): State<SharedHub>, Query(q): Query<Fil
 pub(super) struct FileQuery {
     path: String,
     project: Option<String>,
+    /// The commit to answer from, or `latest`; without it, the project's checkout.
+    at: Option<String>,
 }
 
 pub(super) async fn code_file(State(hub): State<SharedHub>, Query(q): Query<FileQuery>) -> Response {
-    let (p, idx) = with_project_index!(hub, q.project);
+    let (p, idx) = with_index_of!(hub, q);
     match idx.file(&q.path) {
         Some((f, syms)) => {
             let v = json!({ "path": f.path, "lang": f.lang.name(), "content": &*f.text(), "symbols": syms });
@@ -99,11 +126,13 @@ pub(super) struct SymQuery {
     q: String,
     limit: Option<usize>,
     project: Option<String>,
+    /// The commit to answer from, or `latest`; without it, the project's checkout.
+    at: Option<String>,
     tests: Option<bool>,
 }
 
 pub(super) async fn code_symbols(State(hub): State<SharedHub>, Query(q): Query<SymQuery>) -> Response {
-    let (p, idx) = with_project_index!(hub, q.project);
+    let (p, idx) = with_index_of!(hub, q);
     let limit = q.limit.unwrap_or(50).min(500);
     let found = idx.search_in(&q.q, limit, q.tests.unwrap_or(true));
     // Words, not a name: the best symbols of a full-text search instead of nothing.
@@ -151,6 +180,8 @@ pub(super) async fn code_symbols(State(hub): State<SharedHub>, Query(q): Query<S
 pub(super) struct ExploreBody {
     q: String,
     project: Option<String>,
+    /// The commit to answer from, or `latest`; without it, the project's checkout.
+    at: Option<String>,
     limit: Option<usize>,
     /// Characters of code to return with the files.
     budget: Option<usize>,
@@ -158,7 +189,7 @@ pub(super) struct ExploreBody {
 }
 
 pub(super) async fn code_explore(State(hub): State<SharedHub>, Json(b): Json<ExploreBody>) -> Response {
-    let (p, idx) = with_project_index!(hub, b.project);
+    let (p, idx) = with_index_of!(hub, b);
     let opt = crate::index::ExploreOptions {
         limit: b.limit.unwrap_or(10).clamp(1, 100),
         budget: b.budget.unwrap_or(0).min(100_000),
@@ -184,12 +215,19 @@ pub(super) async fn code_explore(State(hub): State<SharedHub>, Json(b): Json<Exp
     }
 }
 
+#[derive(Deserialize)]
+pub(super) struct SymbolQuery {
+    project: Option<String>,
+    /// The commit to answer from, or `latest`; without it, the project's checkout.
+    at: Option<String>,
+}
+
 pub(super) async fn code_symbol(
     State(hub): State<SharedHub>,
     Path(id): Path<String>,
-    Query(q): Query<ProjQ>,
+    Query(q): Query<SymbolQuery>,
 ) -> Response {
-    let (p, idx) = with_project_index!(hub, q.project);
+    let (p, idx) = with_index_of!(hub, q);
     match idx.symbol_by_id(&id) {
         Some(i) => {
             let ix = idx.clone();
@@ -210,6 +248,8 @@ pub(super) async fn code_symbol(
 #[derive(Deserialize)]
 pub(super) struct RefQuery {
     project: Option<String>,
+    /// The commit to answer from, or `latest`; without it, the project's checkout.
+    at: Option<String>,
     limit: Option<usize>,
     /// Include same-name matches in files that don't import the definition's file.
     all: Option<bool>,
@@ -220,7 +260,7 @@ pub(super) async fn code_references(
     Path(id): Path<String>,
     Query(q): Query<RefQuery>,
 ) -> Response {
-    let (p, idx) = with_project_index!(hub, q.project);
+    let (p, idx) = with_index_of!(hub, q);
     let Some(i) = idx.symbol_by_id(&id) else { return err(StatusCode::NOT_FOUND, "no such symbol") };
     let limit = q.limit.unwrap_or(100).clamp(1, 1000);
     let all = q.all.unwrap_or(false);

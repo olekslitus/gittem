@@ -360,6 +360,7 @@ The answer starts with `Low confidence: …` when nothing stands out: the first 
 | `limit` | integer | files, default 8 |
 | `budget` | integer | characters of code to include, default 6000; 0 for files only |
 | `tests` | boolean | rank test files like code (default false) |
+| `at` | string | a commit, branch or tag to answer from |
 | `project` | string | optional |
 
 The code is read from the agent's own checkout, like `read_symbol`'s.
@@ -404,6 +405,7 @@ Search the code index for functions, types, classes and methods by name (fuzzy).
 |---|---|---|
 | `query` | string | required |
 | `limit` | integer | default 20 |
+| `at` | string | a commit, branch or tag to answer from |
 | `project` | string | optional |
 
 ```json
@@ -422,6 +424,7 @@ A symbol's definition, its references grouped by file, and the files it impacts 
 | `name` | string | instead of `id`; `Class.method` works, as for `read_symbol` |
 | `path` | string | with `name`: only definitions whose file path contains this |
 | `files` | integer | reference files to show (default 20, max 200) |
+| `at` | string | a commit, branch or tag to answer from |
 | `project` | string | optional |
 
 Pass `id` or `name`. If several definitions share the name and `path` doesn't narrow them, you get the candidates back instead of a guess:
@@ -519,6 +522,7 @@ One function's, method's, class's or type's code, with its doc comment, attribut
 | `path` | string | part of the file path, to pick among same-name definitions |
 | `id` | string | a symbol id, instead of `name` |
 | `max_lines` | integer | default 300 |
+| `at` | string | a commit, branch or tag to answer from |
 | `project` | string | optional |
 
 Definitions in test files are skipped when the name is also defined outside tests.
@@ -556,6 +560,7 @@ Who uses a symbol, grouped by file and by the function or method each use is in.
 | `name`, `path`, `id` | string | as for `read_symbol` |
 | `all` | boolean | include unlinked same-name matches |
 | `limit` | integer | default 100 |
+| `at` | string | a commit, branch or tag to answer from |
 | `project` | string | optional |
 
 ```

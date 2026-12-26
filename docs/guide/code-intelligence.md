@@ -151,6 +151,8 @@ Every edit is refused when it would leave a file that parses now unparsable, or 
 
 ## How the index works
 
+**Which version you get.** The index is of the project's own checkout. When everyone works in worktrees, nobody updates that one, so once it is 20 commits behind the default branch, agents in worktrees get answers from the default branch as last fetched, and the first answer says from which commit. `at` asks about any other: `gm explore "how are refunds rounded" --at v2.3`. An index of a commit is kept in memory until ten minutes after its last use.
+
 **What is parsed.** The hub parses each file with tree-sitter into its definitions (functions, methods, classes, structs, enums, traits, interfaces, types, constants, modules, enum values), each with its signature and first doc line, and the names it uses. Imports become a file-level dependency graph.
 
 | Language | Files |

@@ -288,10 +288,12 @@ impl CodeIndex {
             {
                 linked = Some(false);
             }
+            let own: Vec<usize> =
+                p.symbols.clone().map(|s| self.sym(s)).filter(|s| s.name == sym.name).map(|s| s.line).collect();
             for (line, col) in p.uses.of(name) {
                 let (line, col) = (line as usize, col as usize);
                 // Definitions of this name (this one, or another with the same name) aren't uses.
-                if syms.iter().any(|s| s.line == line && s.name == sym.name) {
+                if own.contains(&line) {
                     continue;
                 }
                 total += 1;
@@ -373,6 +375,22 @@ mod tests {
         let names: Vec<String> = idx.search("", 3).into_iter().map(|s| s.name).collect();
         assert_eq!(names, ["formatPrice", "parseMoney", "abbreviate"]);
         std::fs::remove_dir_all(&t).unwrap();
+    }
+
+    #[test]
+    fn an_enum_value_is_found_with_its_uses() {
+        let t = std::env::temp_dir().join(format!("gm-variant-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&t).unwrap();
+        let src = "pub enum Fruit {\n    Apple,\n    Pear,\n}\nfn name(f: Fruit) -> u32 {\n    match f {\n        Fruit::Apple => 1,\n        Fruit::Pear => 2,\n    }\n}\n";
+        std::fs::write(t.join("a.rs"), src).unwrap();
+        let idx = CodeIndex::build(&t).unwrap();
+        std::fs::remove_dir_all(&t).unwrap();
+        let found = idx.search("Pear", 5);
+        assert_eq!((found[0].kind.as_str(), found[0].container.as_deref()), ("variant", Some("Fruit")));
+        let (refs, ..) = idx.references(idx.symbol_by_id(&found[0].id).unwrap(), 50, true);
+        assert_eq!(refs.iter().map(|r| r.line).collect::<Vec<_>>(), [8]);
+        assert_eq!(refs[0].in_symbol.as_deref(), Some("name"));
+        assert!(idx.symbols_in("a.rs").iter().all(|s| s.kind != "variant") && idx.defined_named("Pear").is_empty());
     }
 
     #[test]

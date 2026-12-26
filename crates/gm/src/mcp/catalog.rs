@@ -230,6 +230,7 @@ pub fn tool_names() -> Vec<String> {
 
 fn own_tools() -> Value {
     let project = json!({ "type": "string", "description": PROJECT });
+    let at = json!({ "type": "string", "description": "A commit, branch or tag to answer from, instead of your checkout and the latest default branch." });
     // Long lists come a page at a time: a summary with counts, then about 8 KB of the list.
     let offset =
         json!({ "type": "integer", "description": "Where the list continues: the last answer's `next_offset`." });
@@ -250,6 +251,7 @@ fn own_tools() -> Value {
                 "limit": { "type": "integer", "description": "Files to return (default 8)." },
                 "budget": { "type": "integer", "description": "Characters of code to include (default 6000, 0 for none)." },
                 "tests": { "type": "boolean", "description": "Rank test files like code (default: after it)." },
+                "at": at,
                 "project": project
             }, "required": ["query"] }
         },
@@ -325,7 +327,8 @@ fn own_tools() -> Value {
         {
             "name": "search_symbols",
             "description": "Search the gittem code index for functions, types, classes and methods by name. Faster than grep for locating definitions.",
-            "inputSchema": { "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer" }, "project": project }, "required": ["query"] }
+            "inputSchema": { "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer" }, "at": at,
+                "project": project }, "required": ["query"] }
         },
         {
             "name": "symbol_context",
@@ -335,6 +338,7 @@ fn own_tools() -> Value {
                 "name": { "type": "string" },
                 "path": { "type": "string", "description": "With name: only definitions whose file path contains this." },
                 "files": { "type": "integer", "description": "Reference files to show (default 20)." },
+                "at": at,
                 "project": project
             } }
         },
@@ -366,6 +370,7 @@ fn own_tools() -> Value {
                 "path": { "type": "string", "description": "Part of the file path, to pick among definitions with the same name." },
                 "id": { "type": "string", "description": "A symbol id from search_symbols or file_outline, instead of name." },
                 "max_lines": { "type": "integer", "description": "Longest code to return (default 300)." },
+                "at": at,
                 "project": project
             } }
         },
@@ -378,6 +383,7 @@ fn own_tools() -> Value {
                 "id": { "type": "string" },
                 "all": { "type": "boolean", "description": "Also show same-name matches in files that don't import the definition's file." },
                 "limit": { "type": "integer", "description": "Most uses to show (default 100)." },
+                "at": at,
                 "project": project
             } }
         },

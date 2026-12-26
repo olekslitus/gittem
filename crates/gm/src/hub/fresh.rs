@@ -23,11 +23,14 @@ const CHECKED: usize = 200;
 pub fn report(p: &Project, idx: &CodeIndex, answer: &Value, scope: Option<&str>) -> Value {
     let mut cited = BTreeSet::new();
     paths(answer, &mut cited);
+    // The index of a commit has that commit's files, whatever the checkout's are now.
+    let of_commit = idx.tree.is_some();
+    let look = if of_commit { 0 } else { CHECKED };
     let changed: Vec<&str> =
-        cited.iter().take(CHECKED).map(String::as_str).filter(|f| idx.disk_differs(f) == Some(true)).collect();
+        cited.iter().take(look).map(String::as_str).filter(|f| idx.disk_differs(f) == Some(true)).collect();
 
     // Pending files the answer cites first, then the oldest changes.
-    let pending = p.pending();
+    let pending = if of_commit { Default::default() } else { p.pending() };
     let mut shown: Vec<&str> = pending.iter().map(|(f, _)| f.as_str()).filter(|f| cited.contains(*f)).collect();
     for (f, _) in &pending {
         if shown.len() >= SHOWN {
@@ -57,10 +60,10 @@ pub fn report(p: &Project, idx: &CodeIndex, answer: &Value, scope: Option<&str>)
         .collect();
 
     let watched = p.watched_at.load(Ordering::Relaxed) > 0;
-    let building = p.building();
+    let building = p.building() && !of_commit;
     let state = if !changed.is_empty() || !pending.is_empty() || building {
         "behind"
-    } else if !watched {
+    } else if !watched && !of_commit {
         "unwatched"
     } else {
         "current"

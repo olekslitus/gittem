@@ -47,7 +47,7 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
         "search_symbols" => {
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20);
             let q = s("query");
-            c.get(&format!("/code/symbols?q={}&limit={limit}{}", urlencode(&q), proj(args, false))).await?
+            c.get(&format!("/code/symbols?q={}&limit={limit}{}", urlencode(&q), super::code_proj(args, false))).await?
         }
         "symbol_context" => {
             let mut id = s("id");
@@ -58,8 +58,9 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
                 anyhow::ensure!(!raw.is_empty(), "pass `id` or `name` (`Class.method` works)");
                 // `Class.method`, as read_symbol and find_references take it.
                 let (container, name) = super::code::split_qualified(&raw);
-                let found =
-                    c.get(&format!("/code/symbols?q={}&limit=200{}", urlencode(&name), proj(args, false))).await?;
+                let found = c
+                    .get(&format!("/code/symbols?q={}&limit=200{}", urlencode(&name), super::code_proj(args, false)))
+                    .await?;
                 let found = found.as_array().cloned().unwrap_or_default();
                 let path = s("path");
                 let exact: Vec<&Value> = found
@@ -97,7 +98,7 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
                     .collect();
             }
             let files = args.get("files").and_then(|v| v.as_u64()).unwrap_or(20).clamp(1, 200) as usize;
-            let d = c.get(&format!("/code/symbols/{}{}", urlencode(&id), proj(args, true))).await?;
+            let d = c.get(&format!("/code/symbols/{}{}", urlencode(&id), super::code_proj(args, true))).await?;
             let mut v = symbol_view(&d, files);
             if let Some(n) = note {
                 v["note"] = json!(n);

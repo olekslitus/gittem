@@ -36,7 +36,7 @@ pub(super) fn split_qualified(q: &str) -> (Option<String>, String) {
 pub(super) async fn find_defs(c: &Client, args: &Value) -> anyhow::Result<Vec<Value>> {
     let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if !s("id").is_empty() {
-        let d = c.get(&format!("/code/symbols/{}{}", urlencode(&s("id")), proj(args, true))).await?;
+        let d = c.get(&format!("/code/symbols/{}{}", urlencode(&s("id")), super::code_proj(args, true))).await?;
         return Ok(vec![d["symbol"].clone()]);
     }
     let raw = s("name");
@@ -45,7 +45,8 @@ pub(super) async fn find_defs(c: &Client, args: &Value) -> anyhow::Result<Vec<Va
         "pass `name` (a function, method, class…; `Class.method` works) or an `id` from search_symbols"
     );
     let (container, name) = split_qualified(&raw);
-    let found = c.get(&format!("/code/symbols?q={}&limit=500{}", urlencode(&name), proj(args, false))).await?;
+    let found =
+        c.get(&format!("/code/symbols?q={}&limit=500{}", urlencode(&name), super::code_proj(args, false))).await?;
     let path = s("path");
     let defs: Vec<Value> = found
         .as_array()
@@ -115,7 +116,9 @@ async fn symbol_source(c: &Client, args: &Value, d: &Value, max_lines: usize) ->
     let kind = d["kind"].as_str().unwrap_or("");
     let hub_line = d["line"].as_u64().unwrap_or(1) as usize;
     let mut origin = "";
-    let (content, sym) = match local_parse(&path) {
+    let named = super::named_at(args);
+    let local = if named.is_none() { local_parse(&path) } else { None };
+    let (content, sym) = match local {
         Some((content, p)) => {
             let here = p
                 .syms
@@ -125,13 +128,14 @@ async fn symbol_source(c: &Client, args: &Value, d: &Value, max_lines: usize) ->
             match here {
                 Some(s) => (content, s),
                 None => anyhow::bail!(
-                    "`{name}` is no longer in {path} in your checkout (it was at line {hub_line} when the hub indexed it); search_symbols to find where it went"
+                    "`{name}` isn't in {path} in your checkout (the hub's index has it at line {hub_line}): it is gone here, or newer than your branch; search_symbols finds where it is now"
                 ),
             }
         }
         None => {
-            origin = " (from the hub's index; not in your checkout)";
-            let f = c.get(&format!("/code/file?path={}{}", urlencode(&path), proj(args, false))).await?;
+            origin =
+                if named.is_some() { " (of that commit)" } else { " (from the hub's index; not in your checkout)" };
+            let f = c.get(&format!("/code/file?path={}{}", urlencode(&path), super::code_proj(args, false))).await?;
             let content = f["content"].as_str().unwrap_or("").to_string();
             let s: crate::index::Symbol =
                 serde_json::from_value(d.clone()).map_err(|e| anyhow::anyhow!("bad symbol: {e}"))?;
@@ -148,7 +152,7 @@ async fn symbol_source(c: &Client, args: &Value, d: &Value, max_lines: usize) ->
     let n = last + 1 - first;
     if n > max_lines {
         // Too long to show whole: a type shows its members' signatures; a function its start.
-        let inner: Vec<crate::index::Symbol> = local_parse(&path)
+        let inner: Vec<crate::index::Symbol> = (if named.is_none() { local_parse(&path) } else { None })
             .map(|(_, p)| p.syms)
             .unwrap_or_default()
             .into_iter()
@@ -196,6 +200,9 @@ pub(super) async fn explore(c: &Client, args: &Value) -> anyhow::Result<Value> {
     });
     if let Some(p) = args.get("project").and_then(|v| v.as_str()).filter(|p| !p.is_empty()) {
         body["project"] = json!(p);
+    }
+    if let Some(a) = super::at(args) {
+        body["at"] = json!(a);
     }
     let r = c.post("/code/explore", body).await?;
     let files = r["files"].as_array().cloned().unwrap_or_default();
@@ -438,7 +445,7 @@ pub(super) async fn outline(c: &Client, args: &Value) -> anyhow::Result<Value> {
             "",
         ),
         None => {
-            let v = c.get(&format!("/code/file?path={}{}", urlencode(&path), proj(args, false))).await?;
+            let v = c.get(&format!("/code/file?path={}{}", urlencode(&path), super::code_proj(args, false))).await?;
             let syms: Vec<crate::index::Symbol> = serde_json::from_value(v["symbols"].clone()).unwrap_or_default();
             let lang = match v["lang"].as_str() {
                 Some("python") => "python",

@@ -647,7 +647,7 @@ async fn run() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Cmd::Explore { text, repo, limit, budget, tests, json } => {
+        Cmd::Explore { text, repo, limit, budget, tests, at, json } => {
             let text = if text == "-" {
                 let mut s = String::new();
                 std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)?;
@@ -655,7 +655,10 @@ async fn run() -> anyhow::Result<()> {
             } else {
                 text
             };
-            let idx = index::CodeIndex::build(&repo)?;
+            let idx = match at {
+                Some(at) => index::CodeIndex::build_at(&repo, &at)?,
+                None => index::CodeIndex::build(&repo)?,
+            };
             let r = idx.explore(&text, &index::ExploreOptions { limit, budget, tests });
             if json {
                 println!("{}", serde_json::to_string_pretty(&r)?);
