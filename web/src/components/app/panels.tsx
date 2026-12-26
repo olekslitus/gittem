@@ -113,6 +113,9 @@ export function SidePanel({
   return <div className={inlineClassName}>{children}</div>
 }
 
+/** The Jobs page's left panel: its placeholder has the same width, so the page doesn't move. */
+export const JOBS_PANEL = "w-[380px] 2xl:w-[420px]"
+
 /** Small uppercase header row used at the top of side panels and lists. */
 export function PanelHeader({
   children,

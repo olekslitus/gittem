@@ -17,7 +17,12 @@ import { Notifier } from "@/components/app/notifier"
 import { OfflineBanner } from "@/components/app/offline-banner"
 import { ProjectGate } from "@/components/app/project-gate"
 import { TokenScreen } from "@/components/app/token-screen"
-import { Panel, PanelGroup } from "@/components/app/panels"
+import {
+  JOBS_PANEL,
+  Panel,
+  PanelGroup,
+  SidePanel,
+} from "@/components/app/panels"
 import {
   SidebarInset,
   SidebarProvider,
@@ -119,13 +124,21 @@ const NotFoundPage = page(() => import("@/pages/not-found"), "NotFoundPage")
 
 /**
  * Shown only while a page's code loads on a cold deep link (later navigation is prefetched).
- * Invisible for the first 300 ms, so fast loads don't flash.
+ * Invisible for the first 300 ms, so fast loads don't flash. A left panel is there from the start,
+ * or the page would move when it comes.
  */
-function PageLoading() {
+function PageLoading({ pathname }: { pathname: string }) {
   return (
-    <div className="flex flex-1 [animation:gm-appear_0s_300ms_forwards] items-center justify-center opacity-0">
-      <div className="size-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" />
-    </div>
+    <>
+      {/^\/jobs(\/|$)/.test(pathname) && (
+        <SidePanel side="left" className={JOBS_PANEL}>
+          {null}
+        </SidePanel>
+      )}
+      <div className="flex flex-1 [animation:gm-appear_0s_300ms_forwards] items-center justify-center opacity-0">
+        <div className="size-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" />
+      </div>
+    </>
   )
 }
 
@@ -211,7 +224,7 @@ function Shell() {
             {/* The inbox shows them itself. */}
             {pathname !== INBOX.to && <SecretRequests />}
             <main className="gm-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-              <Suspense fallback={<PageLoading />}>
+              <Suspense fallback={<PageLoading pathname={pathname} />}>
                 <ProjectGate pathname={pathname}>
                   <Routes>
                     <Route path="/" element={<OverviewPage />} />

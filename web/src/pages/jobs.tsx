@@ -42,7 +42,7 @@ import {
   JobCommand,
 } from "@/components/app/status"
 import { Button } from "@/components/ui/button"
-import { PanelHeader, SidePanel } from "@/components/app/panels"
+import { JOBS_PANEL, PanelHeader, SidePanel } from "@/components/app/panels"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -612,7 +612,7 @@ export function JobsPage() {
       />
       <SidePanel
         side="left"
-        className="w-[380px] 2xl:w-[420px]"
+        className={JOBS_PANEL}
         inlineClassName="flex max-h-[640px] shrink-0 flex-col overflow-hidden rounded-xl border bg-card"
       >
         <PanelHeader className="border-b border-border/60">
