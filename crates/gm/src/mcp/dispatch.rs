@@ -178,7 +178,8 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
                 v["checkout"] = json!(asked_root(args)?);
             }
             // The type checkers' and linters' verdict on the same change, from the hub's warm checkers.
-            if let Ok(root) = asked_root(args)
+            if args["types"].as_bool() != Some(false)
+                && let Ok(root) = asked_root(args)
                 && let Ok(d) =
                     c.get(&format!("/diagnostics?path={}&wait=120", urlencode(&root.to_string_lossy()))).await
             {

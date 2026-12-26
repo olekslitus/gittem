@@ -185,11 +185,11 @@ calc.py:7:16 ty invalid-explicit-return Return type does not match returned valu
 Checks after an edit stay out of your way:
 - They run at a low priority for processor and disk, and each tool uses a quarter of the cores, 4 at most. If you set a tool's own variable for the hub (`TY_MAX_PARALLELISM`, `RAYON_NUM_THREADS`, `GOMAXPROCS`, `CARGO_BUILD_JOBS`), that counts instead.
 - The next edit stops a check that is still running, and files that are as they were at the last check aren't checked again.
-- Compilers write to a folder of their own (`target/gittem-check`, `obj/gittem-check`), so your build never waits for a check or finds its files replaced. .NET builds use no shared compiler server, which would go on running outside gittem.
+- Compilers write to a folder of their own, so your build never waits for a check or finds its files replaced: Rust in `~/.gittem/build`, .NET in `obj/gittem-check`. In Rust, all worktrees of a repository share the compiled dependencies, and each adds only its own crates. The folder holds at most 8 GB, or a quarter of the disk space left if that is less; what was unused longest goes first. Nothing is compiled when less than 15 GB of the disk (or 5% of a small one) is free, and the check says so. The first check of a Rust or .NET project compiles all of it, which can take minutes and a few GB. .NET builds use no shared compiler server, which would go on running outside gittem.
 
 A check you or an agent asks for runs at full speed.
 
-`all: true` also lists warnings. `GITTEM_DIAGNOSTICS=off` for the hub, or `diagnostics = "off"` in `gittem.toml`, stops the automatic checks; `gm diag` and `diagnostics` still check on request.
+`all: true` also lists warnings. `GITTEM_DIAGNOSTICS=off` for the hub, or `diagnostics = "off"` in `gittem.toml`, stops the automatic checks; `gm diag` and `diagnostics` still check on request. `check_changes` with `types: false` checks the rules only and compiles nothing.
 
 ## The project's toolchain: `gm tools`
 

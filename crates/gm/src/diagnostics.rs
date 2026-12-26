@@ -63,46 +63,6 @@ pub struct ToolRun {
     pub detail: Option<String>,
 }
 
-/// Set by the hub: tools that compile write to a folder of their own, so a check never holds the
-/// lock a person's `cargo build` waits for, nor replaces files their `dotnet build` or `dotnet
-/// test` reads.
-pub static SEPARATE_OUTPUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Imported by every project of a `dotnet build` before its own settings. The intermediate folder
-/// (`obj/`) is in no commit and no build reads what is below `gittem-check`. The restored packages
-/// (`obj/project.assets.json`) stay shared.
-const DOTNET_PROPS: &str = r#"<Project>
-  <PropertyGroup>
-    <IntermediateOutputPath>$(BaseIntermediateOutputPath)gittem-check/</IntermediateOutputPath>
-    <OutputPath>$(BaseIntermediateOutputPath)gittem-check/bin/</OutputPath>
-    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-    <UseAppHost>false</UseAppHost>
-  </PropertyGroup>
-</Project>
-"#;
-
-/// Give a tool that compiles its own output folder.
-fn separate_output(cmd: &mut Command, tool: &str, unit_dir: &Path) {
-    match tool {
-        "cargo-check" | "clippy" => {
-            cmd.env("CARGO_TARGET_DIR", unit_dir.join("target/gittem-check"));
-        }
-        "dotnet-build" => {
-            let file = crate::sysdetect::gittem_dir().join("run/dotnet-check.props");
-            let there = std::fs::read(&file).is_ok_and(|t| t == DOTNET_PROPS.as_bytes());
-            let write = || {
-                std::fs::create_dir_all(file.parent()?).ok()?;
-                let new = file.with_extension(format!("{}.new", uuid::Uuid::new_v4().simple()));
-                std::fs::write(&new, DOTNET_PROPS).and_then(|()| std::fs::rename(&new, &file)).ok()
-            };
-            if there || write().is_some() {
-                cmd.arg(format!("-p:CustomAfterMicrosoftCommonProps={}", file.display()));
-            }
-        }
-        _ => {}
-    }
-}
-
 /// Run one tool in one unit. `files`: repo-relative files to check (scoped tools only; `None`
 /// checks the whole unit).
 pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how: How) -> (ToolRun, Vec<Diag>) {
@@ -123,6 +83,11 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
         tr.detail = Some(format!("`{}` isn't installed: {}", def.bin, r.install));
         return (tr, Vec::new());
     };
+    if let Some(why) = crate::compiled::no_room(def.name) {
+        tr.status = "failed".into();
+        tr.detail = Some(why);
+        return (tr, Vec::new());
+    }
     let unit_dir = root.join(unit);
     let mut args: Vec<String> = Vec::new();
     for a in def.args {
@@ -164,9 +129,7 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
         let mut cmd = Command::new(&bin);
         cmd.env("PATH", crate::toolchain::path_env());
         cmd.args(args).current_dir(&unit_dir).envs(def.env.iter().copied());
-        if SEPARATE_OUTPUT.load(std::sync::atomic::Ordering::Relaxed) {
-            separate_output(&mut cmd, def.name, &unit_dir);
-        }
+        crate::compiled::separate(&mut cmd, def.name, root, unit);
         if !matches!(how, How::Full) {
             crate::background::bound(&mut cmd, def.name);
         }
@@ -190,6 +153,7 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
             tr.detail = Some(format!("`{}` was ended before it finished (memory ran short?)", def.bin));
             return (tr, Vec::new());
         }
+        crate::compiled::ran(def.name);
         text.push_str(&String::from_utf8_lossy(&out.stdout));
         text.push_str(&String::from_utf8_lossy(&out.stderr));
         success &= out.status.success();
@@ -429,24 +393,6 @@ pub fn fill_text(root: &Path, diags: &mut [Diag]) {
     }
 }
 
-    #[test]
-    fn a_finding_in_a_bundled_file_keeps_a_part_of_its_line() {
-        let dir = std::env::temp_dir().join(format!("gm-longline-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let long = "var é=1;".repeat(80_000);
-        std::fs::write(dir.join("bundle.js"), format!("  short();\n{long}\n")).unwrap();
-        let mut all: Vec<Diag> = (0..2_000).map(|i| d("tsc", "bundle.js", 2, "", &format!("{i}"))).collect();
-        for (i, x) in all.iter_mut().enumerate() {
-            x.col = i * 300;
-        }
-        all.push(d("tsc", "bundle.js", 1, "", "short"));
-        fill_text(&dir, &mut all);
-        assert_eq!(all.pop().unwrap().text, "short();");
-        assert!(all.iter().all(|x| !x.text.is_empty() || x.col > long.len()), "a part of it");
-        assert!(all.iter().all(|x| x.text.len() <= LONG_LINE));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
 /// A line longer than this is generated or minified.
 const LONG_LINE: usize = 400;
 
@@ -456,6 +402,9 @@ fn around(line: &str, col: usize) -> &str {
     if line.trim().len() <= LONG_LINE {
         return line.trim();
     }
+    let from = line.floor_char_boundary(col.saturating_sub(LONG_LINE / 2).min(line.len()));
+    let to = line.floor_char_boundary((from + LONG_LINE).min(line.len()));
+    line[from..to].trim()
 }
 
 /// Diagnostics in `cur` that `base` doesn't have (as a multiset of fingerprints).
@@ -479,6 +428,24 @@ pub fn introduced(base: &[Diag], cur: &[Diag]) -> Vec<Diag> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_finding_in_a_bundled_file_keeps_a_part_of_its_line() {
+        let dir = std::env::temp_dir().join(format!("gm-longline-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let long = "var é=1;".repeat(80_000);
+        std::fs::write(dir.join("bundle.js"), format!("  short();\n{long}\n")).unwrap();
+        let mut all: Vec<Diag> = (0..2_000).map(|i| d("tsc", "bundle.js", 2, "", &format!("{i}"))).collect();
+        for (i, x) in all.iter_mut().enumerate() {
+            x.col = i * 300;
+        }
+        all.push(d("tsc", "bundle.js", 1, "", "short"));
+        fill_text(&dir, &mut all);
+        assert_eq!(all.pop().unwrap().text, "short();");
+        assert!(all.iter().all(|x| !x.text.is_empty() || x.col > long.len()), "a part of it");
+        assert!(all.iter().all(|x| x.text.len() <= LONG_LINE));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn d(tool: &str, path: &str, line: usize, text: &str, msg: &str) -> Diag {
         Diag {

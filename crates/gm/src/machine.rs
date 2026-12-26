@@ -143,6 +143,12 @@ fn disk_mb(dir: &Path) -> (u64, u64) {
     })
 }
 
+/// (free, total) bytes of the disk that holds `dir`.
+pub fn disk_at(dir: &Path) -> Option<(u64, u64)> {
+    let (total, used) = disk_mb(dir);
+    (total > 0).then(|| (total.saturating_sub(used) << 20, total << 20))
+}
+
 /// Size of the files under `dir`, in MB.
 fn folder_mb(dir: &Path) -> u64 {
     let mut bytes = 0;

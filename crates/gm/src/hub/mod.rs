@@ -174,7 +174,12 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
     memory::spawn(hub.clone());
     helpers::spawn(hub.clone());
     spawn_own_machine(hub.clone());
-    crate::disk::spawn_upkeep();
+    {
+        let h = hub.clone();
+        crate::disk::spawn_upkeep(move || {
+            h.projects().iter().flat_map(|p| worktrees::list(&p.path)).map(|w| w.path).collect()
+        });
+    }
     crate::branches::spawn(hub.clone());
     lifecycle::spawn_upkeep(hub.clone());
     lifecycle::spawn_auto_setup(hub.clone());

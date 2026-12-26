@@ -21,6 +21,7 @@ mod cmdfail;
 mod comments;
 mod commit_hooks;
 mod commits;
+mod compiled;
 mod config;
 mod context_cli;
 mod context_health;

@@ -105,17 +105,22 @@ fn drop_snapshots(base: &Path, unused: Duration) -> usize {
 fn tidy(home: &Path) {
     let freed: u64 = LIMITS.iter().map(|(dir, most, unread)| trim(&home.join(dir), *most, Some(*unread))).sum();
     let snapshots = drop_snapshots(&home.join("base"), SNAPSHOT_UNUSED);
+    crate::compiled::keep_within_limit();
     if freed > 0 || snapshots > 0 {
         tracing::info!("disk: {} MB of caches and {snapshots} unused snapshots removed", freed / MB);
     }
 }
 
 /// Tidy the data folder a while after the hub started, and once a day.
-pub fn spawn_upkeep() {
-    std::thread::spawn(|| {
+pub fn spawn_upkeep(checkouts: impl Fn() -> Vec<PathBuf> + Send + 'static) {
+    std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(5 * 60));
         loop {
             tidy(&crate::sysdetect::gittem_dir());
+            let freed = crate::compiled::drop_old(checkouts().into_iter());
+            if freed > 0 {
+                tracing::info!("disk: {} MB of an older version's build output removed", freed / MB);
+            }
             std::thread::sleep(DAY);
         }
     });

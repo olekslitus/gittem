@@ -443,18 +443,19 @@ fn own_tools() -> Value {
         },
         {
             "name": "check_changes",
-            "description": "Verify your change against the team's enforced rules (gittem.toml): forbidden patterns and imports, required files, file size limits, immutable paths. Without any rules too: what your change breaks in an API, a schema or an event, with who uses it. Also reports how many new type-check and lint errors the change has (see diagnostics). Checks the files changed vs the base branch (committed, staged, unstaged and untracked). Call it before you say you are done and fix every `error` violation; `warn` ones are advisory. With `message`, it checks a commit message against the project's commit message rules (e.g. Conventional Commits) instead: call it before `git commit`.",
+            "description": "Verify your change against the team's enforced rules (gittem.toml): forbidden patterns and imports, required files, file size limits, immutable paths. Without any rules too: what your change breaks in an API, a schema or an event, with who uses it. Also type-checks and lints the change with the project's own tools (see diagnostics); in Rust and .NET that compiles the project: minutes and a few GB of disk the first time, seconds after an edit. `types: false` leaves it out. Checks the files changed vs the base branch (committed, staged, unstaged and untracked). Call it before you say you are done and fix every `error` violation; `warn` ones are advisory. With `message`, it checks a commit message against the project's commit message rules (e.g. Conventional Commits) instead: call it before `git commit`.",
             "inputSchema": { "type": "object", "properties": {
                 "project": project,
                 "base": { "type": "string", "description": "Base revision to compare with (default: the file's `base:`, else the base branch)." },
                 "all": { "type": "boolean", "description": "Check the whole tree instead of only the change." },
+                "types": { "type": "boolean", "description": "false: only the rules, without type checks and lints, which compile a Rust or .NET project (default: true)." },
                 "message": { "type": "string", "description": "A commit message to check instead of the change." },
                 "path": { "type": "string", "description": "A folder of the checkout to look at, e.g. `../shop-fix` for a worktree you work in from elsewhere (default: the checkout this runs in)." }
             } }
         },
         {
             "name": "diagnostics",
-            "description": "Type-check and lint errors YOUR change introduced in this checkout, from the project's own tools (tsc, ty/mypy/pyright, ruff, eslint/oxlint/biome, cargo check/clippy, dotnet build). Problems that already exist on the base branch are left out, so every item listed is yours to fix. The hub keeps checkers warm and re-checks after edits, so this is usually instant; call it after editing and before you say you are done, instead of running the type checker yourself.",
+            "description": "Type-check and lint errors YOUR change introduced in this checkout, from the project's own tools (tsc, ty/mypy/pyright, ruff, eslint/oxlint/biome, cargo check/clippy, dotnet build). Problems that already exist on the base branch are left out, so every item listed is yours to fix. The hub keeps checkers warm and re-checks after edits, so this is usually instant; call it after editing and before you say you are done, instead of running the type checker yourself. Rust and .NET projects are compiled for it, into a folder of gittem's own that all worktrees share.",
             "inputSchema": { "type": "object", "properties": {
                 "all": { "type": "boolean", "description": "Also list warnings (default: errors only, plus a warning count)." },
                 "path": { "type": "string", "description": "A folder of the checkout to look at, e.g. `../shop-fix` for a worktree you work in from elsewhere (default: the checkout this runs in)." }

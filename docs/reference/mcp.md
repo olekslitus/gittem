@@ -774,6 +774,7 @@ Verify the change against the enforced rules in `gittem.toml`. By default it che
 |---|---|---|
 | `base` | string | base revision (default: the file's `base:`, else the base branch (see `gm` [The base branch](cli.md#the-base-branch))) |
 | `all` | boolean | check the whole tree instead of only the change |
+| `types` | boolean | `false`: only the rules, without the type checks and lints, which compile a Rust or .NET project (default `true`) |
 | `message` | string | a commit message to check against the `commit_message` checks instead (call it before `git commit`) |
 | `path` | string | a folder of the checkout to look at, such as `../shop-fix` for a worktree you work in from elsewhere (default: the checkout the agent runs in) |
 | `project` | string | optional |
