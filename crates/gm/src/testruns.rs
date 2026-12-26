@@ -62,7 +62,7 @@ pub struct Run {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub cwd: String,
     /// Failing tests whose output says this machine lacks something (a service, a program, a
-    /// port): what, with the line that says so.
+    /// port), or that timed out while it was overloaded: what, with the line that says so.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub environment: BTreeMap<String, String>,
     /// How long the tests took and how many ran, from the runner's summary, when it gives both.
@@ -345,10 +345,15 @@ fn keep(at: Ran, cwd: &Path, ran: &Path, cmd: &str, output: &str, p: Parsed, sou
         return Recorded::default();
     }
     let failed: Vec<String> = p.failed.iter().map(fix).collect();
-    let environment = crate::failures::environment(at.code, cmd, output, &p.failed)
-        .into_iter()
-        .map(|(id, why)| (fix(&id), why))
-        .collect();
+    let mut environment = crate::failures::environment(at.code, cmd, output, &p.failed);
+    if let Some(o) = crate::machine::overload::now() {
+        for (id, line) in crate::failures::timed_out(cmd, output, &p.failed) {
+            environment
+                .entry(id)
+                .or_insert_with(|| format!("it timed out while this machine was overloaded ({o}): `{line}`"));
+        }
+    }
+    let environment = environment.into_iter().map(|(id, why)| (fix(&id), why)).collect();
     let run = Run {
         v: VERSION,
         at: crate::sysdetect::now_ms(),
@@ -436,13 +441,13 @@ pub(crate) fn passed_in(run: &Run, id: &str) -> bool {
 
 /// Tests that failed and passed on the same code, in these runs; most recently failed first.
 pub fn flaky_in(runs: &[Run]) -> Vec<Flaky> {
+    // What the machine did to a test isn't the test's.
+    let code = |r: &Run, id: &str| !r.environment.contains_key(id);
     let mut by_tree: HashMap<&str, Vec<&Run>> = HashMap::new();
     for r in runs {
         by_tree.entry(r.tree.as_str()).or_default().push(r);
     }
     let mut out: BTreeMap<String, Flaky> = BTreeMap::new();
-    // What the machine did to a test isn't the test's.
-    let code = |r: &Run, id: &str| !r.environment.contains_key(id);
     for rs in by_tree.values() {
         if rs.len() < 2 {
             continue;
@@ -480,11 +485,6 @@ pub fn flaky(root: &Path) -> Vec<Flaky> {
 mod tests {
     use super::*;
 
-    /// How long a run took and how many tests ran, from each runner's summary.
-    #[test]
-    fn reads_how_long_a_run_took() {
-        assert_eq!(timing("=========== 5 passed, 1 failed, 2 skipped in 1.50s ==========="), (Some(1.5), Some(6)));
-        let cargo = "test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.25s\n\
     #[test]
     fn what_the_machine_did_to_a_test_doesnt_make_it_flaky() {
         let run = |failed: &[&str], passed: &[&str], environment: &[&str]| Run {
@@ -498,6 +498,11 @@ mod tests {
         assert_eq!(flaky_in(&runs).iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["t/odd"]);
     }
 
+    /// How long a run took and how many tests ran, from each runner's summary.
+    #[test]
+    fn reads_how_long_a_run_took() {
+        assert_eq!(timing("=========== 5 passed, 1 failed, 2 skipped in 1.50s ==========="), (Some(1.5), Some(6)));
+        let cargo = "test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.25s\n\
                      test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s";
         assert_eq!(timing(cargo), (Some(1.0), Some(10)));
         let jest = "Tests:       1 failed, 5 passed, 6 total\nSnapshots:   0 total\nTime:        2.5 s";

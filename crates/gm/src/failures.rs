@@ -25,7 +25,7 @@ use serde::Serialize;
 
 pub use baseline::run_on_base;
 pub use ci::{BaseCi, CiRun};
-pub use env::environment;
+pub use env::{environment, timed_out};
 
 use crate::testruns::{self, Run};
 

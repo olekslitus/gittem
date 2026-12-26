@@ -54,6 +54,12 @@ static ASSERTION: LazyLock<Regex> = LazyLock::new(|| {
     )
     .unwrap()
 });
+static TIMEOUT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)\btimed[ -]?out\b|\bTimeout(?:Error|Exception|Expired)\b|\bTimeout >|exceeded timeout of|deadline (?:has elapsed|exceeded)|\btimeout of \d+ ?m?s exceeded",
+    )
+    .unwrap()
+});
 /// `zsh: command not found: X`, `bash: line 1: X: command not found`, `sh: 1: X: not found`.
 static NOT_FOUND: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"command not found: (\S+)\s*$|^\S*sh: (?:(?:line )?\d+: )?(\S+): (?:command )?not found\s*$").unwrap()
@@ -64,6 +70,22 @@ static NOT_FOUND: LazyLock<Regex> = LazyLock::new(|| {
 /// to tell a package the repository has from one that isn't installed. `cmd` is the command line,
 /// which may run other programs besides the tests.
 pub fn environment(code: &Path, cmd: &str, output: &str, failing: &[String]) -> BTreeMap<String, String> {
+    each(cmd, output, failing, |part| sign(code, part))
+}
+
+/// The failing tests that ran out of time, each with the line that says so. Not one that ran and
+/// found something wrong.
+pub fn timed_out(cmd: &str, output: &str, failing: &[String]) -> BTreeMap<String, String> {
+    each(cmd, output, failing, |part| part.iter().find(|l| TIMEOUT.is_match(l)).map(|l| short(l)))
+}
+
+/// What `says` finds in each failing test's part of the output.
+fn each(
+    cmd: &str,
+    output: &str,
+    failing: &[String],
+    says: impl Fn(&[String]) -> Option<String>,
+) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     if failing.is_empty() {
         return out;
@@ -96,7 +118,7 @@ pub fn environment(code: &Path, cmd: &str, output: &str, failing: &[String]) -> 
         if parts.iter().any(|p| p.iter().any(|l| ASSERTION.is_match(l))) {
             continue;
         }
-        if let Some(why) = parts.iter().find_map(|p| sign(code, p)) {
+        if let Some(why) = parts.iter().find_map(|p| says(p)) {
             out.insert(test.clone(), why);
         }
     }
@@ -111,13 +133,14 @@ fn programs(cmd: &str) -> Vec<String> {
     crate::text::expanded(cmd).into_iter().filter_map(program).collect()
 }
 
+fn short(line: &str) -> String {
+    let l = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if l.chars().count() > 160 { format!("{}…", l.chars().take(159).collect::<String>()) } else { l }
+}
+
 /// What the lines say the machine lacks, with the line.
 fn sign(code: &Path, lines: &[String]) -> Option<String> {
-    let said = |why: &str, line: &str| {
-        let l = line.split_whitespace().collect::<Vec<_>>().join(" ");
-        let l = if l.chars().count() > 160 { format!("{}…", l.chars().take(159).collect::<String>()) } else { l };
-        format!("{why}: `{l}`")
-    };
+    let said = |why: &str, line: &str| format!("{why}: `{}`", short(line));
     // GNU tools and the like, as `gm verify` tells them.
     if let Some(w) = crate::verify::machine_lacks(&lines.join("\n")) {
         return Some(w);
@@ -171,6 +194,25 @@ fn js_package_here(code: &Path, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_a_timeout_from_a_wrong_result() {
+        let out = "\
+_________________________________ test_slow ____________________________________
+E   Failed: Timeout >5.0s
+_________________________________ test_wait ____________________________________
+    client.get(url)  # logs 'timed out' and goes on
+E   assert 3 == 4
+=========================== short test summary info ============================
+FAILED tests/test_a.py::test_slow - Failed: Timeout >5.0s
+FAILED tests/test_a.py::test_wait - assert 3 == 4
+";
+        let failing: Vec<String> = ["test_slow", "test_wait"].iter().map(|t| format!("tests/test_a.py::{t}")).collect();
+        let slow = timed_out("pytest", out, &failing);
+        assert_eq!(slow.into_iter().collect::<Vec<_>>(), [(failing[0].clone(), "E Failed: Timeout >5.0s".to_string())]);
+        let vitest = " FAIL  src/a.test.ts > loads\nError: Test timed out in 5000ms.\n";
+        assert_eq!(timed_out("vitest", vitest, &["src/a.test.ts > loads".into()]).len(), 1);
+    }
 
     #[test]
     fn names_what_the_machine_lacks_per_test() {

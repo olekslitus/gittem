@@ -165,6 +165,19 @@ Failing tests, against `origin/main` (from the base commit `16177ce`; `main` is 
 
 `gm test` prints the labels after a run with failures, and the context hooks give them to an agent after its own test command. The MCP tool is `failures`, with the command's flags: `{"flags": ["--baseline"]}`. `--offline` doesn't read the base branch's CI. The command always exits `0`: it reports.
 
+### On an overloaded machine
+
+Several agents that build and test at once can give a machine far more work than it can do. Tests then time out that pass otherwise. gittem calls a machine overloaded when its load average over the last minute is at least three times its number of cores, and then:
+
+- tells an agent before its test run, once until the load has gone down again, with the other sessions that run tests here and a connected machine that is free:
+
+  ```text
+  - This machine is overloaded (load 104 on 12 cores). Another session is running tests: in `../garden-wt`, for 6 min. A test that times out now says little about the code. [run only the tests the change reaches (`gm test --affected`), or run them on `tower`, which is free (`run_job`)]
+  ```
+
+- labels a test that timed out in such a run **this machine**, and doesn't count it towards calling the test flaky. A test that ran and got a wrong result keeps its label: that is a failure under any load;
+- says so when the whole run was stopped for taking too long, before it could name a test.
+
 ## Changed lines no test runs: `gm coverage --affected`
 
 `gm coverage --affected` runs the affected tests under the project's coverage tool (see [`gm tools`](checks.md#the-projects-toolchain-gm-tools)) and lists the changed code lines none of them run:

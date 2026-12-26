@@ -10,6 +10,8 @@ use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System};
 use crate::protocol::{Metrics, NodeHello};
 use crate::sysdetect;
 
+pub mod overload;
+
 /// Time between two samples.
 pub const EVERY: Duration = Duration::from_secs(2);
 /// Looking at every process and at the disk costs more than the rest: once in this many samples.

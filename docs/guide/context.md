@@ -84,7 +84,7 @@ What each moment can contain, in brief:
 | `edit` | the notes on what's changing; who uses it; a revert that changed the same function; a flaky test in the file; the files that usually change with it; the enforced rules for the path. An edit to a generated file is refused |
 | `edited`, `did` | notes whose code the edit changed; the tests that use what changed; other agents' work on the same file, and whether it's the same lines; names the edit removes that other work still uses; [contracts it breaks](checks.md#breaking-changes-to-contracts), with who uses them; [a credential it adds](checks.md#credentials-in-a-change); new type and lint errors, with the next step, once the checkers have run |
 | `filing` | the issue or pull request that is [there already](in-flight.md#the-same-work-twice) |
-| `tests`, `tested` | tests known to be flaky; then whether each failure is the change's, fails on the base too, is flaky, or comes from this machine's setup |
+| `tests`, `tested` | that [this machine is overloaded](tests.md#on-an-overloaded-machine), and tests known to be flaky; then whether each failure is the change's, fails on the base too, is flaky, or comes from this machine |
 | `failed` | the one thing that helps with [a command that failed](#when-a-command-fails), when gittem knows it |
 | `stop` | for a session that edited files: the base moved and changed the same lines (with the rebase command), new type and lint errors, code edited since the last test run, failing rules, a changelog entry, broken doc references, notes that need a look; for any session, what it left outside the repository |
 

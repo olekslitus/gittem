@@ -49,6 +49,7 @@ mod generated;
 mod inbox;
 mod kept;
 mod left;
+mod load;
 mod overlap;
 mod place;
 mod prompt;
@@ -293,6 +294,7 @@ struct Session {
     works_on: similar::WorksOn,
     /// The hub's watches and jobs it was told of at a stop.
     left_told: HashSet<String>,
+    load: load::Load,
 }
 
 impl Session {
@@ -483,6 +485,7 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
     let located = locate(hub, req);
     left::record(hub, req, located.as_ref().map(|(p, _)| p.id.as_str()));
     let (worked, sure) = place::worked(hub, req, located.as_ref());
+    load::track(hub, req, worked.last().or(located.as_ref()).map(|(_, r)| r.as_path()));
     if matches!(req.moment.as_str(), "before" | "tests") {
         for (_, root) in worked.iter().filter(|(_, r)| located.as_ref().is_none_or(|(_, h)| h != r)) {
             overlap::before(hub, req, root);
@@ -616,10 +619,14 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
                 }
             }
         }
-        "tests" => flaky_before(&root, req, &mut items),
+        "tests" => {
+            load::before(hub, req, &root, &mut items);
+            flaky_before(&root, req, &mut items);
+        }
         "filing" => similar::filing(hub, &p, &root, req, &mut items),
         "tested" | "did" | "failed" => {
             if req.moment == "tested" {
+                load::cut_off(req, &mut items);
                 let run = tested(&p.path, &root, req, &mut items);
                 if let (Some(run), Some(s)) = (run, req.session.as_deref().filter(|s| !s.is_empty())) {
                     hub.context.sessions.lock().unwrap().entry(s.to_string()).or_default().last_run = Some(run);
