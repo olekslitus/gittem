@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Report it privately: open [a security advisory](https://github.com/picolayer/gittem/security/advisories/new) ("Report a vulnerability" on the repository's Security tab). Please don't open a public issue for it.
+Report it privately: open [a security advisory](https://github.com/olekslitus/gittem/security/advisories/new) ("Report a vulnerability" on the repository's Security tab). Please don't open a public issue for it.
 
 Say which version you used (`gm --version`), what an attacker needs, and the steps that show it. Leave out real secrets and private code.
 

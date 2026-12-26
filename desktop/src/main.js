@@ -274,7 +274,7 @@ function buildAppMenu() {
         role: "help",
         submenu: [
           { label: "gittem.com", click: () => shell.openExternal("https://gittem.com") },
-          { label: "Source on GitHub", click: () => shell.openExternal("https://github.com/picolayer/gittem") },
+          { label: "Source on GitHub", click: () => shell.openExternal("https://github.com/olekslitus/gittem") },
         ],
       },
     ]),

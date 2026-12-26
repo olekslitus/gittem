@@ -1,6 +1,6 @@
 # gittem — Agentic Codebase
 
-**Vision** · [gittem.com](https://gittem.com) · [github.com/picolayer/gittem](https://github.com/picolayer/gittem)
+**Vision** · [gittem.com](https://gittem.com) · [github.com/olekslitus/gittem](https://github.com/olekslitus/gittem)
 
 Status: **Draft v0.7** · Last updated: 2026-12-21 · License: MIT
 

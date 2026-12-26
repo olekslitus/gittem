@@ -52,7 +52,7 @@ default = "develop"
 
 ## A command or tool from these docs doesn't exist
 
-These pages follow the `main` branch, which can be ahead of the release you installed. Compare `gm --version` with the [releases](https://github.com/picolayer/gittem/releases), and [update](install.md#update). To use what isn't released yet, [build from source](install.md#build-from-source).
+These pages follow the `main` branch, which can be ahead of the release you installed. Compare `gm --version` with the [releases](https://github.com/olekslitus/gittem/releases), and [update](install.md#update). To use what isn't released yet, [build from source](install.md#build-from-source).
 
 ## The hub uses too much memory
 
@@ -60,4 +60,4 @@ These pages follow the `main` branch, which can be ahead of the release you inst
 
 ## Something else
 
-Look for it in the [open issues](https://github.com/picolayer/gittem/issues), or open one with the output of `gm --version` and the last lines of `~/.gittem/hub.log`. Read those lines first: they can name your branches and pull requests. An agent can note a problem for you with [`gm feedback`](feedback.md).
+Look for it in the [open issues](https://github.com/olekslitus/gittem/issues), or open one with the output of `gm --version` and the last lines of `~/.gittem/hub.log`. Read those lines first: they can name your branches and pull requests. An agent can note a problem for you with [`gm feedback`](feedback.md).

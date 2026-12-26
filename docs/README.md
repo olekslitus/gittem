@@ -62,4 +62,4 @@ Every page here is Markdown at the same address with `.md` added: `https://gitte
 
 ## About these pages
 
-They come from [`docs/`](https://github.com/picolayer/gittem/tree/main/docs) in the repository, which also has the [feature list](FEATURES.md), the [vision](VISION.md) and the [specs](spec/09-roadmap.md). Found something wrong? [Open an issue](https://github.com/picolayer/gittem/issues), or edit the page on GitHub.
+They come from [`docs/`](https://github.com/olekslitus/gittem/tree/main/docs) in the repository, which also has the [feature list](FEATURES.md), the [vision](VISION.md) and the [specs](spec/09-roadmap.md). Found something wrong? [Open an issue](https://github.com/olekslitus/gittem/issues), or edit the page on GitHub.

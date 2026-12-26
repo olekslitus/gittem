@@ -31,7 +31,7 @@ The full plan is in [VISION.md](VISION.md#roadmap-at-a-glance) and [spec/09-road
 - [x] **Shared parse cache**: parsed trees are cached by content and reused across checkouts and teammates ([team](guide/team.md#shared-cache)).
 - [x] **Change impact**: traces the current change to the symbols, files and tests it affects ([api](reference/api.md#change-impact-apicodechanges)).
 - [x] **Services map**: the deployable units (services, apps, lambdas, jobs, infrastructure) and which calls which ([codebase](guide/codebase.md#services)).
-- **Not planned: syntax trees for type checkers and linters.** Measured: parsing is 2–11% of a type check, about a fifth of a cold lint, and under a millisecond after an edit, so handing tools gittem's trees saves little ([measurements](../bench/parse-share/README.md), [#1](https://github.com/picolayer/gittem/issues/1)).
+- **Not planned: syntax trees for type checkers and linters.** Measured: parsing is 2–11% of a type check, about a fifth of a cold lint, and under a millisecond after an edit, so handing tools gittem's trees saves little ([measurements](../bench/parse-share/README.md), [#1](https://github.com/olekslitus/gittem/issues/1)).
 - [ ] **Type-resolved references**: references by type, not only by name ([codebase](guide/codebase.md#code)).
 
 ## Tools, tests and coverage
@@ -44,7 +44,7 @@ The full plan is in [VISION.md](VISION.md#roadmap-at-a-glance) and [spec/09-road
 - [x] **Coverage tracking**: with `coverage = "track"`, the hub re-measures each time the default branch moves ([health](guide/health.md#coverage)).
 - [ ] **Benchmarks**: track performance benchmarks per commit and flag regressions (Roadmap preview).
 - [ ] **UI tests and performance**: browser end-to-end tests, interaction budgets and flaky-test tracking for your apps (Roadmap preview).
-- [ ] **Proven on large open-source repos**: measure that gittem helps on big public codebases ([#2](https://github.com/picolayer/gittem/issues/2)).
+- [ ] **Proven on large open-source repos**: measure that gittem helps on big public codebases ([#2](https://github.com/olekslitus/gittem/issues/2)).
 - [x] **Generated code**: `gm generate` runs the generators a change needs, in order; `--check` and `gm verify` name stale output, and `gm check` names a generated file edited by hand ([checks](guide/checks.md#generated-code)).
 - [x] **Generated files that never conflict**: `gm generate --merges on` has git keep one side and the generator write the file again after a merge or rebase ([generated code](guide/checks.md#generated-code)).
 - [ ] **Generated code from the branch's own services**: schemas from a producer started in the worktree (no deploy first), outputs shared through the cache ([spec](spec/12-generated-code.md)).
@@ -217,7 +217,7 @@ The full plan is in [VISION.md](VISION.md#roadmap-at-a-glance) and [spec/09-road
 
 - [x] **MCP server**: `gm mcp` gives agents tools for code, rules, checks, diagnostics, coverage, conflicts, watches, team, secrets, services and jobs ([mcp](reference/mcp.md)).
 - [x] **MCP over HTTP**: an agent in a container or on another machine reads code from the hub with a key of its own and no `gm`, answered from the branch it names or refused ([mcp](reference/mcp.md#over-http)).
-- [x] **Plugin**: one install for Claude Code (`/plugin marketplace add picolayer/gittem`), Codex and Gemini CLI brings the MCP server, the context hooks and a workflow skill ([agents](guide/agents.md#setup)).
+- [x] **Plugin**: one install for Claude Code (`/plugin marketplace add olekslitus/gittem`), Codex and Gemini CLI brings the MCP server, the context hooks and a workflow skill ([agents](guide/agents.md#setup)).
 - [x] **The CLI and MCP offer the same**: every MCP tool runs as `gm tool NAME`, and every command is an MCP tool or action, except commands for a person (secret values, trust, starting the hub); a test keeps them matched ([cli](reference/cli.md#gm-tool)).
 - [x] **A small tool list**: six tools listed by default, the rest one call away through a `gittem` tool, so an agent's tool list costs about 2,200 tokens instead of 12,900 for all 56; `--tools` picks another set ([mcp](reference/mcp.md#which-tools-an-agent-sees)).
 - [x] **Feedback**: an agent says in one call that something in gittem was wrong, missing or not relevant. Its session isn't given that item again, and a person sees the reports, which kinds of context earn their tokens, and can make a report a GitHub issue ([feedback](guide/feedback.md)).
@@ -226,7 +226,7 @@ The full plan is in [VISION.md](VISION.md#roadmap-at-a-glance) and [spec/09-road
 - [x] **AGENTS.md template**: written by `gm init` and `gm onboard`, telling agents to use gittem, `gm run` and `gm services` ([agents](guide/agents.md#a-snippet-for-your-agentsmd)).
 - [x] **HTTP API**: everything the GUI shows is available as JSON, with server-sent events ([api](reference/api.md)).
 - [x] **Extensions**: a team's own tools as agent tools, CLI commands and hooks on worktree, PR, CI and job events. Nothing runs until a person trusts it, and a change asks again ([extensions](guide/extensions.md)).
-- [ ] **Extension sandbox and pages**: limits on the files and hosts an extension reaches, and pages of its own in the GUI ([#3](https://github.com/picolayer/gittem/issues/3)).
+- [ ] **Extension sandbox and pages**: limits on the files and hosts an extension reaches, and pages of its own in the GUI ([#3](https://github.com/olekslitus/gittem/issues/3)).
 
 ## GUI
 

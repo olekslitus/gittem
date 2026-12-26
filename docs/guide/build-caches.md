@@ -124,4 +124,4 @@ Where it doesn't help:
 - **Editing one file**: the same with and without.
 - **Disk**: every worktree still has its own `target/`, about as large as before, and the cache comes on top (316 MB for gittem). Copies from the template share their blocks until they change.
 
-`python3 bench/build-cache.py /path/to/repo` measures your own repository. [bench/build-cache.md](https://github.com/picolayer/gittem/blob/main/bench/build-cache.md) has the rest.
+`python3 bench/build-cache.py /path/to/repo` measures your own repository. [bench/build-cache.md](https://github.com/olekslitus/gittem/blob/main/bench/build-cache.md) has the rest.

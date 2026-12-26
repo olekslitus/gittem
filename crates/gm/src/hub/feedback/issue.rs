@@ -9,7 +9,7 @@ use super::{Kind, Report, items};
 use crate::text::urlencode;
 
 /// gittem's own tracker.
-const TRACKER: &str = "picolayer/gittem";
+const TRACKER: &str = "olekslitus/gittem";
 
 #[derive(Serialize, Debug)]
 pub struct Draft {
@@ -98,7 +98,7 @@ impl Private<'_> {
         let mut out = String::with_capacity(s.len());
         for word in s.split_inclusive(char::is_whitespace) {
             if word.contains("://") {
-                let ours = ["https://gittem.com/", "https://github.com/picolayer/gittem"];
+                let ours = ["https://gittem.com/", "https://github.com/olekslitus/gittem"];
                 out.push_str(if ours.iter().any(|u| word.starts_with(u)) { word.trim_end() } else { "[link]" });
                 out.push_str(&word[word.trim_end().len()..]);
                 continue;

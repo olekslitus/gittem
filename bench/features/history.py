@@ -524,10 +524,10 @@ def site_section(rows):
              '    <section id="over-time">',
              '      <div class="label">over time</div>',
              '      <h2>How each feature improved</h2>',
-             '      <p class="what">Every run of <a href="https://github.com/picolayer/gittem/tree/main/bench/features">bench/features</a> '
+             '      <p class="what">Every run of <a href="https://github.com/olekslitus/gittem/tree/main/bench/features">bench/features</a> '
              'on pinned public repositories, run by run: how fast each feature answers and how much it finds. A point carries each repository\'s '
              'latest result forward, so a run of three repositories still counts the others. The raw rows are '
-             '<a href="https://github.com/picolayer/gittem/blob/main/bench/features/history.jsonl">history.jsonl</a>.</p>']
+             '<a href="https://github.com/olekslitus/gittem/blob/main/bench/features/history.jsonl">history.jsonl</a>.</p>']
     for feature, (title, cols) in VIEWS.items():
         ds = days(rows, feature)
         if not ds:

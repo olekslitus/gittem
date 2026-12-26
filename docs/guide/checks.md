@@ -133,7 +133,7 @@ In CI, check everything the pull request changes. The checkout needs the history
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
 - run: |
-    curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+    curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
     echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 - run: gm check --base "origin/${{ github.base_ref }}"
 - env: { TITLE: "${{ github.event.pull_request.title }}" }

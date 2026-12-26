@@ -212,12 +212,12 @@ fn a_report_carries_what_it_takes_to_act_on_it() {
 
     // As an issue: no project, path or branch, and the words can't be anything but words.
     let d = draft(&hub, &r.id).unwrap();
-    assert_eq!(d.repo, "picolayer/gittem");
+    assert_eq!(d.repo, "olekslitus/gittem");
     assert!(
         d.body.contains("- Just before: `docs`, `find_references`") && d.body.contains("```text\nit isn't"),
         "{d:?}"
     );
     assert!(!d.body.contains("src/app.py") && !d.body.contains("library") && !d.body.contains("handler"), "{d:?}");
-    assert!(d.url.starts_with("https://github.com/picolayer/gittem/issues/new?title=Wrong%3A%20it"), "{}", d.url);
+    assert!(d.url.starts_with("https://github.com/olekslitus/gittem/issues/new?title=Wrong%3A%20it"), "{}", d.url);
     let _ = std::fs::remove_dir_all(&t);
 }

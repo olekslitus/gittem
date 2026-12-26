@@ -32,7 +32,7 @@ DOCS = ROOT / "docs"
 SITE = ROOT / "site"
 HERE = Path(__file__).resolve().parent
 ORIGIN = "https://gittem.com"
-REPO = "https://github.com/picolayer/gittem"
+REPO = "https://github.com/olekslitus/gittem"
 LINK = re.compile(r"(!?\[(?:[^\]\[]|\[[^\]]*\])*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 
 

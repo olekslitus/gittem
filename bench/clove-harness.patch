@@ -215,7 +215,7 @@ index 04e81d6..ea4e216 100644
 +    .gittem/worktrees.yaml lists the same steps setup.sh runs (detection off), committed on
 +    origin/main for every contender, since gittem reads an agent's configuration from there."""
 +    name = "gittem"
-+    url = "https://github.com/picolayer/gittem"
++    url = "https://github.com/olekslitus/gittem"
 +    hooks_setup = True
 +    spare = False
 +

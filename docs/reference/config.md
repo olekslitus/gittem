@@ -324,7 +324,7 @@ Where a [report about gittem](../guide/feedback.md#make-an-issue-of-one) goes wh
 
 | Key | Values | Default | Meaning |
 |---|---|---|---|
-| `tracker` | `owner/repo` | `picolayer/gittem` | The repository on github.com whose page for a new issue opens. Read from the project's main checkout; the person sees its name before the page opens. Anything else than `owner/repo` is an error |
+| `tracker` | `owner/repo` | `olekslitus/gittem` | The repository on github.com whose page for a new issue opens. Read from the project's main checkout; the person sees its name before the page opens. Anything else than `owner/repo` is an error |
 
 ### heavy
 

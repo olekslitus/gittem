@@ -8,10 +8,10 @@ Install gittem as a plugin. It brings the MCP server, the [context hooks](#conte
 
 ```sh
 # Claude Code
-/plugin marketplace add picolayer/gittem
+/plugin marketplace add olekslitus/gittem
 /plugin install gittem@gittem
 # Codex
-codex plugin marketplace add picolayer/gittem    # then install gittem from /plugins, and trust its hooks in /hooks
+codex plugin marketplace add olekslitus/gittem    # then install gittem from /plugins, and trust its hooks in /hooks
 # Gemini CLI, from a clone of the repository
 gemini extensions install ./plugins/gemini
 ```

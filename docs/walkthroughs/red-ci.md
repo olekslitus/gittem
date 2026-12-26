@@ -30,7 +30,7 @@ $ gm wait --pr 57 --until ci
 gm: waiting for ci_failed, ci_passed on #57 in shop (watch w-…)
 CI failed on fix/within-spaces
 fix(ready): accept a space between the parts of within · 9f2c41ab
-https://github.com/picolayer/gittem/actions/runs/…
+https://github.com/olekslitus/gittem/actions/runs/…
 Job `gm (ubuntu-latest)` failed at step `Test` (…)
 …
 ```
@@ -48,7 +48,7 @@ gm ci --pr 57
 ```
 
 ````text
-Job `gm (ubuntu-latest)` failed at step `Test` (https://github.com/picolayer/gittem/actions/runs/…/job/…)
+Job `gm (ubuntu-latest)` failed at step `Test` (https://github.com/olekslitus/gittem/actions/runs/…/job/…)
 Failing tests: `ready::tests::reads_the_definition_and_says_what_is_wrong_with_it`, `hub::tests::a_watch_outlives_a_restart`
 ```
 $ cargo test --locked
@@ -60,8 +60,8 @@ assertion `left == right` failed: not inside a number
 ---- hub::tests::a_watch_outlives_a_restart stdout ----
 …
 ```
-The whole log: ~/.gittem/ci-logs/picolayer-gittem-….log (2140 lines; the failed step is 1873 of them)
-Job `gm (macos-latest)` failed at step `Test` (https://github.com/picolayer/gittem/actions/runs/…/job/…)
+The whole log: ~/.gittem/ci-logs/olekslitus-gittem-….log (2140 lines; the failed step is 1873 of them)
+Job `gm (macos-latest)` failed at step `Test` (https://github.com/olekslitus/gittem/actions/runs/…/job/…)
 Failing test: `ready::tests::reads_the_definition_and_says_what_is_wrong_with_it`
 …
 
@@ -80,7 +80,7 @@ gm failures 'ready::tests::reads_the_definition_and_says_what_is_wrong_with_it' 
 
 ```text
 Failing tests, against `origin/main` (from the base commit `4445caf`; the default branch of `origin`):
-- `ready::tests::reads_the_definition_and_says_what_is_wrong_with_it`: this change's: CI passed on the base commit `4445caf` (`CI` and the rest), if CI runs this test: CI doesn't list the tests it passed, and one only a local setup runs gets this label too. `gm failures --baseline` runs it on the base here to be sure (https://github.com/picolayer/gittem/actions/runs/50678510566)
+- `ready::tests::reads_the_definition_and_says_what_is_wrong_with_it`: this change's: CI passed on the base commit `4445caf` (`CI` and the rest), if CI runs this test: CI doesn't list the tests it passed, and one only a local setup runs gets this label too. `gm failures --baseline` runs it on the base here to be sure (https://github.com/olekslitus/gittem/actions/runs/50678510566)
 - `hub::tests::a_watch_outlives_a_restart`: flaky: in CI it failed and then passed on a re-run of the same commit 3 times since 2026-11-20
 ```
 
@@ -125,10 +125,10 @@ To see which tests fail and then pass on a re-run of the same commit, and how of
 
 ```text
 $ gm ci flaky
-picolayer/gittem: 4 runs since 2026-11-20 failed and then passed on a re-run of the same commit. In 4 of them the failed attempt's logs name the failing tests.
+olekslitus/gittem: 4 runs since 2026-11-20 failed and then passed on a re-run of the same commit. In 4 of them the failed attempt's logs name the failing tests.
 
 Flaky tests:
-  3× hub::tests::a_watch_outlives_a_restart (in gm (ubuntu-latest); last 2026-12-18: https://github.com/picolayer/gittem/actions/runs/…)
+  3× hub::tests::a_watch_outlives_a_restart (in gm (ubuntu-latest); last 2026-12-18: https://github.com/olekslitus/gittem/actions/runs/…)
   1× …
 ```
 

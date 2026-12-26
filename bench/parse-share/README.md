@@ -1,6 +1,6 @@
 # How much of a checker's time is parsing
 
-gittem keeps a syntax tree of every file. [#1](https://github.com/picolayer/gittem/issues/1) asks whether linters and type checkers should take their trees from gittem instead of parsing again. This measures what that could save.
+gittem keeps a syntax tree of every file. [#1](https://github.com/olekslitus/gittem/issues/1) asks whether linters and type checkers should take their trees from gittem instead of parsing again. This measures what that could save.
 
 **Answer: not worth it.** Parsing is 2–11% of a type check and about a fifth of a lint. After an edit, a warm tool parses one file, which takes well under a millisecond. Keeping the tools warm, which [`gm diag`](../../docs/guide/checks.md) does, saves seconds.
 

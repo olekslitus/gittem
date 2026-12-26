@@ -145,7 +145,7 @@ fn suffixes(repo: &Repo) -> &HashSet<String> {
 }
 
 /// Without an extension, `owner/repo` or `client/server` read like paths: only check those whose
-/// first folder exists, so `src/old-thing` is flagged but `picolayer/gittem` isn't. With one, a
+/// first folder exists, so `src/old-thing` is flagged but `olekslitus/gittem` isn't. With one, a
 /// product name (`Vercel/Next.js`, `Node/pnpm/Next.js`) still isn't a path: its first folder must
 /// be one the repository has somewhere (in any case: `App.API` for `App.Api` is a stale path), or
 /// be written like code (`src`, `.github`, `_build`).

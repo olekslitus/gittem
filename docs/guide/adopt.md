@@ -31,7 +31,7 @@ A session reads its MCP servers and hooks when it starts, so a running one goes 
 - **Claude Code:** install the plugin for your account. It brings the MCP server, the hooks and the workflow, and works in every worktree at once:
 
   ```sh
-  /plugin marketplace add picolayer/gittem
+  /plugin marketplace add olekslitus/gittem
   /plugin install gittem@gittem
   ```
 

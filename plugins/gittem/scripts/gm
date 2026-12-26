@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs gittem's `gm` for the plugin's hooks and MCP server.
 #
-# gm is installed on its own (see https://github.com/picolayer/gittem). An agent app opened from
+# gm is installed on its own (see https://github.com/olekslitus/gittem). An agent app opened from
 # the Dock or a launcher gets a short PATH, so look in the usual install folders too.
 # GITTEM_GM names a gm to use instead. GITTEM_PLUGIN tells gm the plugin runs it, so the agent
 # has gittem's MCP tools too.
@@ -12,7 +12,7 @@ for c in "${GITTEM_GM:-}" "$(command -v gm 2>/dev/null)" "$HOME/.cargo/bin/gm" "
   fi
 done
 
-how="gittem's plugin needs gm: install it with \`curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh\` (or \`cargo install --path crates/gm\` from a clone of https://github.com/picolayer/gittem), then run \`gm up\` in your repository."
+how="gittem's plugin needs gm: install it with \`curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh\` (or \`cargo install --path crates/gm\` from a clone of https://github.com/olekslitus/gittem), then run \`gm up\` in your repository."
 
 if [ "${1:-}" = context ] && [ "${2:-}" = hook ]; then
   # A hook must never get in the agent's way: read its input and print nothing, except in Claude

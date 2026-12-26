@@ -1,6 +1,6 @@
 # Set up gittem: instructions for a coding agent
 
-You are a coding agent (Claude Code, Codex, Gemini CLI, Cursor or another) and a person asked you to set up gittem in the repository you're working in. gittem is an open-source (MIT) platform for coding agents. A local hub indexes the repository and watches its worktrees and pull requests, and tells you what matters as you work: what your change is measured against, who else is changing a file, which tests your change reaches, when CI finishes. Source: https://github.com/picolayer/gittem.
+You are a coding agent (Claude Code, Codex, Gemini CLI, Cursor or another) and a person asked you to set up gittem in the repository you're working in. gittem is an open-source (MIT) platform for coding agents. A local hub indexes the repository and watches its worktrees and pull requests, and tells you what matters as you work: what your change is measured against, who else is changing a file, which tests your change reaches, when CI finishes. Source: https://github.com/olekslitus/gittem.
 
 Follow the steps in order. Each says what it changes. Ask the person before any step marked **ask**, and before anything this page doesn't describe. Don't print the hub token (`~/.gittem/hub.token`) or paste it anywhere.
 
@@ -15,12 +15,12 @@ Check first: `gm --version`. If it prints a version, go to step 3.
 On Linux or macOS (x86_64 or arm64), **ask**, then run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
 It downloads the latest release from GitHub, checks the archive's SHA-256, and puts `gm` and `gittem` (the same program) in `~/.local/bin`. Nothing else changes. If `~/.local/bin` isn't on `PATH`, run it as `~/.local/bin/gm` for the rest of this page and tell the person to add it.
 
-Elsewhere, with Rust installed: `cargo install --git https://github.com/picolayer/gittem gm`. On Windows, tell the person there is no release build yet and stop.
+Elsewhere, with Rust installed: `cargo install --git https://github.com/olekslitus/gittem gm`. On Windows, tell the person there is no release build yet and stop.
 
 ## 3. Set the repository up
 

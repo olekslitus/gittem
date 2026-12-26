@@ -123,7 +123,7 @@ $ gm similar --number 412
 | It speaks on an issue nobody marked as a duplicate | 19 of 360 (5%); some of those are the same work all the same |
 | Time for an answer | 6 ms, after a first read of 4 to 20 seconds |
 
-So search before you file: silence doesn't mean that there is none. On a repository with far more than 3,000 open issues, older ones aren't found (VS Code has 17,000, and 16 of 40 originals had been read). [How it's measured](https://github.com/picolayer/gittem/tree/main/bench/features).
+So search before you file: silence doesn't mean that there is none. On a repository with far more than 3,000 open issues, older ones aren't found (VS Code has 17,000, and 16 of 40 originals had been read). [How it's measured](https://github.com/olekslitus/gittem/tree/main/bench/features).
 
 A branch is for an issue when its name says so: `412-fix-login`, `ann/412-fix-login`, `fix/issue-412`, `gh-412`.
 

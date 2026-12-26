@@ -5,7 +5,7 @@ The [quick start](getting-started.md) is enough for most people. This page has t
 ## Install a release
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
 It puts `gm` and `gittem` (one program, two names) in `~/.local/bin`, after checking the archive's SHA-256. There are builds for Linux and macOS, on x86_64 and arm64. `GITTEM_VERSION=0.1.1` picks a release, and `GITTEM_INSTALL_DIR` another folder.
@@ -17,7 +17,7 @@ If your shell then doesn't find `gm`, add `~/.local/bin` to your `PATH`.
 You need Rust (cargo), Node.js with pnpm, and git. Docker is optional (for the cloud node). The hub embeds the GUI, so build the GUI first:
 
 ```sh
-git clone https://github.com/picolayer/gittem && cd gittem
+git clone https://github.com/olekslitus/gittem && cd gittem
 (cd web && pnpm install && pnpm build)
 cargo build --release          # produces target/release/gm
 cargo install --path crates/gm # puts gm and gittem on your PATH

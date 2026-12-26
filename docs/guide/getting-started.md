@@ -15,7 +15,7 @@ It asks before it installs anything, and ends by telling you how to undo it. The
 ## 1. Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
 This puts `gm` in `~/.local/bin`. [Other ways to install](install.md).

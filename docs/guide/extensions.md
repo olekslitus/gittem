@@ -15,7 +15,7 @@ $ gm ext new bookshop.orders --description "Orders and stock of the bookshop"
 
 `--lang typescript` makes one that Node runs as it is (22.18 or newer). Neither installs anything. To have an agent write it, tell it what the tool should do and which API it is for: `AGENTS.md` in the folder has the steps and the rules, and ends with asking you to trust it.
 
-There is a whole one in [examples/extensions/bookshop.orders](https://github.com/picolayer/gittem/tree/main/examples/extensions/bookshop.orders): a REST API's dashboard and orders, with a secret, a tool a person approves, and a stand-in for the API to try it against.
+There is a whole one in [examples/extensions/bookshop.orders](https://github.com/olekslitus/gittem/tree/main/examples/extensions/bookshop.orders): a REST API's dashboard and orders, with a secret, a tool a person approves, and a stand-in for the API to try it against.
 
 ## Where to find it
 

@@ -185,7 +185,7 @@
         <a href="/docs/">Docs</a>
         <a href="/benchmarks/" aria-current="page">Benchmarks</a>
         <a class="hide-sm" href="/#start">Try it</a>
-        <a href="https://github.com/picolayer/gittem">Source</a>
+        <a href="https://github.com/olekslitus/gittem">Source</a>
       </div>
     </nav>
 
@@ -309,7 +309,7 @@
         <li>In Go, Graphify's recall@10 is 0.73 and gittem's 0.70. gittem leads in Python (1.00), Rust (0.75, tied with CBM) and TypeScript (0.43, sgx 0.36).</li>
         <li>On 8 of 51 tasks another tool put a changed file in its top 10 and gittem didn't (2 each on hugo, nushell, vuejs/core and preact). Where gittem misses, its top 10 holds demo, benchmark and website files, tests and <code>.d.ts</code> declarations.</li>
       </ul></div>
-      <p class="rerun">Rerun: <a href="https://github.com/picolayer/gittem/tree/main/bench/context">bench/context</a>, round 3. Tasks, pins and every tool's rows are committed.</p>
+      <p class="rerun">Rerun: <a href="https://github.com/olekslitus/gittem/tree/main/bench/context">bench/context</a>, round 3. Tasks, pins and every tool's rows are committed.</p>
     </section>
 
     <section id="read">
@@ -350,7 +350,7 @@
         <li>Where grep's line is the whole match, <code>ast_search</code> costs more: jellyfin's 17 <code>Task.Run</code> calls are 494 tokens with grep and 615 with gittem, which adds each match's file and lines. <code>read_symbol</code> did the same once: a 12-line function in a 40-line file, 545 tokens against 436.</li>
         <li><code>find_references</code> now also lists strings, templates and config that name the symbol, so it costs more than in this benchmark's first run: 3,071 tokens on prometheus, against 2,236. That's the price of not missing those uses.</li>
       </ul></div>
-      <p class="rerun">Rerun: <code>python3 perf/ast/bench.py --repo PATH --lang python</code> (<a href="https://github.com/picolayer/gittem/blob/main/perf/ast/bench.py">perf/ast/bench.py</a>), on the pins in <a href="https://github.com/picolayer/gittem/blob/main/bench/features/repos.json">bench/features/repos.json</a>.</p>
+      <p class="rerun">Rerun: <code>python3 perf/ast/bench.py --repo PATH --lang python</code> (<a href="https://github.com/olekslitus/gittem/blob/main/perf/ast/bench.py">perf/ast/bench.py</a>), on the pins in <a href="https://github.com/olekslitus/gittem/blob/main/bench/features/repos.json">bench/features/repos.json</a>.</p>
     </section>
 
     <section id="callers">
@@ -378,7 +378,7 @@
       <div class="behind"><b>Where gittem is behind</b><ul>
         <li>On prometheus, gortex's recall is 0.99 and gittem's 0.93. All 6 callers gittem missed are inside generated protobuf files.</li>
       </ul></div>
-      <p class="rerun">Rerun: <a href="https://github.com/picolayer/gittem/tree/main/bench/context">bench/context</a>, B2. The truth from gopls v0.22.0 is committed.</p>
+      <p class="rerun">Rerun: <a href="https://github.com/olekslitus/gittem/tree/main/bench/context">bench/context</a>, B2. The truth from gopls v0.22.0 is committed.</p>
     </section>
 
     <section id="tests">
@@ -405,7 +405,7 @@
       <div class="behind"><b>Where gittem is behind</b><ul>
         <li>On scikit-learn, all 13 commits gittem doesn't fully cover miss one file, <code>test_public_functions.py</code>. It holds a list of function names, and each of these commits adds the function it changed to that list. Tools don't see that edit, so nothing connects the file to the change yet. An earlier gittem covered 4 more of these commits, because it selected the whole suite more often.</li>
       </ul></div>
-      <p class="rerun">Rerun: <a href="https://github.com/picolayer/gittem/tree/main/bench/context">bench/context</a>, B4.</p>
+      <p class="rerun">Rerun: <a href="https://github.com/olekslitus/gittem/tree/main/bench/context">bench/context</a>, B4.</p>
     </section>
 
     <section id="index">
@@ -451,7 +451,7 @@
         <li>gittem's first freshness probe was never answered on 6 of 17 repositories, because of a startup race in the hub that has since been fixed. A second probe, once the hub had settled, took 0.21–1.85 s everywhere but vscode, where the renamed function wasn't found within 120 s.</li>
         <li>gittem indexes code files only, and some tools do more work per file, so index time is time until a tool can answer, not equal work.</li>
       </ul></div>
-      <p class="rerun">Rerun: <a href="https://github.com/picolayer/gittem/tree/main/bench/context">bench/context</a>, B1.</p>
+      <p class="rerun">Rerun: <a href="https://github.com/olekslitus/gittem/tree/main/bench/context">bench/context</a>, B1.</p>
     </section>
 
     <section id="notes">
@@ -468,7 +468,7 @@
           </tbody>
         </table>
       </div>
-      <p class="rerun">Rerun: <a href="https://github.com/picolayer/gittem/tree/main/bench/context">bench/context</a>, B5.</p>
+      <p class="rerun">Rerun: <a href="https://github.com/olekslitus/gittem/tree/main/bench/context">bench/context</a>, B5.</p>
     </section>
 
     <section id="hooks">
@@ -491,7 +491,7 @@
         <li>The two sets ran on different machines, so compare them loosely.</li>
         <li>gittem's session start takes 112–272 ms on most repositories, but 488 ms on kubernetes and 1.5 s on vscode, where it asks git for untracked files.</li>
       </ul></div>
-      <p class="rerun">Rerun: <code>python3 bench/features/run.py --feature latency --feature resources</code> (<a href="https://github.com/picolayer/gittem/tree/main/bench/features">bench/features</a>); the others: <a href="https://github.com/picolayer/gittem/tree/main/bench/context">bench/context</a>, B6.</p>
+      <p class="rerun">Rerun: <code>python3 bench/features/run.py --feature latency --feature resources</code> (<a href="https://github.com/olekslitus/gittem/tree/main/bench/features">bench/features</a>); the others: <a href="https://github.com/olekslitus/gittem/tree/main/bench/context">bench/context</a>, B6.</p>
     </section>
 
     <section id="worktrees">
@@ -520,7 +520,7 @@
         <li>On next.js without a spare, clove is ready in 1.10 s and gittem in 1.15 s. Most of gittem's time is mounting the disk image (0.55–0.95 s).</li>
         <li>Building the template once took gittem 208 s on next.js, against clove's 130 s.</li>
       </ul></div>
-      <p class="rerun">Rerun: <a href="https://github.com/picolayer/gittem/blob/main/bench/worktrees.md">bench/worktrees.md</a>, with clove's harness and the patch in <a href="https://github.com/picolayer/gittem/blob/main/bench/clove-harness.patch">bench/clove-harness.patch</a>.</p>
+      <p class="rerun">Rerun: <a href="https://github.com/olekslitus/gittem/blob/main/bench/worktrees.md">bench/worktrees.md</a>, with clove's harness and the patch in <a href="https://github.com/olekslitus/gittem/blob/main/bench/clove-harness.patch">bench/clove-harness.patch</a>.</p>
     </section>
 
     <section id="remote">
@@ -558,7 +558,7 @@
         <li>The first copy of a 10,000-file tree takes 3.5 s, against 2.0 s for <code>git clone --depth 1</code>.</li>
         <li>Real CI also waits in a queue, starts a VM and downloads its cache over the network. None of that is counted here, which favours CI.</li>
       </ul></div>
-      <p class="rerun">Rerun: <code>python3 bench/run.py</code> (<a href="https://github.com/picolayer/gittem/tree/main/bench">bench</a>); method and caveats in <a href="https://github.com/picolayer/gittem/blob/main/bench/README.md">bench/README.md</a>.</p>
+      <p class="rerun">Rerun: <code>python3 bench/run.py</code> (<a href="https://github.com/olekslitus/gittem/tree/main/bench">bench</a>); method and caveats in <a href="https://github.com/olekslitus/gittem/blob/main/bench/README.md">bench/README.md</a>.</p>
     </section>
 
     <section id="ci">
@@ -574,7 +574,7 @@
         <li>On a repository with no required checks (vuejs/core), any failing check makes a pull request "not ready", where GitHub says it can be merged. A <code>[ready]</code> block in <code>.gittem/project.yaml</code> changes that.</li>
         <li>These read live GitHub state, which changes by the hour.</li>
       </ul></div>
-      <p class="rerun">Rerun: <code>python3 bench/features/run.py --feature ready --feature failures</code> (<a href="https://github.com/picolayer/gittem/tree/main/bench/features">bench/features</a>).</p>
+      <p class="rerun">Rerun: <code>python3 bench/features/run.py --feature ready --feature failures</code> (<a href="https://github.com/olekslitus/gittem/tree/main/bench/features">bench/features</a>).</p>
     </section>
 
     <section id="conflicts">
@@ -671,7 +671,7 @@
         <li>Being told after an edit that another agent was changing the same lines didn't keep the agents apart: all 9 collisions still reached the stop, and the hold there is what helped. The agents rarely called gittem's tools on their own (under one call per session).</li>
         <li>In the correlate and moved scenarios both arms did equally well.</li>
       </ul></div>
-      <p class="rerun">Rerun: <code>python3 bench/agents/batch.py --scenario bench/agents/scenarios/pilot.json --agent claude --model claude-haiku-5-5 --seeds 3 --tests</code> (in a VM of its own; see <a href="https://github.com/picolayer/gittem/tree/main/bench/agents">bench/agents</a>).</p>
+      <p class="rerun">Rerun: <code>python3 bench/agents/batch.py --scenario bench/agents/scenarios/pilot.json --agent claude --model claude-haiku-5-5 --seeds 3 --tests</code> (in a VM of its own; see <a href="https://github.com/olekslitus/gittem/tree/main/bench/agents">bench/agents</a>).</p>
     </section>
 
     <section id="session">
@@ -693,7 +693,7 @@
     <section id="over-time">
       <div class="label">over time</div>
       <h2>How each feature improved</h2>
-      <p class="what">Every run of <a href="https://github.com/picolayer/gittem/tree/main/bench/features">bench/features</a> on pinned public repositories, run by run: how fast each feature answers and how much it finds. A point carries each repository's latest result forward, so a run of three repositories still counts the others. The raw rows are <a href="https://github.com/picolayer/gittem/blob/main/bench/features/history.jsonl">history.jsonl</a>.</p>
+      <p class="what">Every run of <a href="https://github.com/olekslitus/gittem/tree/main/bench/features">bench/features</a> on pinned public repositories, run by run: how fast each feature answers and how much it finds. A point carries each repository's latest result forward, so a run of three repositories still counts the others. The raw rows are <a href="https://github.com/olekslitus/gittem/blob/main/bench/features/history.jsonl">history.jsonl</a>.</p>
       <h3>Work that breaks other work</h3>
       <figure class="line">
         <figcaption>Removals detected, median repository (higher is better) <b>79.5% → 93.9%</b></figcaption>
@@ -1798,14 +1798,14 @@
         <li><b>Tokens are estimated</b> as bytes divided by 4. Fewer tokens only matter if the agent still gets the task right; the tables report what was found, not just its size.</li>
         <li><b>Everything ran on one machine at a time</b>: a Linux VM for the code-context tools, a MacBook Pro for the rest. CI and the second machine of the job benchmarks are folders on that machine, so neither side pays network or queue time, which favours CI. That Mac was busy with other work during the job benchmarks, so their times are noisy; the variants ran interleaved to spread it.</li>
       </ul>
-      <p>Raw rows, harnesses and caveats for each benchmark are in <a href="https://github.com/picolayer/gittem/tree/main/bench">bench/</a> and <a href="https://github.com/picolayer/gittem/tree/main/perf">perf/</a>. Found a mistake? <a href="https://github.com/picolayer/gittem/issues">Open an issue</a>.</p>
+      <p>Raw rows, harnesses and caveats for each benchmark are in <a href="https://github.com/olekslitus/gittem/tree/main/bench">bench/</a> and <a href="https://github.com/olekslitus/gittem/tree/main/perf">perf/</a>. Found a mistake? <a href="https://github.com/olekslitus/gittem/issues">Open an issue</a>.</p>
     </section>
 
     </main>
 
     <footer>
       <span style="display:flex;align-items:center;gap:16px"><svg viewBox="30 -750 2820 930" aria-hidden="true"><path fill="currentColor" d="M210 -210V-180H330V-210H360V-450H210V-420H180V-210ZM180 0V30H210V60H330V30H360V-90H330V-60H150V-90H90V-120H60V-180H30V-450H60V-510H90V-540H150V-570H510V60H480V120H450V150H390V180H150V150H90V120H60V60H30V0ZM780 -750V-630H630V-750ZM780 -540V0H630V-540ZM1080 -150V-120H1170V0H1020V-30H960V-60H930V-120H900V-420H840V-540H900V-600H930V-630H960V-660H990V-690H1020V-720H1050V-540H1170V-420H1050V-150ZM1440 -150V-120H1530V0H1380V-30H1320V-60H1290V-120H1260V-420H1200V-540H1260V-600H1290V-630H1320V-660H1350V-690H1380V-720H1410V-540H1530V-420H1410V-150ZM1770 -150V-120H1890V-150H1920V-180H2070V-120H2040V-60H2010V-30H1950V0H1710V-30H1650V-60H1620V-120H1590V-450H1620V-510H1650V-540H1710V-570H1950V-540H2010V-510H2040V-450H2070V-240H1740V-150ZM1740 -420V-330H1920V-420H1890V-450H1770V-420ZM2340 -450V-420H2310V0H2160V-570H2310V-540H2340V-570H2490V-540H2520V-510H2550V-540H2580V-570H2730V-540H2790V-510H2820V-450H2850V0H2700V-420H2670V-450H2610V-420H2580V0H2430V-420H2400V-450Z"/></svg> Agentic Codebase</span>
-      <span><a href="https://github.com/picolayer/gittem">github.com/picolayer/gittem</a> · <a href="/">gittem.com</a></span>
+      <span><a href="https://github.com/olekslitus/gittem">github.com/olekslitus/gittem</a> · <a href="/">gittem.com</a></span>
     </footer>
   </div>
   <div id="tip" role="tooltip"></div>

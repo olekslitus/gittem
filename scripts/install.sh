@@ -1,10 +1,10 @@
 #!/bin/sh
 # Install gittem's `gm` and `gittem` commands from a GitHub release, checking the archive's SHA-256.
 #
-#   curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 #
 # Release builds: Linux and macOS, x86_64 and arm64. Elsewhere, build from source:
-#   cargo install --git https://github.com/picolayer/gittem gm
+#   cargo install --git https://github.com/olekslitus/gittem gm
 #
 # Environment:
 #   GITTEM_VERSION       the release to install, e.g. 0.2.0 (default: the latest)
@@ -12,7 +12,7 @@
 #   GITTEM_RELEASES      where releases are downloaded from (default: the GitHub releases page)
 set -eu
 
-releases=${GITTEM_RELEASES:-https://github.com/picolayer/gittem/releases}
+releases=${GITTEM_RELEASES:-https://github.com/olekslitus/gittem/releases}
 dir=${GITTEM_INSTALL_DIR:-$HOME/.local/bin}
 
 fail() {
@@ -23,12 +23,12 @@ fail() {
 case "$(uname -s)" in
   Linux) os=unknown-linux-gnu ;;
   Darwin) os=apple-darwin ;;
-  *) fail "no release build for $(uname -s); build from source: cargo install --git https://github.com/picolayer/gittem gm" ;;
+  *) fail "no release build for $(uname -s); build from source: cargo install --git https://github.com/olekslitus/gittem gm" ;;
 esac
 case "$(uname -m)" in
   x86_64 | amd64) arch=x86_64 ;;
   arm64 | aarch64) arch=aarch64 ;;
-  *) fail "no release build for $(uname -m); build from source: cargo install --git https://github.com/picolayer/gittem gm" ;;
+  *) fail "no release build for $(uname -m); build from source: cargo install --git https://github.com/olekslitus/gittem gm" ;;
 esac
 target=$arch-$os
 

@@ -99,7 +99,7 @@ What the agents' hooks allow, as documented in December 2026:
 | Cursor | unverified | unverified | unverified | A follow-up message after stopping, reported unreliable | unverified |
 
 Claude Code also signals:
-- worktree creation and removal, which lets gittem set up worktrees other tools make ([#5](https://github.com/picolayer/gittem/issues/5));
+- worktree creation and removal, which lets gittem set up worktrees other tools make ([#5](https://github.com/olekslitus/gittem/issues/5));
 - file changes;
 - compaction, which lets the summary carry what the agent was told.
 

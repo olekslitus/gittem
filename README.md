@@ -1,6 +1,6 @@
 # gittem: Agentic Codebase
 
-[![CI](https://github.com/picolayer/gittem/actions/workflows/ci.yml/badge.svg)](https://github.com/picolayer/gittem/actions/workflows/ci.yml)
+[![CI](https://github.com/olekslitus/gittem/actions/workflows/ci.yml/badge.svg)](https://github.com/olekslitus/gittem/actions/workflows/ci.yml)
 
 gittem is an open-source code platform built for AI coding agents and developer tooling first. It runs on the machines you already own, next to GitHub. A hub indexes your repositories and watches every worktree and pull request in flight. It shows people what is happening in a web GUI, and gives agents the same knowledge over MCP: who else is changing a file, what a change breaks, which rules apply, and when CI finishes.
 
@@ -50,7 +50,7 @@ The list follows the GUI's sidebar.
 - [Secrets](docs/guide/secrets.md): what is on this machine, what agents may use, and who used it.
 - Hub details, appearance, previews and the GitHub connection.
 
-**For agents:** a plugin for Claude Code, Codex and Gemini CLI (`/plugin marketplace add picolayer/gittem`) with an [MCP server](docs/reference/mcp.md), context hooks and a workflow skill, and a [CLI](docs/reference/cli.md) (`gm check`, `gm test --affected`, `gm wait`, ...) that offers the same things: every MCP tool runs as `gm tool NAME`. See the [agent workflow](docs/guide/agents.md).
+**For agents:** a plugin for Claude Code, Codex and Gemini CLI (`/plugin marketplace add olekslitus/gittem`) with an [MCP server](docs/reference/mcp.md), context hooks and a workflow skill, and a [CLI](docs/reference/cli.md) (`gm check`, `gm test --affected`, `gm wait`, ...) that offers the same things: every MCP tool runs as `gm tool NAME`. See the [agent workflow](docs/guide/agents.md).
 
 ## Set up with your agent
 
@@ -67,10 +67,10 @@ The agent follows [site/setup.md](site/setup.md): it installs `gm`, runs `gm up`
 On Linux or macOS, install the latest release's `gm` and `gittem` commands (they are the same program) into `~/.local/bin`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/picolayer/gittem/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
-The archives and their SHA-256 sums are also on the [releases page](https://github.com/picolayer/gittem/releases). Elsewhere, or to run the latest code, build from source (below), or `cargo install --path crates/gm` from a clone.
+The archives and their SHA-256 sums are also on the [releases page](https://github.com/olekslitus/gittem/releases). Elsewhere, or to run the latest code, build from source (below), or `cargo install --path crates/gm` from a clone.
 
 ## Quick start
 

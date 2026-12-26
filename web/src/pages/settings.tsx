@@ -216,7 +216,7 @@ export function SettingsPage() {
               className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
             >
               <GithubIcon className="size-4 text-muted-foreground" />{" "}
-              <Mono>picolayer/gittem</Mono>
+              <Mono>olekslitus/gittem</Mono>
               <ExternalLinkIcon className="ml-auto size-3 text-muted-foreground" />
             </a>
           </CardContent>
