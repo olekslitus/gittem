@@ -329,3 +329,9 @@ fn what_a_session_was_told_outlives_the_hub() {
     assert!(e.effect.undo.is_none() && e.effect.what.contains("value not known"), "{e:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_command_its_line_waits_for_is_not_left_running() {
+    assert!(recognize("(python3 a.py | sort -u) & (python3 b.py | sort -u) & wait", "").is_empty());
+    assert!(!recognize("wait; npm run dev &", "").is_empty());
+}

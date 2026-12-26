@@ -176,7 +176,9 @@ pub fn recognize_in(command: &str, output: &str, ok: bool, cwd: Option<&std::pat
             out.push(effect("install", format!("installed the packages `xargs` read from {from}"), undo));
         }
         // A long-running program sent to the background, unless it is one of the above.
-        if background && out.len() == before && !matches!(prog, "gm" | "gittem" | "sleep" | "wait") {
+        // `a & b & wait` returns when they have ended.
+        let waited = background && commands[n + 1..].iter().any(|c| c.words == ["wait"]);
+        if background && !waited && out.len() == before && !matches!(prog, "gm" | "gittem" | "sleep" | "wait") {
             let what = format!("{LEFT_RUNNING}{}`", line(rest).chars().take(WHAT_CHARS).collect::<String>());
             let argv = rest.iter().map(|w| w.to_string()).collect();
             out.push(Effect { argv, ..effect("background", what, None) });

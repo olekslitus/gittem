@@ -39,6 +39,10 @@ pub(super) fn locate(effects: Vec<Effect>, command: &str, cwd: &Path) -> Vec<Eff
             .filter(|p| now.saturating_sub(p.start_time()) <= RECENT_S)
             .filter(|p| p.cwd().is_some_and(|d| d == cwd || (moved && d.starts_with(&cwd))))
             .collect();
+        // All of them run in other folders, or did before the command: other sessions' processes.
+        if ours.is_empty() && !moved && same.iter().all(|p| p.cwd().is_some()) {
+            return None;
+        }
         // A launcher and what it launched can share a command line: the launcher.
         let mut roots = ours.iter().filter(|p| !ours.iter().any(|q| p.parent() == Some(q.pid())));
         match (roots.next(), roots.next()) {
@@ -182,7 +186,8 @@ mod tests {
         assert!(locate(effects(), "sleep &", &mine).is_empty(), "nothing runs: nothing was left");
 
         let mut other = start(&theirs);
-        let unsure = locate(effects(), "sleep &", &mine);
+        assert!(locate(effects(), "sleep &", &mine).is_empty(), "another session's");
+        let unsure = locate(effects(), "cd ../theirs && sleep &", &mine);
         assert!(unsure[0].undo.is_none() && unsure[0].what.contains("one of several"), "{unsure:?}");
         let mut own = start(&mine);
         let found = locate(effects(), "sleep &", &mine);
