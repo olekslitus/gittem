@@ -14,6 +14,11 @@ static LEFT_OUT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?x)(?:^|[\s"',\[])(?:--ignore(?:-glob)?|--deselect|--exclude|--testPathIgnorePatterns|--test-skip-pattern|--skip|-skip)[=\s"',]+[^\s"',\]]+"#)
         .unwrap()
 });
+/// Other tools have such options too (`flake8 --exclude`). A line that starts with the option goes
+/// on with a runner's settings: `addopts` over several lines.
+static RUNNER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(addopts|pytest|jest|vitest|playwright|mocha|ava|nextest|rspec|phpunit|pest|unittest|(cargo|go|dotnet|deno|bun|node|npm|pnpm|yarn|gradlew?|mvn) (run )?(--)?test)\b").unwrap()
+});
 /// A runner's settings that say which files are tests, or aren't.
 static SETTING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"^\s*["']?(testpaths|norecursedirs|collect_ignore(?:_glob)?|testPathIgnorePatterns|modulePathIgnorePatterns|testMatch|testRegex|testIgnore|python_files|python_functions|python_classes)["']?\s*[:=+]"#).unwrap()
@@ -120,10 +125,7 @@ pub(super) fn fewer(sides: &Sides, changed: &[String]) -> Vec<Weakened> {
         }
         let options = |t: &str| -> BTreeSet<String> {
             let tests = |l: &&str| {
-                is_config(p)
-                    || crate::context_cli::is_test_command(
-                        l.trim().trim_start_matches("- run:").trim_start_matches("run:"),
-                    )
+                RUNNER.is_match(l) || l.trim_start_matches([' ', '\t', '"', '\'']).starts_with('-') && is_config(p)
             };
             t.lines()
                 .filter(tests)

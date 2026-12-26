@@ -326,6 +326,22 @@ fn a_method_ties_a_test_to_it_only_with_its_class() {
 }
 
 #[test]
+fn another_tools_options_leave_no_tests_out() {
+    let make = "lint:\n\tflake8 src\ntest:\n\tpytest tests\n";
+    let toml = "[tool.pytest.ini_options]\naddopts = [\n  \"-q\",\n]\n";
+    let r = Repo::new(&[("Makefile", make), ("pyproject.toml", toml), (".github/workflows/ci.yml", CI)]);
+    r.write("Makefile", &make.replace("flake8 src", "flake8 src --exclude=gen"));
+    r.write(".github/workflows/ci.yml", &format!("{CI}      - run: mypy --exclude gen src\n"));
+    assert!(r.says().is_empty(), "{:?}", r.says());
+    r.write("Makefile", &make.replace("pytest tests", "pytest tests --deselect=tests/a.py"));
+    r.write("pyproject.toml", &toml.replace("  \"-q\",", "  \"-q\",\n  \"--ignore=tests/slow\","));
+    let mut said = r.says();
+    said.sort();
+    let left = |o: &str| format!("the test run gets `{o}`, which leaves tests out");
+    assert_eq!(said, [left("--deselect=tests/a.py"), left("--ignore=tests/slow")]);
+}
+
+#[test]
 fn settings_and_workflows_that_collect_fewer() {
     let ci = "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest -q\n      - run: npx vitest run\n";
     let toml = "[tool.pytest.ini_options]\ntestpaths = [\"tests\"]\n";
