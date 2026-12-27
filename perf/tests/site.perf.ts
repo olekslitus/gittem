@@ -42,12 +42,12 @@ test("site · first load", async ({ page }) => {
 test("site · nav links and scrolling", async ({ page }) => {
   await page.goto(base + "/")
   for (const [name, target] of [
+    ["Why", "#why"],
     ["How it works", "#how"],
-    ["Features", "#features"],
   ]) {
     const t = await interaction(
       page,
-      () => page.getByRole("link", { name }).click(),
+      () => page.getByRole("link", { name, exact: true }).click(),
       (h) => location.hash === h,
       target,
     )
@@ -56,4 +56,13 @@ test("site · nav links and scrolling", async ({ page }) => {
   await page.evaluate(() => scrollTo(0, 0))
   await page.mouse.move(700, 400)
   record("site · scroll · worst frame", await scrollJank(page, 2500), 34)
+})
+
+test("site · walkthrough", async ({ page }) => {
+  await page.goto(base + "/walkthrough/")
+  const m = await loadMetrics(page)
+  record("walkthrough · load · first contentful paint", m.fcp, 300)
+  record("walkthrough · load · layout shift (CLS)", m.cls, 0.01, "score", false)
+  await page.mouse.move(700, 400)
+  record("walkthrough · scroll · worst frame", await scrollJank(page, 2500), 34)
 })
