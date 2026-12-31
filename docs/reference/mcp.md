@@ -949,13 +949,13 @@ Without `paths`: your own work (found from the directory `gm mcp` runs in), the 
         "overlaps":[{"with":{"label":"PR #412","kind":"pull_request","pr":412,"branch":"fix/timeouts","agent":null,"last_change":"2 h ago"},
                      "risk":"high","files":[{"path":"src/client.ts","kind":"lines",…}]}],
         "breaks":[{"you_remove":"parse_v1","used_by":{"label":"PR #415",…},"at":"src/export.py:1"}],
-        "both_add":[{"name":"parse_rows","yours_at":"src/rows.py:12","with":{"label":"agent/rows",…},"theirs_at":"src/rows.py:30"}],
+        "both_add":[{"name":"parse_rows","yours_at":"src/rows.py:12","with":{"label":"agent/rows",…},"theirs_at":"src/rows.py:30","copy":false}],
         "migrations":[{"yours":"db/versions/c3_isbn.py","theirs":"db/versions/d3_stock.py","in":{"label":"add-stock",…},"same":"parent","of":"b2",
                        "fix_if_you_merge_second":"in `db/versions/c3_isbn.py`, set `down_revision = \"d3\"` (it is `\"b2\"`)"}],
         "advice":"Other work changes the same lines. Coordinate: land the smaller change first, or keep your edits out of those ranges."},
  "likely_conflicts":[{"a":{…},"b":{…},"files":[…]}],
  "breaks":[{"removes":{"label":"rm-parse",…},"name":"parse_v1","defined_in":"src/parse.py","used_by":{"label":"PR #415",…},"at":"src/export.py:1"}],
- "both_add":[{"name":"parse_rows","a":{"label":"agent/rows",…},"a_at":"src/rows.py:30","b":{"label":"feat/import",…},"b_at":"src/rows.py:12"}],
+ "both_add":[{"name":"parse_rows","a":{"label":"agent/rows",…},"a_at":"src/rows.py:30","b":{"label":"feat/import",…},"b_at":"src/rows.py:12","copy":false}],
  "migrations":[{"a":{…},"a_at":"db/versions/c3_isbn.py","a_fix":"…","b":{…},"b_at":"db/versions/d3_stock.py","b_fix":"…","same":"parent","of":"b2"}],
  "hotspots":[{"path":"pnpm-lock.yaml","pieces_of_work":5,"kind":"lockfile","advice":"Don't hand-merge lockfiles: …"}]}
 ```

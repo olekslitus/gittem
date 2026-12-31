@@ -80,6 +80,8 @@ export interface Twin {
   /** `path:line` of each one's definition. */
   a_at: string
   b_at: string
+  /** The same helper written in two modules, not one name defined twice in one. */
+  copy?: boolean
 }
 
 /** Two migrations that want the same place in a database's history, as one side sees it. */

@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 
 pub mod breaks;
+mod copies;
 mod generated;
 mod merge;
 pub mod migrations;

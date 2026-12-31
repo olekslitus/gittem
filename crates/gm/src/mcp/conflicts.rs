@@ -136,7 +136,7 @@ pub(super) fn conflicts_view(r: &Value, with_paths: bool) -> Value {
             }).collect::<Vec<_>>()),
             "both_add": r["twins"].as_array().map(|a| a.iter().filter(|t| t["a"] == me || t["b"] == me).take(10).map(|t| {
                 let (mine, other, theirs) = if t["a"] == me { (&t["a_at"], &t["b"], &t["b_at"]) } else { (&t["b_at"], &t["a"], &t["a_at"]) };
-                json!({ "name": t["name"], "yours_at": mine, "with": who(other.as_str().unwrap_or("")), "theirs_at": theirs })
+                json!({ "name": t["name"], "yours_at": mine, "with": who(other.as_str().unwrap_or("")), "theirs_at": theirs, "copy": t["copy"] })
             }).collect::<Vec<_>>()),
             "migrations": r["migrations"].as_array().map(|a| a.iter().filter(|c| c["a"] == me || c["b"] == me).take(10).map(|c| {
                 let (f, other) = if c["a"] == me { (&c["for_a"], &c["b"]) } else { (&c["for_b"], &c["a"]) };
@@ -165,7 +165,7 @@ pub(super) fn conflicts_view(r: &Value, with_paths: bool) -> Value {
         }
         out["likely_conflicts"] = json!(high);
         out["breaks"] = json!(r["breaks"].as_array().map(|a| a.iter().take(15).map(|b| json!({ "removes": who(b["removes"].as_str().unwrap_or("")), "name": b["name"], "defined_in": b["defined_in"], "used_by": who(b["user"].as_str().unwrap_or("")), "at": b["used_at"] })).collect::<Vec<_>>()));
-        out["both_add"] = json!(r["twins"].as_array().map(|a| a.iter().take(15).map(|t| json!({ "name": t["name"], "a": who(t["a"].as_str().unwrap_or("")), "a_at": t["a_at"], "b": who(t["b"].as_str().unwrap_or("")), "b_at": t["b_at"] })).collect::<Vec<_>>()));
+        out["both_add"] = json!(r["twins"].as_array().map(|a| a.iter().take(15).map(|t| json!({ "name": t["name"], "a": who(t["a"].as_str().unwrap_or("")), "a_at": t["a_at"], "b": who(t["b"].as_str().unwrap_or("")), "b_at": t["b_at"], "copy": t["copy"] })).collect::<Vec<_>>()));
         out["migrations"] = json!(r["migrations"].as_array().map(|a| a.iter().take(15).map(|c| json!({ "a": who(c["a"].as_str().unwrap_or("")), "a_at": c["for_a"]["mine"], "a_fix": c["for_a"]["fix"], "b": c["b"].as_str().map_or_else(|| c["target"].clone(), who), "b_at": c["for_a"]["theirs"], "b_fix": c["for_b"]["fix"], "same": c["for_a"]["kind"], "of": c["for_a"]["parent"] })).collect::<Vec<_>>()));
         // Said only where there are some: most repositories have none.
         if let Some(a) = r["regenerated"].as_array().filter(|a| !a.is_empty()) {

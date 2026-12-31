@@ -11,6 +11,7 @@ use std::sync::{Arc, LazyLock};
 use regex::Regex;
 use serde::Serialize;
 
+use super::copies::both_add;
 use super::{ConflictReport, Diff};
 use crate::git;
 
@@ -272,6 +273,8 @@ pub struct Uses {
     was: HashSet<String>,
     /// Where its added lines first define each name: (file, line).
     defined_at: HashMap<String, (Arc<str>, u32)>,
+    /// What those definitions hold.
+    bodies: super::copies::Bodies,
     /// Used by its added lines, at the first place: name → (file, line).
     pub at: HashMap<String, (Arc<str>, u32)>,
     /// The file being read, shared by its names.
@@ -297,6 +300,8 @@ impl Uses {
             self.file = Some(Arc::from(file));
         }
         let Some(f) = self.file.clone() else { return };
+        let new = def.filter(|n| !self.defined_at.contains_key(*n));
+        self.bodies.read(&f, line, code, new);
         if let Some(n) = def {
             self.defines.insert(n.to_string());
             self.defined_at.entry(n.to_string()).or_insert_with(|| (f.clone(), line));
@@ -397,13 +402,14 @@ pub struct Twin {
     /// Where each one defines it: `path:line`.
     pub a_at: String,
     pub b_at: String,
+    /// The same helper written in two modules. Else both define the name in one module or package.
+    pub copy: bool,
 }
 
 /// Pairs of work aimed at the same branch that each add a definition of one new name (four letters
-/// or more, not one the project defines) in the same folder: whichever merges second defines it
-/// twice, or keeps a second copy of one helper.
+/// or more, not one the project defines): in one module or package, where whichever merges second
+/// defines it twice, or nearly the same helper in two modules of a folder.
 pub(super) fn twins(ids: &[&str], diffs: &[Diff], defined: &dyn Fn(&str) -> usize) -> Vec<Twin> {
-    let dir = |f: &str| f.rsplit_once('/').map_or("", |(d, _)| d).to_string();
     let mut out = Vec::new();
     for (i, a) in diffs.iter().enumerate().filter(|(_, d)| !d.mass) {
         let mut names: Vec<(&String, &(Arc<str>, u32))> =
@@ -418,7 +424,7 @@ pub(super) fn twins(ids: &[&str], diffs: &[Diff], defined: &dyn Fn(&str) -> usiz
                     continue;
                 }
                 if let Some((fb, lb)) = b.names.adds(name)
-                    && dir(fa) == dir(fb)
+                    && let Some(copy) = both_add(name, (&a.names.bodies, fa), (&b.names.bodies, fb))
                 {
                     out.push(Twin {
                         a: ids[i].to_string(),
@@ -426,6 +432,7 @@ pub(super) fn twins(ids: &[&str], diffs: &[Diff], defined: &dyn Fn(&str) -> usiz
                         name: name.clone(),
                         a_at: format!("{fa}:{la}"),
                         b_at: format!("{fb}:{lb}"),
+                        copy,
                     });
                 }
             }
@@ -452,7 +459,13 @@ pub fn events(rep: &ConflictReport) -> Vec<(String, Conflict)> {
             format!("twin|{}|{}|{}", (&t.a).min(&t.b), t.a.as_str().max(&t.b), t.name),
             (
                 involves([&t.a, &t.b]),
-                format!("{} and {} both add `{}`", label(&t.a), label(&t.b), t.name),
+                format!(
+                    "{} and {} both {} `{}`",
+                    label(&t.a),
+                    label(&t.b),
+                    if t.copy { "write the helper" } else { "add" },
+                    t.name
+                ),
                 format!("at {} and {}", t.a_at, t.b_at),
             ),
         )
@@ -608,6 +621,48 @@ mod tests {
         let mut elsewhere = b;
         elsewhere.target = Some("origin/release".into());
         assert!(twins(&ids[..2], &[a, elsewhere], &|_| 0).is_empty());
+    }
+
+    /// In a language where a file is a module, one name in two files is no clash. The same helper
+    /// written in both is said to be a copy.
+    #[test]
+    fn a_name_in_two_modules_is_no_clash() {
+        let add = |file: &str, code: &str| {
+            let lines: Vec<String> = code.lines().map(|l| format!("+{l}\n")).collect();
+            let n = lines.len();
+            diff(&format!(
+                "diff --git a/{file} b/{file}\n--- a/{file}\n+++ b/{file}\n@@ -3,0 +4,{n} @@\n{}",
+                lines.concat()
+            ))
+        };
+        let of = |a: (&str, &str), b: (&str, &str)| {
+            let t = twins(&["/w/a", "/w/b"], &[add(a.0, a.1), add(b.0, b.1)], &|_| 0);
+            t.iter().map(|t| (t.name.clone(), t.copy)).collect::<Vec<_>>()
+        };
+        let orders = "class Basket:\n    def total_price(self):\n        return sum(self.prices)\n\n    def is_empty(self):\n        return not self.prices\n";
+        let boxes = "class Basket:\n    def weight(self):\n        return self.grams / 1000\n\n    def label(self):\n        return self.name\n";
+        assert_eq!(of(("src/orders.py", orders), ("src/shipping.py", boxes)), []);
+        assert_eq!(of(("src/orders.py", orders), ("src/orders.py", boxes)), [("Basket".into(), false)]);
+
+        let rows = "def parse_rows(text):\n    rows = []\n    for line in text.splitlines():\n        rows.append(line.split(','))\n    return rows\n";
+        let renamed = rows.replace("(line.split(','))", "(line.split(';'))");
+        let copy = [("parse_rows".to_string(), true)];
+        assert_eq!(of(("src/orders.py", rows), ("src/shipping.py", &renamed)), copy);
+        assert_eq!(of(("src/orders.py", rows), ("lib/shipping.py", rows)), []);
+        // One line says nothing about where it came from.
+        let short = "def parse_rows(text):\n    return text.split()\n";
+        assert_eq!(of(("src/orders.py", short), ("src/shipping.py", short)), []);
+
+        let ts = "export function parseRows(\n  text: string,\n): string[] {\n  const rows = text.split('\\n')\n  return rows.filter(Boolean)\n}\n";
+        let other = "export function parseRows(\n  db: Pool,\n): Promise<Row[]> {\n  const found = db.query(ALL)\n  return found.then(toRows)\n}\n";
+        assert_eq!(of(("web/a.ts", ts), ("web/b.ts", ts)), [("parseRows".into(), true)]);
+        assert_eq!(of(("web/a.ts", ts), ("web/b.ts", other)), []);
+
+        // The files of a Go folder are one package, and Java's and Kotlin's build together.
+        let go = |body: &str| format!("func parseRows(s string) []string {{\n\treturn {body}\n}}\n");
+        let clash = [("parseRows".to_string(), false)];
+        assert_eq!(of(("rows/a.go", &go("nil")), ("rows/b.go", &go("split(s)"))), clash);
+        assert_eq!(of(("rows/a.go", &go("nil")), ("rows/b.rs", "fn parseRows() {}\n")), []);
     }
 
     /// A Go constant after an `iota` has no value of its own: inside a `const (` block it's a

@@ -283,7 +283,7 @@ fn teammates_item(rel: &str, work: &[(String, crate::hub::team::WorkItem)]) -> O
 }
 
 /// Other work in flight that adds a definition of a name this checkout's change adds too, in the
-/// same folder: after an edit to one of `rels` (where this checkout's definition is), or, with
+/// same module or as a copy in another: after an edit to one of `rels` (where this checkout's definition is), or, with
 /// None, any.
 pub(super) fn twins(hub: &Hub, p: &Project, root: &Path, rels: Option<&[String]>, items: &mut Vec<Item>) {
     let Some(r) = hub.conflicts.lock().unwrap().get(&p.id).cloned() else { return };
@@ -305,11 +305,20 @@ pub(super) fn twins(hub: &Hub, p: &Project, root: &Path, rels: Option<&[String]>
             key: format!("twin:{}:{other}", t.name),
             kind: "overlap",
             text: format!(
-                "{} also adds `{}`, at `{theirs}`; yours is at `{mine}`. Whichever merges second defines it twice: use one, and agree which.",
+                "{} also adds `{}`, at `{theirs}`; yours is at `{mine}`. {}",
                 who(&r, other),
-                t.name
+                t.name,
+                if t.copy {
+                    "The two are nearly the same: keep one and import it, and agree which."
+                } else {
+                    "Whichever merges second defines it twice: use one, and agree which."
+                }
             ),
-            reason: "two definitions of one name don't build in one package, or leave two copies to drift apart; the `conflicts` tool lists them".into(),
+            reason: if t.copy {
+                "two copies of one helper drift apart; the `conflicts` tool lists them".into()
+            } else {
+                "a module or package can't have two definitions of one name; the `conflicts` tool lists them".into()
+            },
         });
     }
 }
@@ -587,6 +596,7 @@ mod tests {
                     name: "parse_rows".into(),
                     a_at: "app.py:9".into(),
                     b_at: "app.py:5".into(),
+                    copy: false,
                 }],
                 ..Default::default()
             },

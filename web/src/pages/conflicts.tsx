@@ -352,8 +352,9 @@ function Body({
               })}
             </div>
             <p className="text-xs text-muted-foreground">
-              Whichever merges second defines it twice, or keeps a second copy
-              of one helper. Use one, and agree which.
+              {t.copy
+                ? "Two modules with nearly the same helper. Keep one and import it, and agree which."
+                : "Whichever merges second defines it twice. Use one, and agree which."}
             </p>
           </li>
         ))}
