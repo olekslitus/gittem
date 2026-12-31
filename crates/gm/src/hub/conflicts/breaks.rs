@@ -281,10 +281,20 @@ pub struct Uses {
     file: Option<Arc<str>>,
 }
 
+/// Text for people: a function it names isn't called there. MDX isn't
+/// (it runs code), nor is CMake's file.
+fn prose(file: &str) -> bool {
+    let ext = file.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    !file.ends_with("CMakeLists.txt") && matches!(ext.as_str(), "md" | "mdc" | "markdown" | "rst" | "adoc" | "txt")
+}
+
 impl Uses {
     /// One `+` or `-` line of `file`'s diff, under the top-level line `block`; `line` is an added
     /// line's number.
     pub(super) fn read(&mut self, file: &str, diff_line: &str, line: u32, block: &str) {
+        if prose(file) {
+            return;
+        }
         let (sign, code) = diff_line.split_at(1);
         let def = defines_in(file, code, block);
         if sign == "-" {
@@ -536,7 +546,11 @@ fn added_uses(dir: &Path, from: &str, to: &str, name: &str) -> Vec<String> {
         } else if let Some(code) = l.strip_prefix('+').filter(|_| !l.starts_with("+++")) {
             // The first use in each file says enough.
             let seen = out.iter().any(|o: &String| o.rsplit_once(':').is_some_and(|(f, _)| f == file));
-            if !seen && word.as_ref().is_some_and(|w| w.is_match(code)) && defines(&file, code) != Some(name) {
+            if !seen
+                && !prose(&file)
+                && word.as_ref().is_some_and(|w| w.is_match(code))
+                && defines(&file, code) != Some(name)
+            {
                 out.push(format!("{file}:{line}"));
             }
             line += 1;
@@ -586,6 +600,45 @@ mod tests {
         let mut elsewhere = uses;
         elsewhere.target = Some("origin/release".into());
         assert!(find(&ids[..2], &[removes, elsewhere], &|_| 1).is_empty());
+    }
+
+    /// A note or a page that names a function doesn't call it, and doesn't hide code that does.
+    #[test]
+    fn prose_that_names_a_function_doesnt_use_it() {
+        let adds = |file: &str, line: &str| {
+            format!(
+                "diff --git a/{file} b/{file}\nnew file mode 100644\n--- /dev/null\n+++ b/{file}\n@@ -0,0 +1 @@\n+{line}\n"
+            )
+        };
+        let removes = diff(
+            "diff --git a/src/parse.py b/src/parse.py\n--- a/src/parse.py\n+++ b/src/parse.py\n@@ -10 +9,0 @@\n-def parse_v1(raw):\n",
+        );
+        let found = |text: &str| find(&["/w/a", "/w/b"], &[removes.clone(), diff(text)], &|_| 1);
+        for file in [".gittem/notes/parse.md", "docs/parse.rst", "README.MD", "NOTES.txt"] {
+            assert!(found(&adds(file, "`parse_v1` drops empty rows.")).is_empty(), "{file}");
+        }
+        let code = adds("src/export.py", "rows = parse_v1(raw)");
+        let both = found(&(adds(".gittem/notes/parse.md", "`parse_v1` drops empty rows.") + &code));
+        assert_eq!(both.iter().map(|b| b.used_at.as_str()).collect::<Vec<_>>(), ["src/export.py:1"]);
+        // Pages that run code, and settings that name an entry point, do use it.
+        assert_eq!(found(&adds("docs/page.mdx", "<Table rows={parse_v1(raw)} />")).len(), 1);
+        assert_eq!(found(&adds("lib/CMakeLists.txt", "parse_v1(rows)")).len(), 1);
+        assert_eq!(found(&adds("pyproject.toml", "parse = \"shop.parse:parse_v1\"")).len(), 1);
+
+        // The same for what the base gained.
+        let t = std::env::temp_dir().join(format!("gm-prose-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&t).unwrap();
+        let git = |args: &[&str]| crate::git::run(&t, args).unwrap();
+        git(&["init", "-q"]);
+        git(&["config", "user.name", "t"]);
+        git(&["config", "user.email", "t@example.com"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+        std::fs::write(t.join("a.md"), "`parse_v1` drops empty rows.\n").unwrap();
+        std::fs::write(t.join("b.py"), "rows = parse_v1(raw)\n").unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "more"]);
+        assert_eq!(added_uses(&t, "HEAD~1", "HEAD", "parse_v1"), ["b.py:1"]);
+        std::fs::remove_dir_all(&t).unwrap();
     }
 
     /// Two agents each writing the same new helper next to each other: said, with both places.
