@@ -3,13 +3,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::inbox::inbox;
 use super::notes::{stale_item, stale_notes};
+use super::turn::Checkout;
 use super::users::users_of;
-use super::{Hub, Item, Project, Touched, count, list, within};
+use super::{Hub, Item, Touched, count, list};
 use crate::checks::Kind;
 use crate::git;
 use crate::hub::diag;
@@ -20,26 +20,13 @@ use crate::text::hash;
 /// New type and lint errors in the change (vs its base), once the project's checkers have run
 /// after this session's last edits (X11). The hub checks a worktree when its edits go quiet; the
 /// edit itself is too early to wait for that, so the verdict comes with the session's next
-/// moment. `wait`: how long to wait for a check that's due or running. Silent for a session that
-/// edited nothing here.
-pub(super) fn problems(hub: &Hub, root: &Path, edited: &HashMap<PathBuf, u64>, wait: Duration) -> Vec<Item> {
-    let mine: Vec<(String, u64)> = edited
-        .iter()
-        .filter_map(|(f, t)| f.strip_prefix(root).ok().map(|r| (r.to_string_lossy().replace('\\', "/"), *t)))
-        .collect();
+/// moment. Silent for a session that edited nothing here that a checker looks at.
+pub(super) fn problems(hub: &Hub, root: &Path, edited: &HashMap<PathBuf, u64>) -> Vec<Item> {
+    let mine = checkable(root, edited);
     if mine.is_empty() || !diag::auto_enabled(root) {
         return Vec::new();
     }
-    let last_edit = mine.iter().map(|x| x.1).max().unwrap_or(0);
-    let started = |s: &diag::WtState| s.report.as_ref().map(|r| s.at.saturating_sub(r.ms)).unwrap_or(0);
-    let deadline = Instant::now() + wait;
-    let st = loop {
-        let Some(s) = hub.diag.get(root) else { return Vec::new() };
-        if (!s.running && s.report.is_some() && started(&s) >= last_edit) || Instant::now() >= deadline {
-            break s;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
+    let Some(st) = hub.diag.get(root) else { return Vec::new() };
     let Some(r) = &st.report else { return Vec::new() };
     // Errors in files edited after the check started may already be gone.
     let since = started(&st);
@@ -147,140 +134,182 @@ pub(super) fn edited(hub: &Hub, idx: &CodeIndex, root: &Path, rel: &str, touched
     });
 }
 
-pub(super) fn stop(
-    hub: &Hub,
-    p: &Project,
-    idx: &Arc<CodeIndex>,
-    root: &Path,
-    edited: &HashMap<PathBuf, u64>,
-    items: &mut Vec<Item>,
-) {
-    let limit = Duration::from_secs(8);
-    let r1 = root.to_path_buf();
-    let checks = std::thread::spawn(move || {
-        within(limit, move || crate::checks::run(&r1, crate::checks::Mode::Change, None).ok())
-    });
-    let r2 = root.to_path_buf();
-    let changelog = std::thread::spawn(move || {
-        within(limit, move || {
-            if !r2.join(".gittem/changes").is_dir() {
+/// What kind an item is that says a check wasn't done in time.
+pub(super) const UNFINISHED: &str = "unfinished";
+
+/// Nothing comes of an edit's check when it hasn't started by then: the watcher waits 400 ms.
+const SOON: u64 = 1500;
+
+/// The checkers' verdict on the last edits, waiting a little for a check that is due. One that
+/// isn't there in time is said to be missing, which is not the same as finding nothing.
+pub(super) fn verdict(c: &Checkout, wait: Duration) -> Vec<Item> {
+    let wait = wait.min(c.until.at.saturating_duration_since(Instant::now()));
+    let missing = await_checkers(&c.hub, &c.root, &c.edited, wait);
+    // Their own keys: being told after an edit doesn't take it off the list before stopping.
+    let mut items = problems(&c.hub, &c.root, &c.edited);
+    for i in &mut items {
+        i.key = format!("stop-{}", i.key);
+    }
+    if let Some(why) = missing {
+        items.push(Item {
+            key: format!("unfinished:{}", c.root.display()),
+            kind: UNFINISHED,
+            text: "The type check of your last edits isn't finished, so errors in them aren't known yet. New ones are said at your next step; `check_changes` waits for them.".into(),
+            reason: why,
+        });
+    }
+    items
+}
+
+/// Edits a checker would look at, as the checkout names them, with when they were made.
+fn checkable(root: &Path, edited: &HashMap<PathBuf, u64>) -> Vec<(String, u64)> {
+    edited
+        .iter()
+        .filter(|(f, _)| crate::diagnostics::checkable(f))
+        .filter_map(|(f, t)| f.strip_prefix(root).ok().map(|r| (r.to_string_lossy().replace('\\', "/"), *t)))
+        .collect()
+}
+
+fn started(s: &diag::WtState) -> u64 {
+    s.report.as_ref().map_or(0, |r| s.at.saturating_sub(r.ms))
+}
+
+/// Wait for a check that has seen the last edits. Why there is none, if one is still to come.
+fn await_checkers(hub: &Hub, root: &Path, edited: &HashMap<PathBuf, u64>, wait: Duration) -> Option<String> {
+    let last_edit = checkable(root, edited).iter().map(|x| x.1).max()?;
+    if !diag::auto_enabled(root) {
+        return None;
+    }
+    let began = Instant::now();
+    loop {
+        let s = hub.diag.get(root)?;
+        if !s.running && s.report.is_some() && started(&s) >= last_edit {
+            return None;
+        }
+        let left = wait.saturating_sub(began.elapsed());
+        if !s.running {
+            // It wasn't let start: for want of memory.
+            if let Some(why) = s.error.as_ref().filter(|_| s.stale) {
+                return Some(why.clone());
+            }
+            if crate::sysdetect::now_ms().saturating_sub(last_edit) > SOON {
                 return None;
             }
-            let d = crate::changelog::diff(&r2, None, None).ok()?;
-            Some(crate::changelog::check(&r2, &d))
-        })
-    });
-    let r3 = root.to_path_buf();
-    let i3 = idx.clone();
-    let docs = std::thread::spawn(move || within(limit, move || crate::docs::breaks(&r3, Some(&i3), None).ok()));
-    // While those run: what the change holds (for notes and messages), and the checkers' verdict on
-    // the last edits, waiting a little for a check due.
-    let branch = git::read_trimmed(root, &["rev-parse", "--abbrev-ref", "HEAD"]).filter(|b| b != "HEAD");
-    let base = crate::checks::resolve_base(root, None, None);
-    let changed = crate::checks::changed_files(root, &base).unwrap_or_default();
-    // Its own key: being told after an edit doesn't take it off the list before stopping.
-    items.extend(problems(hub, root, edited, Duration::from_secs(6)).into_iter().map(|mut i| {
-        i.key = format!("stop-{}", i.key);
-        i
-    }));
-
-    if let Ok(Some(Some(r))) = checks.join() {
-        // Only what this session's edits broke: the branch may hold other work, and its rules'
-        // failures there are for whoever made it.
-        let mine: HashSet<String> = edited
-            .keys()
-            .filter_map(|f| f.strip_prefix(root).ok())
-            .map(|r| r.to_string_lossy().replace('\\', "/"))
-            .collect();
-        let failing: Vec<String> = r
-            .checks
-            .iter()
-            .filter(|c| c.status == "fail" && c.def.severity == "error")
-            .filter(|c| !matches!(c.def.kind, Kind::ChangeTogether | Kind::ContractBreaks | Kind::WeakenedTests))
-            .filter_map(|c| {
-                let here: Vec<_> = c.violations.iter().filter(|v| mine.contains(&v.path)).collect();
-                let v = here.first()?;
-                let at = format!(" ({}{}: {})", v.path, v.line.map(|l| format!(":{l}")).unwrap_or_default(), v.message);
-                Some(format!(
-                    "`{}`: {} violation{} in the files you edited{at}",
-                    c.def.id,
-                    here.len(),
-                    if here.len() == 1 { "" } else { "s" }
-                ))
-            })
-            .collect();
-        // What the change must bring along, for the files this session touched.
-        let owed: Vec<String> = r
-            .checks
-            .iter()
-            .filter(|c| c.def.kind == crate::checks::Kind::ChangeTogether)
-            .flat_map(|c| {
-                let missing = c.violations.iter().filter(|v| mine.contains(&v.path));
-                let missing = missing.map(|v| format!("`{}`: `{}`: {}", c.def.id, v.path, v.message));
-                let open =
-                    c.note.iter().filter(|n| c.status == "open" && mine.iter().any(|m| n.contains(&format!("`{m}`"))));
-                missing.take(3).chain(open.map(|n| format!("`{}`: {n}", c.def.id))).collect::<Vec<_>>()
-            })
-            .collect();
-        if !owed.is_empty() {
-            items.push(Item {
-                key: format!("owed:{:x}", hash(&owed.join("|"))),
-                kind: "checks",
-                text: format!("Still open for this change: {}", owed.join("; ")),
-                reason: "rules in gittem.toml about what a change comes with; for an exception, \
-                         `gittem-allow: <id> <reason>` in the file named"
-                    .into(),
-            });
+        } else if began.elapsed() > Duration::from_millis(300)
+            && let Some(why) = hub.diag.longer_than(root, left)
+        {
+            return Some(why);
         }
-        // Warnings too: that no user was found here doesn't mean there is none.
-        let broken: Vec<String> = r
-            .contracts
-            .iter()
-            .filter(|c| c.open() && mine.contains(&c.path))
-            .map(crate::breaking::check::message)
-            .collect();
-        if !broken.is_empty() && r.checks.iter().any(|c| c.def.kind == Kind::ContractBreaks && c.status == "fail") {
-            let more = if broken.len() > 5 { format!("; and {} more", broken.len() - 5) } else { String::new() };
-            items.push(Item {
-                key: format!("stop-contracts:{:x}", hash(&broken.join("|"))),
-                kind: "contract",
-                text: format!(
-                    "The change breaks a contract: {}{more}",
-                    broken.iter().take(5).cloned().collect::<Vec<_>>().join("; ")
-                ),
-                reason: crate::breaking::check::MEANT.into(),
-            });
+        if left.is_zero() || crate::cancel::check().is_err() {
+            return s.running.then(|| "it was still running when the turn ended".into());
         }
-        // A test file deleted with `rm` isn't among the edits.
-        let deleted =
-            |p: &str| !root.join(p).exists() && git::read(root, &["cat-file", "-e", &format!("HEAD:./{p}")]).is_some();
-        let weaker: Vec<_> =
-            r.weakened.iter().filter(|w| mine.contains(&w.path) || deleted(&w.path)).cloned().collect();
-        if !weaker.is_empty() {
-            let lines = crate::weakened::lines(&weaker);
-            let more = if lines.len() > 5 { format!("; and {} more", weaker.len() - 5) } else { String::new() };
-            items.push(Item {
-                key: format!("stop-weakened:{:x}", hash(&lines.join("|"))),
-                kind: "tests",
-                text: format!(
-                    "This change weakens tests: {}{more}. Say so when you report the work.",
-                    lines[..lines.len().min(5)].join("; ")
-                ),
-                reason: crate::weakened::check::MEANT.into(),
-            });
-        }
-        if !failing.is_empty() {
-            items.push(Item {
-                key: format!("checks:{:x}", hash(&failing.join("|"))),
-                kind: "checks",
-                text: format!("Enforced rules fail on the change: {}", failing.join("; ")),
-                reason: "`gm check` fails in CI; `check_changes` has every violation".into(),
-            });
-        }
+        std::thread::sleep(Duration::from_millis(50).min(left));
     }
+}
+
+/// The project's rules that fail on what the session edited, what its change must bring along, the
+/// contracts it breaks and the tests it weakens.
+pub(super) fn rules(c: &Checkout) -> Vec<Item> {
+    let root = &c.root;
+    let mut items = vec![];
+    let Ok(r) = crate::checks::run(root, crate::checks::Mode::Change, None) else { return items };
+    // Only what this session's edits broke: the branch may hold other work, and its rules'
+    // failures there are for whoever made it.
+    let mine = c.mine();
+    let failing: Vec<String> = r
+        .checks
+        .iter()
+        .filter(|c| c.status == "fail" && c.def.severity == "error")
+        .filter(|c| !matches!(c.def.kind, Kind::ChangeTogether | Kind::ContractBreaks | Kind::WeakenedTests))
+        .filter_map(|c| {
+            let here: Vec<_> = c.violations.iter().filter(|v| mine.contains(&v.path)).collect();
+            let v = here.first()?;
+            let at = format!(" ({}{}: {})", v.path, v.line.map(|l| format!(":{l}")).unwrap_or_default(), v.message);
+            Some(format!(
+                "`{}`: {} violation{} in the files you edited{at}",
+                c.def.id,
+                here.len(),
+                if here.len() == 1 { "" } else { "s" }
+            ))
+        })
+        .collect();
+    // What the change must bring along, for the files this session touched.
+    let owed: Vec<String> = r
+        .checks
+        .iter()
+        .filter(|c| c.def.kind == crate::checks::Kind::ChangeTogether)
+        .flat_map(|c| {
+            let missing = c.violations.iter().filter(|v| mine.contains(&v.path));
+            let missing = missing.map(|v| format!("`{}`: `{}`: {}", c.def.id, v.path, v.message));
+            let open =
+                c.note.iter().filter(|n| c.status == "open" && mine.iter().any(|m| n.contains(&format!("`{m}`"))));
+            missing.take(3).chain(open.map(|n| format!("`{}`: {n}", c.def.id))).collect::<Vec<_>>()
+        })
+        .collect();
+    if !owed.is_empty() {
+        items.push(Item {
+            key: format!("owed:{:x}", hash(&owed.join("|"))),
+            kind: "checks",
+            text: format!("Still open for this change: {}", owed.join("; ")),
+            reason: "rules in gittem.toml about what a change comes with; for an exception, \
+                     `gittem-allow: <id> <reason>` in the file named"
+                .into(),
+        });
+    }
+    // Warnings too: that no user was found here doesn't mean there is none.
+    let broken: Vec<String> = r
+        .contracts
+        .iter()
+        .filter(|c| c.open() && mine.contains(&c.path))
+        .map(crate::breaking::check::message)
+        .collect();
+    if !broken.is_empty() && r.checks.iter().any(|c| c.def.kind == Kind::ContractBreaks && c.status == "fail") {
+        let more = if broken.len() > 5 { format!("; and {} more", broken.len() - 5) } else { String::new() };
+        items.push(Item {
+            key: format!("stop-contracts:{:x}", hash(&broken.join("|"))),
+            kind: "contract",
+            text: format!(
+                "The change breaks a contract: {}{more}",
+                broken.iter().take(5).cloned().collect::<Vec<_>>().join("; ")
+            ),
+            reason: crate::breaking::check::MEANT.into(),
+        });
+    }
+    // A test file deleted with `rm` isn't among the edits.
+    let deleted =
+        |p: &str| !root.join(p).exists() && git::read(root, &["cat-file", "-e", &format!("HEAD:./{p}")]).is_some();
+    let weaker: Vec<_> = r.weakened.iter().filter(|w| mine.contains(&w.path) || deleted(&w.path)).cloned().collect();
+    if !weaker.is_empty() {
+        let lines = crate::weakened::lines(&weaker);
+        let more = if lines.len() > 5 { format!("; and {} more", weaker.len() - 5) } else { String::new() };
+        items.push(Item {
+            key: format!("stop-weakened:{:x}", hash(&lines.join("|"))),
+            kind: "tests",
+            text: format!(
+                "This change weakens tests: {}{more}. Say so when you report the work.",
+                lines[..lines.len().min(5)].join("; ")
+            ),
+            reason: crate::weakened::check::MEANT.into(),
+        });
+    }
+    if !failing.is_empty() {
+        items.push(Item {
+            key: format!("checks:{:x}", hash(&failing.join("|"))),
+            kind: "checks",
+            text: format!("Enforced rules fail on the change: {}", failing.join("; ")),
+            reason: "`gm check` fails in CI; `check_changes` has every violation".into(),
+        });
+    }
+    items
+}
+
+pub(super) fn dropped(c: &Checkout) -> Vec<Item> {
+    let root = &c.root;
+    let mut items = vec![];
+    let base = crate::checks::resolve_base(root, None, None);
     // A change of the base's that merging this would lose. Whoever settles the conflict often isn't
     // who deleted the file, so it's asked of any session that worked on the branch.
-    if !edited.is_empty()
+    if !c.edited.is_empty()
         && let Some(d) = base.base.as_deref().and_then(|b| crate::dropped::check(root, b, None))
     {
         let asked: Vec<String> = d.files.iter().take(3).map(|f| f.ask(&d.base)).collect();
@@ -293,51 +322,80 @@ pub(super) fn stop(
             });
         }
     }
-    if let Ok(Some(Some(c))) = changelog.join()
-        && !c.ok
-    {
-        let hint = c
-            .draft
-            .as_ref()
-            .map(|d| format!(" A draft: \"{}\"", d.text.chars().take(200).collect::<String>()))
-            .unwrap_or_default();
+    items
+}
+
+pub(super) fn changelog(c: &Checkout) -> Vec<Item> {
+    let root = &c.root;
+    if !root.join(".gittem/changes").is_dir() {
+        return vec![];
+    }
+    let Ok(d) = crate::changelog::diff(root, None, None) else { return vec![] };
+    if crate::cancel::check().is_err() {
+        return vec![];
+    }
+    let c = crate::changelog::check(root, &d);
+    if c.ok {
+        return vec![];
+    }
+    let mut items = vec![];
+    let hint = c
+        .draft
+        .as_ref()
+        .map(|d| format!(" A draft: \"{}\"", d.text.chars().take(200).collect::<String>()))
+        .unwrap_or_default();
+    items.push(Item {
+        key: format!("changelog:{:x}", hash(&c.problems.join("|"))),
+        kind: "changelog",
+        text: format!("{}{hint}", c.problems.join(" ")),
+        reason: "the change moves the public surface; the `changelog` tool or `gm changelog add` writes the entry"
+            .into(),
+    });
+    items
+}
+
+pub(super) fn docs(c: &Checkout) -> Vec<Item> {
+    let mut items = vec![];
+    let Ok(found) = crate::docs::breaks(&c.root, Some(&c.idx), None) else { return items };
+    let breaks: Vec<String> = found
+        .iter()
+        .filter(|b| !b.fixed)
+        .map(|b| {
+            format!(
+                "`{}`:{} names `{}`{}",
+                b.doc,
+                b.line,
+                b.path,
+                b.renamed_to.as_ref().map(|t| format!(" (now `{t}`)")).unwrap_or_else(|| " (deleted)".into())
+            )
+        })
+        .collect();
+    if !breaks.is_empty() {
         items.push(Item {
-            key: format!("changelog:{:x}", hash(&c.problems.join("|"))),
-            kind: "changelog",
-            text: format!("{}{hint}", c.problems.join(" ")),
-            reason: "the change moves the public surface; the `changelog` tool or `gm changelog add` writes the entry"
-                .into(),
+            key: format!("docbreaks:{:x}", hash(&breaks.join("|"))),
+            kind: "docs",
+            text: format!(
+                "Docs reference files this change removes or renames: {}",
+                breaks.iter().take(5).cloned().collect::<Vec<_>>().join("; ")
+            ),
+            reason: "`gm docs check --fix` rewrites renamed ones".into(),
         });
     }
-    if let Ok(Some(Some(found))) = docs.join() {
-        let breaks: Vec<String> = found
-            .iter()
-            .filter(|b| !b.fixed)
-            .map(|b| {
-                format!(
-                    "`{}`:{} names `{}`{}",
-                    b.doc,
-                    b.line,
-                    b.path,
-                    b.renamed_to.as_ref().map(|t| format!(" (now `{t}`)")).unwrap_or_else(|| " (deleted)".into())
-                )
-            })
-            .collect();
-        if !breaks.is_empty() {
-            items.push(Item {
-                key: format!("docbreaks:{:x}", hash(&breaks.join("|"))),
-                kind: "docs",
-                text: format!(
-                    "Docs reference files this change removes or renames: {}",
-                    breaks.iter().take(5).cloned().collect::<Vec<_>>().join("; ")
-                ),
-                reason: "`gm docs check --fix` rewrites renamed ones".into(),
-            });
-        }
-    }
-    let v = hub.context.notes(idx, root);
+    items
+}
+
+fn changed_files(root: &Path) -> Vec<String> {
+    let base = crate::checks::resolve_base(root, None, None);
+    crate::checks::changed_files(root, &base).unwrap_or_default()
+}
+
+/// Notes on code the change touched.
+pub(super) fn notes(c: &Checkout) -> Vec<Item> {
+    let (idx, root) = (&c.idx, &c.root);
+    let mut items = vec![];
+    let v = c.hub.context.notes(idx, root);
     if !v.notes.is_empty() {
-        let stale = stale_notes(idx, root, &v, &changed, None);
+        let stale = stale_notes(idx, root, &v, &changed_files(root), None);
         for (n, r) in stale.iter().filter(|(_, r)| r.state != State::Moved).take(5) {
             // Its own key: being told after the edit doesn't take it off the list before stopping.
             let mut i = stale_item(n, r);
@@ -361,7 +419,62 @@ pub(super) fn stop(
             });
         }
     }
-    if let Some(b) = branch {
-        inbox(hub, p, root, &b, &changed, items);
+    items
+}
+
+pub(super) fn messages(c: &Checkout) -> Vec<Item> {
+    let mut items = vec![];
+    if let Some(b) = git::read_trimmed(&c.root, &["rev-parse", "--abbrev-ref", "HEAD"]).filter(|b| b != "HEAD") {
+        inbox(&c.hub, &c.p, &c.root, &b, &changed_files(&c.root), &mut items);
+    }
+    items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hub::diag::WtState;
+    use crate::sysdetect::now_ms;
+
+    /// The end of a turn waits only for a check that may still come in time, and says so when it
+    /// doesn't.
+    #[test]
+    fn waits_for_a_check_only_while_it_may_come() {
+        let hub = Hub::new("t".into(), "tok".into(), None);
+        let root = std::env::temp_dir().join(format!("gm-await-{}", uuid::Uuid::new_v4()));
+        let ask = |file: &str, ago: u64| {
+            let edited = [(root.join(file), now_ms() - ago)].into();
+            let t = Instant::now();
+            (await_checkers(&hub, &root, &edited, Duration::from_millis(900)), t.elapsed())
+        };
+        let quick = Duration::from_millis(250);
+        let report = |ms| Some(crate::diagnostics::Report { ms, ..Default::default() });
+        let idle = WtState { at: now_ms() - 60_000, report: report(50), ..Default::default() };
+        hub.diag.set(&root, idle.clone(), None, Duration::ZERO);
+
+        let (why, took) = ask("README.md", 100);
+        assert!(why.is_none() && took < quick, "no checker reads it: {why:?} {took:?}");
+        let (why, took) = ask("src/a.py", 5_000);
+        assert!(why.is_none() && took < quick, "nothing is coming: {why:?} {took:?}");
+        hub.diag.set(&root, WtState { at: now_ms(), ..idle.clone() }, None, Duration::ZERO);
+        let (why, took) = ask("src/a.py", 1_000);
+        assert!(why.is_none() && took < quick, "it has seen the edit: {why:?} {took:?}");
+
+        let short = WtState { stale: true, error: Some("not enough memory".into()), ..idle.clone() };
+        hub.diag.set(&root, short, None, Duration::ZERO);
+        let (why, took) = ask("src/a.py", 100);
+        assert!(why.as_deref() == Some("not enough memory") && took < quick, "{why:?} {took:?}");
+
+        let runs = WtState { running: true, ..idle };
+        hub.diag.set(&root, runs.clone(), None, Duration::ZERO);
+        let (why, took) = ask("src/a.py", 100);
+        assert!(why.is_some_and(|w| w.contains("waits for other checks")) && took < quick * 3, "{took:?}");
+        hub.diag.set(&root, runs.clone(), Some(Duration::from_secs(1)), Duration::from_secs(40));
+        let (why, took) = ask("src/a.py", 100);
+        assert!(why.is_some_and(|w| w.contains("took 40")) && took < quick * 3, "{took:?}");
+        // How long it takes isn't known: worth the wait, and no longer than that.
+        hub.diag.set(&root, runs, Some(Duration::ZERO), Duration::ZERO);
+        let (why, took) = ask("src/a.py", 100);
+        assert!(why.is_some() && took >= Duration::from_millis(850) && took < Duration::from_secs(3), "{took:?}");
     }
 }

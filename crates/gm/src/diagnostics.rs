@@ -169,6 +169,14 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
     (tr, diags)
 }
 
+/// Whether an edit of the file has checkers run again: source and settings. What they write
+/// themselves (tsbuildinfo, caches) doesn't.
+pub fn checkable(path: &std::path::Path) -> bool {
+    const SETTINGS: [&str; 9] = ["json", "jsonc", "toml", "yaml", "yml", "cfg", "ini", "csproj", "props"];
+    file_lang(&path.to_string_lossy()).is_some()
+        || path.extension().and_then(|e| e.to_str()).is_some_and(|e| SETTINGS.contains(&e))
+}
+
 pub fn file_lang(path: &str) -> Option<&'static str> {
     let ext = path.rsplit('.').next()?;
     Some(match ext {

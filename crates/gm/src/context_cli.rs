@@ -262,6 +262,17 @@ pub async fn run(cmd: Cmd, hub: String, token_arg: Option<String>) -> anyhow::Re
                         String::new()
                     }
                 );
+                if let Some(p) = e["phases"].as_object() {
+                    let mut p: Vec<(&str, u64)> =
+                        p.iter().map(|(n, ms)| (n.as_str(), ms.as_u64().unwrap_or(0))).collect();
+                    p.sort_by_key(|(_, ms)| std::cmp::Reverse(*ms));
+                    let took: Vec<String> = p.iter().take(4).map(|(n, ms)| format!("{n} {ms} ms")).collect();
+                    let late: Vec<&str> =
+                        e["late"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                    let late =
+                        if late.is_empty() { String::new() } else { format!("; not finished: {}", late.join(", ")) };
+                    println!("          {}{late}", took.join(", "));
+                }
             }
             Ok(0)
         }

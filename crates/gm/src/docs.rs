@@ -322,7 +322,9 @@ pub fn check(root: &Path, idx: Option<&crate::index::CodeIndex>, o: &Options) ->
         .map(|d| (d.clone(), std::fs::read_to_string(root.join(d)).unwrap_or_default()))
         .collect();
     let t = std::time::Instant::now();
+    crate::cancel::check()?;
     let checker = Checker::new(root, idx);
+    crate::cancel::check()?;
     tracing::debug!("docs: repository scanned in {} ms", t.elapsed().as_millis());
 
     // K2: what the change breaks, before K1 so fixed references aren't reported as broken.

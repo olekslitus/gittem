@@ -186,6 +186,7 @@ gittem: before you stop, this change still has:
 - **An item is given once per session**, unless its text changes. A note that's shown before a read isn't shown again before the edit.
 - **Hints about named code** (a file, a function, files that match a prompt) are given once per session even if they change, and at most three from one prompt to the next.
 - **A cleared or compacted session starts over**: the agent forgot what it was told, so it's told again, except about [failed commands](#when-a-command-fails). After a compaction it first gets [where the work stands](#after-a-compaction).
+- **The end of a turn takes 4 seconds at most.** Everything the stop looks at shares that time, in all the checkouts the session edited, side by side. It waits up to 1.5 seconds for a type check that is due, and not at all for one that can't be done by then. What isn't finished is said once ("The type check of your last edits isn't finished"), and its errors come with the session's next step.
 - **Stopping is held once.** When the agent goes on because of the hook, the next stop isn't held again; it's held later only if the list changed. A session that only read isn't held.
 - **A prompt nobody typed** (a background task's notification) gets nothing.
 
@@ -202,7 +203,7 @@ similar = true # who is on an issue already, and issues like the one being filed
 
 ## What agents were told
 
-Every answer to a session, and every answer with something in it, goes to a ledger: the moment, each item's key and size, what was left out, what was already given, and how long the hub took.
+Every answer to a session, and every answer with something in it, goes to a ledger: the moment, each item's key and size, what was left out, what was already given, and how long the hub took. For a stop it also has how long each step took and which weren't finished, shown on a line of its own: `checkers 1502 ms, rules 310 ms, …; not finished: checkers`.
 
 ```text
 $ gm context ledger --session 288a09e3-…

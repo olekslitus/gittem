@@ -71,6 +71,8 @@ pub(super) async fn context_answer(
     State(hub): State<SharedHub>,
     Json(req): Json<crate::hub::context::Request>,
 ) -> Response {
+    // Dropped with this handler when the client hangs up: the rest of the work is for nobody.
+    let _leaves = crate::hub::context::Leaves(req.gone.clone());
     match tokio::task::spawn_blocking(move || {
         let mut a = crate::hub::context::answer(&hub, &req);
         // Each hook call keeps the session's resource leases going; one after an idle spell gets

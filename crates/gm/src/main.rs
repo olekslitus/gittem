@@ -10,6 +10,7 @@ mod basemove;
 mod branches;
 mod breaking;
 mod build_cache;
+mod cancel;
 mod changelog;
 mod checks;
 mod ciescapes;

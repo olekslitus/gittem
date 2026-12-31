@@ -123,7 +123,7 @@ fn repo() -> (PathBuf, crate::hub::SharedHub) {
     (t.canonicalize().unwrap(), hub)
 }
 
-fn read(hub: &Hub, root: &Path, file: &str, session: &str) -> Vec<String> {
+fn read(hub: &crate::hub::SharedHub, root: &Path, file: &str, session: &str) -> Vec<String> {
     let req = Request {
         moment: "read".into(),
         session: Some(session.into()),
@@ -134,7 +134,7 @@ fn read(hub: &Hub, root: &Path, file: &str, session: &str) -> Vec<String> {
     answer(hub, &req).items.into_iter().map(|i| i.key).collect()
 }
 
-fn compact(hub: &Hub, root: &Path, session: &str) {
+fn compact(hub: &crate::hub::SharedHub, root: &Path, session: &str) {
     let req = Request {
         moment: "session_start".into(),
         session: Some(session.into()),

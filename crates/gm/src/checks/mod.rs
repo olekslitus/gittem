@@ -429,16 +429,20 @@ fn all(root: &Path, mode: Mode, base: Option<&str>, asked: &Asked) -> anyhow::Re
     let wanted = |id: &str| asked.only.is_none_or(|o| o == id);
     cfg.checks.retain(|c| wanted(&c.id));
     let mut report = run_config(&root, &cfg, mode, base, asked.body);
+    crate::cancel::check()?;
     // Fills in the change for the ones after it.
     generated::add(&root, &mut report, base, wanted(generated::ID));
     let own = |k: Kind| cfg.checks.iter().find(|c| c.kind == k);
+    crate::cancel::check()?;
     if wanted(crate::breaking::check::ID) || own(Kind::ContractBreaks).is_some() {
         let own = own(Kind::ContractBreaks);
         crate::breaking::check::add(&root, &mut report, |p| own.is_none_or(|c| c.applies_to(p)));
     }
+    crate::cancel::check()?;
     if wanted(crate::credentials::check::ID) || own(Kind::Credentials).is_some() {
         crate::credentials::check::add(&root, &mut report, asked.store);
     }
+    crate::cancel::check()?;
     if wanted(crate::weakened::check::ID) || own(Kind::WeakenedTests).is_some() {
         let own = own(Kind::WeakenedTests);
         crate::weakened::check::add(&root, &mut report, |p| own.is_none_or(|c| c.applies_to(p)));

@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::projects::Project;
-use super::state::Hub;
+use super::state::{Hub, SharedHub};
 use crate::index::CodeIndex;
 use crate::notes::Note;
 use crate::text::hash;
@@ -58,12 +58,13 @@ mod search;
 mod session;
 mod similar;
 mod testing;
+mod turn;
 mod users;
 mod words;
 
 pub(super) use feedback::checkout;
 
-use change::{edited, problems, stop};
+use change::{edited, problems};
 use files::{agent_rules, edit, read};
 pub(super) use generated::generated;
 pub use inbox::Messages;
@@ -82,7 +83,8 @@ pub use left::line as effect_line;
 pub fn live_effects(hub: &Hub, project: Option<&str>, since: u64) -> Vec<crate::effects::Entry> {
     left::live(hub, project, since, &|_| true)
 }
-use testing::{base_red, ci_flaky_here, flaky_before, flaky_here, tested, untested};
+use testing::{base_red, ci_flaky_here, flaky_before, flaky_here, tested};
+pub use turn::Leaves;
 pub use why::why;
 pub use words::{Hints, human_text};
 
@@ -185,6 +187,9 @@ pub struct Request {
     /// For `stop`: the agent says that none of its subagents or tasks still runs.
     #[serde(default)]
     pub all_done: bool,
+    /// Set once whoever asked stopped waiting for the answer.
+    #[serde(skip)]
+    pub gone: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -226,6 +231,17 @@ pub struct Answer {
     /// The items as the agent reads them.
     pub text: String,
     pub ms: u64,
+    /// For `stop`: how long each step took, ms, and those that weren't finished in time.
+    #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "as_map")]
+    pub phases: Vec<(&'static str, u64)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub late: Vec<&'static str>,
+    #[serde(skip)]
+    gone: bool,
+}
+
+fn as_map<S: serde::Serializer>(phases: &[(&'static str, u64)], s: S) -> Result<S::Ok, S::Error> {
+    s.collect_map(phases.iter().copied())
 }
 
 pub type DocsCache = Arc<Mutex<HashMap<String, (u64, Arc<crate::docs::DocIndex>)>>>;
@@ -487,11 +503,11 @@ pub fn docs_for(cache: &DocsCache, id: &str, root: &Path, at: u64) -> Arc<crate:
 }
 
 /// Answer one moment. Blocking: git and file reads; call from `spawn_blocking`.
-pub fn answer(hub: &Hub, req: &Request) -> Answer {
+pub fn answer(hub: &SharedHub, req: &Request) -> Answer {
     crate::git::memoized(|| answer_now(hub, req))
 }
 
-fn answer_now(hub: &Hub, req: &Request) -> Answer {
+fn answer_now(hub: &SharedHub, req: &Request) -> Answer {
     let t = Instant::now();
     let mut a = Answer { moment: req.moment.clone(), ..Default::default() };
     // A turn no person typed (a background task's notification) gets nothing.
@@ -586,7 +602,7 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
     };
     let mut items: Vec<Item> = Vec::new();
     if req.moment != "stop" {
-        items.extend(problems(hub, &root, &session_edits, Duration::ZERO));
+        items.extend(problems(hub, &root, &session_edits));
     }
     match req.moment.as_str() {
         "session_start" => {
@@ -683,21 +699,28 @@ fn answer_now(hub: &Hub, req: &Request) -> Answer {
         // A session that edited nothing here has nothing to finish: the change's other problems
         // are someone else's (or an earlier session's), and holding it at stop helps no one.
         "stop" => {
-            if !session_edits.is_empty() {
-                unfinished(hub, &(p.clone(), root.clone()), &idx, &session_edits, tests_at, &mut items);
-                generated::left(hub, req.session.as_deref().unwrap_or(""), &root, &mut items);
-                let since = req.session.as_deref().and_then(|s| hub.context.started(s)).unwrap_or(u64::MAX);
-                lesson::offer(&root, history.as_deref(), &session_edits, since, &mut items);
-            }
-            stop_elsewhere(hub, req, t, own.as_deref(), &edits, &mut items);
-            if own.as_ref().is_none_or(|o| *o != root) {
-                place::name(&mut items, &root);
-            }
+            let session = req.session.as_deref().unwrap_or("");
+            let tested =
+                |root: &Path| hub.context.sessions.lock().unwrap().get(session).map_or(0, |ss| ss.tested_at(root));
+            let mut of = vec![((p.clone(), root.clone()), session_edits.clone(), tests_at)];
+            of.extend(edits.into_iter().map(|(place, files)| {
+                let at = tested(&place.1);
+                (place, files, at)
+            }));
+            a.phases.push(("before", t.elapsed().as_millis() as u64));
+            let end = turn::end(hub, req, t, own.as_deref(), of);
+            items.extend(end.items);
+            a.phases.extend(end.phases);
+            a.late = end.late;
         }
         _ => {}
     }
-    if req.moment == "stop" {
-        left::stop(hub, req, &p.id, &root, &mut items);
+    // Whoever asked has left: nothing was said, so nothing counts as told.
+    if req.gone.load(std::sync::atomic::Ordering::Relaxed) {
+        a.ms = t.elapsed().as_millis() as u64;
+        a.gone = true;
+        record(hub, req, &a);
+        return a;
     }
 
     // Teammates' messages end with how to answer them, with the tools this agent has.
@@ -811,59 +834,6 @@ fn changed(here: Here, rels: &[String], items: &mut Vec<Item>) {
     overlap::migrations(hub, p, root, Some(rels), items);
 }
 
-/// What the session's change in a checkout still needs.
-fn unfinished(
-    hub: &Hub,
-    (p, root): &place::Place,
-    idx: &Arc<CodeIndex>,
-    edits: &HashMap<PathBuf, u64>,
-    tests_at: u64,
-    items: &mut Vec<Item>,
-) {
-    stop(hub, p, idx, root, edits, items);
-    untested(idx, root, edits, tests_at, items);
-    overlap::base_moved(root, items);
-    overlap::migrations(hub, p, root, None, items);
-}
-
-/// The same for the other checkouts the session edited. An agent's hook waits 25 s: the ones there
-/// is no time for are named.
-fn stop_elsewhere(
-    hub: &Hub,
-    req: &Request,
-    t: Instant,
-    own: Option<&Path>,
-    edits: &[(place::Place, HashMap<PathBuf, u64>)],
-    items: &mut Vec<Item>,
-) {
-    let mut late: Vec<String> = vec![];
-    for (place, files) in edits {
-        let (p, root) = place;
-        if t.elapsed() > Duration::from_secs(9) {
-            late.push(root.display().to_string());
-            continue;
-        }
-        let Some(idx) = p.index() else { continue };
-        let session = req.session.as_deref().unwrap_or("");
-        let tested = hub.context.sessions.lock().unwrap().get(session).map_or(0, |ss| ss.tested_at(root));
-        let mut there = vec![];
-        unfinished(hub, place, &idx, files, tested, &mut there);
-        generated::left(hub, session, root, &mut there);
-        if own != Some(root) {
-            place::name(&mut there, root);
-        }
-        items.extend(there);
-    }
-    if !late.is_empty() {
-        items.push(Item {
-            key: format!("unchecked:{}", late.join("|")),
-            kind: "checks",
-            text: format!("Your edits in {} weren't checked: run `gm check` there", list(&late, 5)),
-            reason: "checking the other checkouts took the time a stop has".into(),
-        });
-    }
-}
-
 fn render(a: &Answer, session: Option<&str>) -> String {
     if a.items.is_empty() {
         return String::new();
@@ -893,7 +863,7 @@ fn render(a: &Answer, session: Option<&str>) -> String {
 }
 
 fn record(hub: &Hub, req: &Request, a: &Answer) {
-    let e = json!({
+    let mut e = json!({
         "ts": crate::sysdetect::now_ms(),
         "session": req.session,
         "agent": req.agent,
@@ -911,6 +881,13 @@ fn record(hub: &Hub, req: &Request, a: &Answer) {
         "block": a.block.is_some(),
         "ms": a.ms,
     });
+    if !a.phases.is_empty() {
+        e["phases"] = a.phases.iter().map(|(name, ms)| (name.to_string(), json!(ms))).collect();
+        e["late"] = json!(a.late);
+    }
+    if a.gone {
+        e["gone"] = json!(true);
+    }
     if a.items.is_empty() && a.deny.is_none() && req.session.is_none() {
         return;
     }

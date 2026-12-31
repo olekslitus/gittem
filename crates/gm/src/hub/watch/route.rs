@@ -145,11 +145,7 @@ fn written(path: &Path, root: &Path, rel: &Path, p: &Proj, now: Instant, todo: &
     todo.activity.insert(w.path.clone(), now_ms());
     todo.worktree(&p.id, &w.path, now);
     // Source and config files only: checkers write their own state (tsbuildinfo, caches).
-    let source = crate::diagnostics::file_lang(&path.to_string_lossy()).is_some()
-        || path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            matches!(e, "json" | "jsonc" | "toml" | "yaml" | "yml" | "cfg" | "ini" | "csproj" | "props")
-        });
-    if source {
+    if crate::diagnostics::checkable(path) {
         if code {
             todo.lsp.insert(path.to_path_buf());
         }

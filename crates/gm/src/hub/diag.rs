@@ -208,6 +208,24 @@ impl Diags {
     pub fn get(&self, wt: &Path) -> Option<WtState> {
         self.state.lock().unwrap().get(wt).cloned()
     }
+    /// Why a running check won't be done within `left`: it waits for its turn, or the last one took
+    /// longer. None when it may be.
+    pub fn longer_than(&self, wt: &Path, left: Duration) -> Option<String> {
+        let runs = self.runs.lock().unwrap();
+        let r = runs.get(wt)?;
+        let Some(since) = r.since else { return Some("it waits for other checks, or for memory".into()) };
+        let ran = since.elapsed();
+        (r.took > ran + left)
+            .then(|| format!("it runs, and the last one took {}", crate::text::secs(r.took.as_secs_f64())))
+    }
+    /// A worktree's check as a test has it: how long ago one began (None: it waits), and how long
+    /// the last one took.
+    #[cfg(test)]
+    pub fn set(&self, wt: &Path, state: WtState, began: Option<Duration>, took: Duration) {
+        self.state.lock().unwrap().insert(wt.into(), state);
+        let since = began.map(|b| Instant::now() - b);
+        self.runs.lock().unwrap().insert(wt.into(), Run { since, took, ..Default::default() });
+    }
     pub fn all(&self) -> Vec<WtState> {
         self.state.lock().unwrap().values().cloned().collect()
     }
