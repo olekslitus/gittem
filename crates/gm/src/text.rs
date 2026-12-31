@@ -289,8 +289,9 @@ pub fn peel<'a>(words: &[&'a str], background: bool) -> Peeled<'a> {
     if words.len() > 1 && words[0].ends_with(')') && !words[0].contains('(') {
         words = &words[1..];
     }
-    let assigned = words.iter().take_while(|w| is_assignment(w)).count();
-    let plain = without_redirects(&words[assigned..]);
+    let set = words.iter().take_while(|w| is_assignment(w)).count();
+    let mut assigned = words[..set].to_vec();
+    let plain = without_redirects(&words[set..]);
     let mut rest = plain.as_slice();
     let (mut background, mut fed) = (background, None);
     while let Some((w, tail)) = rest.split_first() {
@@ -309,12 +310,16 @@ pub fn peel<'a>(words: &[&'a str], background: bool) -> Peeled<'a> {
                 background = true;
                 rest = tail;
             }
-            "env" => rest = &tail[tail.iter().take_while(|w| is_assignment(w)).count()..],
+            "env" => {
+                let n = env_options(tail);
+                assigned.extend(tail[..n].iter().filter(|w| is_assignment(w)));
+                rest = &tail[n..];
+            }
             "npx" | "bunx" | "pnpx" => rest = &tail[tail.iter().take_while(|w| w.starts_with('-')).count()..],
             _ => break,
         }
     }
-    Peeled { assigned: words[..assigned].to_vec(), rest: rest.to_vec(), background, fed }
+    Peeled { assigned, rest: rest.to_vec(), background, fed }
 }
 
 /// How many words of `timeout`, `nice` or a retry script come before the command it runs.
@@ -333,6 +338,21 @@ pub fn wrapper_options(name: &str, tail: &[&str]) -> usize {
         } else {
             break;
         }
+    }
+    i.min(tail.len())
+}
+
+/// How many words of `env`, its options and the variables it sets, come before the command it runs.
+pub fn env_options(tail: &[&str]) -> usize {
+    let mut i = 0;
+    while let Some(a) = tail.get(i) {
+        i += match *a {
+            "-u" | "--unset" | "-C" | "--chdir" | "-P" => 2,
+            // Its whole command in one word.
+            "-S" | "--split-string" => break,
+            a if a.starts_with('-') || is_assignment(a) => 1,
+            _ => break,
+        };
     }
     i.min(tail.len())
 }
@@ -430,6 +450,13 @@ mod tests {
         assert_eq!(visible_lines("a\r\nb\tc"), "a\\r\nb\tc");
         let words = ["sh", "-c", "echo a; b", ""].map(String::from);
         assert_eq!(command_line(&words), "sh -c 'echo a; b' ''");
+    }
+
+    #[test]
+    fn env_gives_its_variables_to_the_command() {
+        let p = peel(&["A=1", "timeout", "9", "env", "-i", "-u", "HOME", "B=2", "pytest", "C=3"], false);
+        assert_eq!((p.assigned, p.rest), (vec!["A=1", "B=2"], vec!["pytest", "C=3"]));
+        assert!(peel(&["env", "-u"], false).rest.is_empty());
     }
 
     #[test]

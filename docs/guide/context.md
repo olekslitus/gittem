@@ -98,7 +98,7 @@ What each moment can contain, in brief:
 | `filing` | the issue or pull request that is [there already](in-flight.md#the-same-work-twice) |
 | `tests`, `tested` | that [this machine is overloaded](tests.md#on-an-overloaded-machine), and tests known to be flaky; then whether each failure is the change's, fails on the base too, is flaky, or comes from this machine |
 | `failed` | the one thing that helps with [a command that failed](#when-a-command-fails), when gittem knows it |
-| `stop` | for a session that edited files: the base moved and changed the same lines (with the rebase command), new type and lint errors, code edited since the last test run, failing rules, a changelog entry, broken doc references, notes that need a look; for any session, what it left outside the repository |
+| `stop` | for a session that edited files: the base moved and changed the same lines (with the rebase command), new type and lint errors, code edited since the last test run that the base branch doesn't have yet, failing rules, a changelog entry, broken doc references, notes that need a look; for any session, what it left outside the repository |
 
 Every item in full: [the agent's view](agents.md#context-without-asking) and the [`context` tool](../reference/mcp.md#context).
 

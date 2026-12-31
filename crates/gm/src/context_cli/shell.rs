@@ -214,7 +214,9 @@ pub(crate) fn test_runner<'a, 'b>(w: &'b [&'a str]) -> Option<&'b [&'a str]> {
             ("uv" | "poetry" | "pdm" | "hatch" | "rye" | "pipenv", "run") | ("bundle", "exec") => i += 2,
             // Their options and numbers: `nice -n 15`, `timeout -k 5 600`.
             (n @ ("timeout" | "nice"), _) => i += 1 + crate::text::wrapper_options(n, &w[i + 1..]),
-            ("npx" | "bunx" | "pnpx" | "time" | "env" | "sudo" | "exec" | "command" | "caffeinate", _) => i += 1,
+            ("npm" | "pnpm" | "yarn", "exec" | "dlx") => i += if base(i + 2) == "--" { 3 } else { 2 },
+            ("env", _) => i += 1 + crate::text::env_options(&w[i + 1..]),
+            ("npx" | "bunx" | "pnpx" | "time" | "sudo" | "exec" | "command" | "caffeinate", _) => i += 1,
             ("gm", "run") => i += if base(i + 2) == "--" { 3 } else { 2 },
             (p, "-m") if p.starts_with("python") => i += 2,
             // The project's own script around it: `./ci/slot cargo test`, `sh ci/slot.sh pytest`.
@@ -252,8 +254,33 @@ pub(crate) fn test_runner<'a, 'b>(w: &'b [&'a str]) -> Option<&'b [&'a str]> {
     ) || (matches!(a, "cargo") && matches!(b, "test" | "nextest"))
         || (matches!(
             a,
-            "go" | "dotnet" | "deno" | "bun" | "mix" | "swift" | "gradle" | "./gradlew" | "mvn" | "sbt" | "zig"
+            "go" | "dotnet"
+                | "deno"
+                | "bun"
+                | "mix"
+                | "swift"
+                | "gradle"
+                | "gradlew"
+                | "mvn"
+                | "mvnw"
+                | "sbt"
+                | "zig"
+                | "playwright"
+                | "bazel"
+                | "flutter"
+                | "dart"
+                | "rails"
+                | "rake"
+                | "ng"
+                | "nx"
+                | "turbo"
+                | "just"
+                | "task"
         ) && b == "test")
+        || matches!((a, b, c), ("cypress", "run", _) | ("turbo", "run", "test") | ("rake", "spec", _))
+        || (matches!(a, "gradle" | "gradlew") && b.ends_with(":test"))
+        || (a == "node" && w[i + 1..].iter().take_while(|x| x.starts_with('-')).any(|x| *x == "--test"))
+        || (a.starts_with("python") && b == "manage.py" && c == "test")
         || (matches!(a, "npm" | "pnpm" | "yarn")
             && (b == "test" || b == "t" || (b == "run" && c.starts_with("test")) || b.starts_with("test")))
         || (a == "make" && b.starts_with("test"))
@@ -415,6 +442,18 @@ mod tests {
             "timeout -k 5 600 cargo test",
             "bash ci/slot.sh go test ./...",
             "if ! cargo test; then echo no; fi",
+            "env MODE=fast uv run pytest -q tests",
+            "cd ../shop && env MODE=fast A= pytest -q tests 2>&1 | tail -5",
+            "timeout 600 env -i -u HOME MODE=fast pytest",
+            "npx playwright test --project shop",
+            "pnpm exec playwright test",
+            "npm exec -- vitest run",
+            "npx cypress run",
+            "./gradlew test",
+            "./gradlew :shop:test",
+            "node --test",
+            "python manage.py test shop",
+            "turbo run test",
         ] {
             assert!(is_test_command(yes), "{yes}");
         }
@@ -431,6 +470,13 @@ mod tests {
             "./ci/slot cargo build",
             ".venv/bin/pip install pytest",
             "nice -n 15",
+            "env",
+            "env MODE=fast",
+            "env MODE=fast cargo build",
+            "npx playwright install",
+            "npx playwright show-report",
+            "node server.js --test",
+            "python manage.py migrate",
         ] {
             assert!(!is_test_command(no), "{no}");
         }

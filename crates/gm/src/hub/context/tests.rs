@@ -326,3 +326,42 @@ fn a_stop_tells_of_each_leftover_once() {
     assert_eq!(ask("stop", vec![], None, false), "");
     assert!(ask("stop", vec![], None, true).contains("http.server"));
 }
+
+/// An edit is nobody's to test again once the base branch has it; one it doesn't have still is.
+#[test]
+fn merged_edits_need_no_test_run() {
+    let (_, wt, hub) = garden();
+    let ask = |moment: &str| {
+        let path = (moment == "edited").then(|| wt.join("api/plants.py").to_string_lossy().into_owned());
+        let cwd = Some(wt.to_string_lossy().into());
+        let reset = moment == "compacted";
+        answer(
+            &hub,
+            &Request { moment: moment.into(), session: Some("s".into()), cwd, path, reset, ..Default::default() },
+        )
+        .text
+    };
+    let git = |args: &[&str]| {
+        let who = ["-c", "user.name=t", "-c", "user.email=t@localhost"];
+        crate::git::run(&wt, &[&who[..], args].concat()).unwrap()
+    };
+    let reminded = || {
+        ask("compacted");
+        ask("stop").contains("without running tests")
+    };
+    std::fs::write(wt.join("api/plants.py"), "def water_plan(x):\n    return x + 0\n").unwrap();
+    ask("edited");
+    assert!(reminded());
+    git(&["commit", "-qam", "feat: water"]);
+    assert!(reminded(), "committed, but on its own branch");
+    // Squashed into the base, which this branch doesn't have; then the checkout moves to the base.
+    let squashed = git(&["commit-tree", "HEAD^{tree}", "-p", "main", "-m", "feat: water (#1)"]);
+    git(&["update-ref", "refs/heads/main", squashed.trim()]);
+    assert!(!reminded(), "the base has it");
+    git(&["checkout", "-q", "--detach", "main"]);
+    assert!(!reminded(), "clean, on the base");
+    std::fs::write(wt.join("api/plants.py"), "def water_plan(x):\n    return x + 1\n").unwrap();
+    ask("edited");
+    assert!(reminded(), "a new edit");
+    std::fs::remove_dir_all(wt.parent().unwrap()).unwrap();
+}

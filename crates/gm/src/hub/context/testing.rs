@@ -10,7 +10,8 @@ use crate::testruns::{Run, folder};
 use crate::text::hash;
 
 /// Code the session edited after its last test command, and the tests that use it (X12): no
-/// test ran on those edits. Silent when no test reaches the files (nothing to run).
+/// test ran on those edits. Silent when no test reaches the files (nothing to run), and about
+/// files that no longer differ from the base: merged, or put back as they were.
 pub(super) fn untested(
     idx: &CodeIndex,
     root: &Path,
@@ -24,6 +25,11 @@ pub(super) fn untested(
         .filter_map(|(f, _)| f.strip_prefix(root).ok().map(|r| r.to_string_lossy().replace('\\', "/")))
         .filter(|r| crate::index::Lang::from_path(Path::new(r)).is_some() && root.join(r).is_file())
         .collect();
+    if files.is_empty() {
+        return;
+    }
+    let settled = settled(root, &files);
+    files.retain(|f| !settled.contains(f));
     files.sort();
     let mut tests: Vec<String> = Vec::new();
     for f in &files {
@@ -53,6 +59,33 @@ pub(super) fn untested(
         ),
         reason: "`gm test --affected` runs every test the change reaches".into(),
     });
+}
+
+/// Those of `files` that are as the base branch has them, now or where this branch left it. On a
+/// base branch without a copy on a remote, none: there a commit is the work, not a merge of it.
+fn settled(root: &Path, files: &[String]) -> HashSet<String> {
+    let info = crate::checks::resolve_base(root, None, None);
+    let on = crate::git::read_trimmed(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let (Some(base), Some(parted)) = (info.base, info.base_sha) else { return HashSet::new() };
+    if base == "HEAD" || on.as_ref() == Some(&base) {
+        return HashSet::new();
+    }
+    let with = |args: &[&str]| {
+        let args: Vec<&str> = args.iter().copied().chain(["--"]).chain(files.iter().map(String::as_str)).collect();
+        crate::git::read(root, &args).unwrap_or_default()
+    };
+    let here = with(&["hash-object"]);
+    let here: HashMap<&str, &str> = files.iter().map(String::as_str).zip(here.lines()).collect();
+    let mut out = HashSet::new();
+    for rev in [base.as_str(), parted.as_str()] {
+        // `<mode> blob <id>\t<path>`
+        for (what, path) in with(&["ls-tree", "-z", rev]).split('\0').filter_map(|l| l.split_once('\t')) {
+            if here.get(path).is_some_and(|id| what.ends_with(id)) {
+                out.insert(path.to_string());
+            }
+        }
+    }
+    out
 }
 
 /// Before a test run: the tests it is known to run that are flaky here.
