@@ -305,9 +305,14 @@ mod tests {
     #[tokio::test]
     async fn the_port_stays_open_while_nobody_serves_it() {
         // A port of its own: the list is this process's.
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let addr = SocketAddr::from(([127, 0, 0, 1], port));
-        drop(listen(addr).unwrap());
+        let addr = (0..20)
+            .find_map(|_| {
+                let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+                let addr = SocketAddr::from(([127, 0, 0, 1], port));
+                // Another program may take the port between the two: then the next one.
+                listen(addr).is_ok().then_some(addr)
+            })
+            .expect("a free port");
         let mut c = std::net::TcpStream::connect(addr).expect("nobody accepts, and it isn't refused");
         std::io::Write::write_all(&mut c, b"hello").unwrap();
         let mut next = listen(addr).unwrap();
