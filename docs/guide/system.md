@@ -97,6 +97,16 @@ The same page shows the hub together with everything it started, now and when it
 
 Under each row are the time of the peak and the largest programs then, never their arguments. The hub looks every 10 seconds while a checker runs and every 30 seconds otherwise, so a shorter peak can be missed. On Linux, `systemctl status` shows a higher figure than **Total**: it includes the file cache.
 
+### Memory for checkers
+
+Type checkers, linters and language servers have a budget of their own: an eighth of the machine's memory, between 1 and 8 GB. `GITTEM_HELPERS_MEMORY_MB` in the hub's environment sets it. The hub remembers what each checker took in each project and starts one only when it fits:
+
+- Checkers stay loaded between checks, which makes the next check fast, while a project's take at most half of the budget and those of all worktrees in use fit together. Otherwise each check starts them anew.
+- When a project's checkers don't fit into the budget together, they run one after another.
+- A check after an edit waits for room. One you or an agent asks for waits up to 30 seconds, then says that it wasn't done.
+
+The memory card and `gm resources memory` show what they use, and how many were stopped to free memory. If many of those were started again within 5 minutes, checks do their work twice: raise the budget.
+
 **Agent and CLI:** MCP `resources` with action `memory` (to read). CLI `gm resources memory`. API: `GET` and `PUT /api/memory`.
 
 ## Previews and the roadmap

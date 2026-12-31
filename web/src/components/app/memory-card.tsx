@@ -265,6 +265,14 @@ export function MemoryCard() {
               ))}
             </ul>
             {m.all && <Everything all={m.all} />}
+            {m.checkers && (
+              <p className="text-xs text-muted-foreground">
+                Checkers and language servers use {mem(m.checkers.used_mb)} of
+                their {mem(m.checkers.allowed_mb)}.
+                {m.checkers.stopped > 0 &&
+                  ` Since the hub started, ${m.checkers.stopped} stopped to free memory, ${m.checkers.again} of them started again for the same worktree within 5 minutes.`}
+              </p>
+            )}
           </>
         ) : error ? (
           <p className="text-xs text-destructive">{error}</p>

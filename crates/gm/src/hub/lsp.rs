@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::helpers::Who;
+use super::helpers::{Need, UNKNOWN, Want, Who};
 use super::state::SharedHub;
 
 const IDLE: Duration = Duration::from_secs(10 * 60);
@@ -719,7 +719,9 @@ fn with_server<T>(
             let (s2, root2, unit2, hub2) = (slot, root.to_path_buf(), unit, hub.clone());
             std::thread::spawn(move || {
                 let who = Who::Server(root2.clone(), unit2.clone());
-                hub2.room.take(&hub2, &who, &like(&root2, &unit2, kind), true, &|| false);
+                let like = like(&root2, &unit2, kind);
+                let need = Need { who: who.clone(), like, unknown: UNKNOWN, stays: false };
+                let _ = hub2.room.take(&hub2, &[need], Want::Must, &|| false);
                 let t = Instant::now();
                 match Server::start(&root2, &unit2, kind, &s2.pid) {
                     Ok(srv) => {
@@ -735,7 +737,7 @@ fn with_server<T>(
                     }
                     Err(e) => *s2.failed.lock().unwrap() = Some(e),
                 }
-                hub2.room.done(&who, false);
+                hub2.room.done(&who, false, true);
             });
         }
         slots.get(&key).unwrap().clone()

@@ -63,6 +63,11 @@ pub struct ToolRun {
     pub detail: Option<String>,
 }
 
+/// What a tool in a unit is called where its memory is counted.
+pub fn label(tool: &str, unit: &str) -> String {
+    format!("{tool} {unit}")
+}
+
 /// Run one tool in one unit. `files`: repo-relative files to check (scoped tools only; `None`
 /// checks the whole unit).
 pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how: How) -> (ToolRun, Vec<Diag>) {
@@ -130,10 +135,11 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
         cmd.env("PATH", crate::toolchain::path_env());
         cmd.args(args).current_dir(&unit_dir).envs(def.env.iter().copied());
         crate::compiled::separate(&mut cmd, def.name, root, unit);
+        crate::background::no_servers(&mut cmd, def.name);
         if !matches!(how, How::Full) {
             crate::background::bound(&mut cmd, def.name);
         }
-        let out = how.output(&mut cmd);
+        let out = how.output(&mut cmd, &label(def.name, unit));
         tr.ms = start.elapsed().as_millis() as u64;
         let out = match out {
             Ok(Some(o)) => o,
@@ -434,135 +440,7 @@ pub fn introduced(base: &[Diag], cur: &[Diag]) -> Vec<Diag> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_finding_in_a_bundled_file_keeps_a_part_of_its_line() {
-        let dir = std::env::temp_dir().join(format!("gm-longline-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let long = "var é=1;".repeat(80_000);
-        std::fs::write(dir.join("bundle.js"), format!("  short();\n{long}\n")).unwrap();
-        let mut all: Vec<Diag> = (0..2_000).map(|i| d("tsc", "bundle.js", 2, "", &format!("{i}"))).collect();
-        for (i, x) in all.iter_mut().enumerate() {
-            x.col = i * 300;
-        }
-        all.push(d("tsc", "bundle.js", 1, "", "short"));
-        fill_text(&dir, &mut all);
-        assert_eq!(all.pop().unwrap().text, "short();");
-        assert!(all.iter().all(|x| !x.text.is_empty() || x.col > long.len()), "a part of it");
-        assert!(all.iter().all(|x| x.text.len() <= LONG_LINE));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    fn d(tool: &str, path: &str, line: usize, text: &str, msg: &str) -> Diag {
-        Diag {
-            tool: tool.into(),
-            path: path.into(),
-            line,
-            col: 1,
-            severity: "error".into(),
-            code: "X".into(),
-            message: msg.into(),
-            text: text.into(),
-        }
-    }
-
-    #[test]
-    fn introduced_ignores_moved_lines() {
-        let base = vec![
-            d("tsc", "a.ts", 10, "let x: number = 'a'", "Type 'string' is not assignable"),
-            d("tsc", "a.ts", 20, "foo()", "Expected 1 arguments, but got 0."),
-        ];
-        let cur = vec![
-            d("tsc", "a.ts", 14, "let x: number = 'a'", "Type 'string' is not assignable"),
-            d("tsc", "a.ts", 24, "foo()", "Expected 1 arguments, but got 0."),
-            d("tsc", "a.ts", 30, "foo()", "Expected 1 arguments, but got 0."),
-        ];
-        let new = introduced(&base, &cur);
-        assert_eq!(new.len(), 1, "a second identical call is new; moved ones aren't");
-        assert_eq!(new[0].line, 30);
-    }
-
-    #[test]
-    fn strips_screen_clears() {
-        let ty = crate::toolchain::def("ty").unwrap();
-        let v = parse(
-            ty,
-            "\x1b[H\x1b[2J\x1b[3Jsrc/a.py:21:31: error[invalid-return-type] Return type does not match\nFound 1 diagnostic\n",
-            Path::new("/r"),
-            "",
-        );
-        assert_eq!((v.len(), v[0].path.as_str(), v[0].line), (1, "src/a.py", 21));
-    }
-
-    #[test]
-    fn parses_each_format() {
-        let root = Path::new("/r");
-        let concise = crate::toolchain::def("ty").unwrap();
-        let v = parse(
-            concise,
-            "src/a.py:3:8: error[unresolved-import] Cannot resolve imported module `x`\nFound 1 diagnostic\n",
-            root,
-            "",
-        );
-        assert_eq!(
-            (v[0].path.as_str(), v[0].line, v[0].code.as_str(), v[0].severity.as_str()),
-            ("src/a.py", 3, "unresolved-import", "error")
-        );
-        let ruff = crate::toolchain::def("ruff").unwrap();
-        let v = parse(ruff, "pkg/b.py:1:8: F401 [*] `os` imported but unused\n", root, "svc");
-        assert_eq!(
-            (v[0].path.as_str(), v[0].code.as_str(), v[0].message.as_str()),
-            ("svc/pkg/b.py", "F401", "`os` imported but unused")
-        );
-        let mypy = crate::toolchain::def("mypy").unwrap();
-        let v = parse(mypy, "a.py:4:5: error: Incompatible types in assignment  [assignment]\n", root, "");
-        assert_eq!((v[0].code.as_str(), v[0].message.as_str()), ("assignment", "Incompatible types in assignment"));
-        let tsc = crate::toolchain::def("tsc").unwrap();
-        let v = parse(
-            tsc,
-            "src/a.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.\n",
-            root,
-            "web",
-        );
-        assert_eq!((v[0].path.as_str(), v[0].line, v[0].col, v[0].code.as_str()), ("web/src/a.ts", 12, 5, "TS2322"));
-        let dn = crate::toolchain::def("dotnet-build").unwrap();
-        let v = parse(
-            dn,
-            "/r/api/A.cs(10,13): error CS0103: The name 'x' does not exist in the current context [/r/api/A.csproj]\n/r/api/A.cs(10,13): error CS0103: The name 'x' does not exist in the current context [/r/api/A.csproj]\n",
-            root,
-            "api",
-        );
-        assert_eq!(v.len(), 1);
-        assert_eq!(
-            (v[0].path.as_str(), v[0].message.as_str()),
-            ("api/A.cs", "The name 'x' does not exist in the current context")
-        );
-        let cargo = crate::toolchain::def("clippy").unwrap();
-        let line = r#"{"reason":"compiler-message","message":{"level":"warning","message":"unused variable: `x`","code":{"code":"unused_variables"},"spans":[{"is_primary":true,"file_name":"src/main.rs","line_start":3,"column_start":9}]}}"#;
-        let v = parse(cargo, line, root, "");
-        assert_eq!(
-            (v[0].path.as_str(), v[0].severity.as_str(), v[0].code.as_str()),
-            ("src/main.rs", "warning", "unused_variables")
-        );
-        let ox = crate::toolchain::def("oxlint").unwrap();
-        let v =
-            parse(ox, "src/a.ts:1:1: `debugger` statement is not allowed [Error/eslint(no-debugger)]\n", root, "web");
-        assert_eq!(
-            (v[0].path.as_str(), v[0].code.as_str(), v[0].severity.as_str(), v[0].message.as_str()),
-            ("web/src/a.ts", "eslint(no-debugger)", "error", "`debugger` statement is not allowed")
-        );
-        let biome = crate::toolchain::def("biome").unwrap();
-        let v = parse(
-            biome,
-            "::error title=lint/style/noVar,file=src/a.ts,line=3,endLine=3,col=1,endColumn=4::Use let or const instead of var.\n",
-            root,
-            "web",
-        );
-        assert_eq!((v[0].path.as_str(), v[0].code.as_str()), ("web/src/a.ts", "lint/style/noVar"));
-    }
-}
+mod tests;
 
 // ---- The base: a snapshot of the base commit, checked by the same tools, cached per commit ----
 
@@ -770,7 +648,14 @@ fn shared_key(commit: &str, t: &Resolved, unit: &str, version: &str) -> String {
 /// The base commit's diagnostics for these (tool, unit) pairs: each from the cache, or by running
 /// it on a snapshot of the commit. Different tools run at once; one tool's units one at a time
 /// (a type checker can take gigabytes).
-pub fn baseline(root: &Path, commit: &str, pairs: &[(&Resolved, String)], how: How) -> anyhow::Result<Baseline> {
+/// `one_by_one`: the tools together take more memory than there is for them.
+pub fn baseline(
+    root: &Path,
+    commit: &str,
+    pairs: &[(&Resolved, String)],
+    how: How,
+    one_by_one: bool,
+) -> anyhow::Result<Baseline> {
     let repo = crate::parse_cache::repo_id(root);
     let dir = crate::sysdetect::gittem_dir().join("cache/diag").join(&blake3::hash(repo.as_bytes()).to_hex()[..20]);
     let file = |t: &Resolved, u: &str| {
@@ -815,12 +700,14 @@ pub fn baseline(root: &Path, commit: &str, pairs: &[(&Resolved, String)], how: H
     for (t, u) in todo {
         by_tool.entry(t.tool).or_default().push((t, u));
     }
+    let turn = std::sync::Mutex::new(());
     let results: Vec<(ToolRun, Vec<Diag>)> = std::thread::scope(|sc| {
         let hs: Vec<_> = by_tool
             .values()
             .map(|list| {
-                let (snap, file) = (&snap, &file);
+                let (snap, file, turn) = (&snap, &file, &turn);
                 sc.spawn(move || {
+                    let _turn = one_by_one.then(|| turn.lock());
                     list.iter()
                         .map(|(t, u)| {
                             let r = run(snap, t, u, None, how.on_a_commit());
@@ -897,11 +784,27 @@ pub fn check(
     base: Option<&str>,
     jobs: &[&str],
 ) -> anyhow::Result<Report> {
-    check_with(root, tc, base, jobs, &|_, _| None, How::Full)
+    check_with(root, tc, base, jobs, &|_, _| None, How::Full, false)
 }
 
 /// A (tool, unit) result from elsewhere (a resident checker's pass), or None to run the tool.
 pub type Known<'a> = &'a (dyn Fn(&str, &str) -> Option<Vec<Diag>> + Sync);
+
+/// The tools for these jobs, each with a unit it is to check. Units with no changed file of their
+/// language are skipped: their problems are the base's.
+pub fn needed<'a>(
+    tc: &'a crate::toolchain::Toolchain,
+    jobs: &[&str],
+    changed: Option<&[String]>,
+) -> Vec<(&'a Resolved, String)> {
+    let due = |t: &Resolved, u: &str| {
+        let of =
+            |f: &String| (u.is_empty() || f.starts_with(&format!("{u}/"))) && file_lang(f) == Some(t.lang.as_str());
+        changed.is_none_or(|c| c.iter().any(of))
+    };
+    let tools = tc.tools.iter().filter(|t| jobs.contains(&t.job.as_str()));
+    tools.flat_map(|t| t.units.iter().map(move |u| (t, u.clone()))).filter(|(t, u)| due(t, u)).collect()
+}
 
 /// `check`, with some results coming from resident checkers. Every (tool, unit) runs at once.
 pub fn check_with(
@@ -911,9 +814,9 @@ pub fn check_with(
     jobs: &[&str],
     known: Known,
     how: How,
+    one_by_one: bool,
 ) -> anyhow::Result<Report> {
     let start = Instant::now();
-    let tools: Vec<&Resolved> = tc.tools.iter().filter(|t| jobs.contains(&t.job.as_str())).collect();
     let base_commit = match base {
         Some("none") => None,
         b => Some(merge_base(root, b)?),
@@ -924,23 +827,15 @@ pub fn check_with(
         changed_files: changed.as_ref().map(|c| c.len()).unwrap_or(0),
         ..Default::default()
     };
-    // Units with no changed file of their language are skipped: their problems are the base's.
-    let pairs: Vec<(&Resolved, String)> = tools
-        .iter()
-        .flat_map(|t| t.units.iter().map(move |u| (*t, u.clone())))
-        .filter(|(t, u)| {
-            changed.as_ref().is_none_or(|c| {
-                c.iter()
-                    .any(|f| (u.is_empty() || f.starts_with(&format!("{u}/"))) && file_lang(f) == Some(t.lang.as_str()))
-            })
-        })
-        .collect();
+    let pairs = needed(tc, jobs, changed.as_deref());
+    let turn = std::sync::Mutex::new(());
     let results: Vec<(ToolRun, Vec<Diag>)> = std::thread::scope(|sc| {
         let hs: Vec<_> = pairs
             .iter()
             .map(|(t, u)| {
-                let changed = changed.as_deref();
+                let (changed, turn) = (changed.as_deref(), &turn);
                 sc.spawn(move || {
+                    let _turn = one_by_one.then(|| turn.lock());
                     let t0 = Instant::now();
                     if let Some(d) = known(t.tool, u) {
                         let errors = d.iter().filter(|x| x.severity == "error").count();
@@ -979,7 +874,7 @@ pub fn check_with(
         .collect();
     match base_commit {
         Some(b) if !ran.is_empty() => {
-            let mut bl = baseline(root, &b, &ran, how)?;
+            let mut bl = baseline(root, &b, &ran, how, one_by_one)?;
             // Scoped tools ran only on changed files: compare with the base's problems in those files.
             let scoped: std::collections::HashSet<&str> = ran
                 .iter()

@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+use super::helpers::Checkers;
 use super::projects::Project;
 use super::state::SharedHub;
 use crate::index::{Keep, Sizes};
@@ -118,6 +119,8 @@ pub struct MemoryView {
     pub projects: Vec<ProjectMemory>,
     /// With all the hub started, now and at the most of each day; None before the first look.
     pub all: Option<profile::Profiled>,
+    /// The type checkers, linters and language servers it keeps or runs.
+    pub checkers: Checkers,
     /// What is wrong with the setting; `auto` counts until it is fixed.
     pub error: Option<String>,
 }
@@ -188,6 +191,15 @@ impl Memory {
         if let Some(p) = &v.all {
             out.push_str(&profile::text(p));
         }
+        let c = &v.checkers;
+        out.push_str(&format!("Checkers and language servers use {} MB of their {} MB.", c.used_mb, c.allowed_mb));
+        if c.stopped > 0 {
+            out.push_str(&format!(
+                " Since the hub started, {} stopped to free memory, {} of them started again for the same worktree within 5 minutes.",
+                c.stopped, c.again
+            ));
+        }
+        out.push('\n');
         out
     }
 
@@ -195,7 +207,7 @@ impl Memory {
         self.state.lock().unwrap().keep.get(id).copied().unwrap_or(Keep::Memory)
     }
 
-    pub fn view(&self, projects: &[Arc<Project>]) -> MemoryView {
+    pub fn view(&self, projects: &[Arc<Project>], checkers: Checkers) -> MemoryView {
         let (a, error) = allowance();
         let over = self.state.lock().unwrap().over;
         let of = |p: &Arc<Project>| ProjectMemory {
@@ -213,6 +225,7 @@ impl Memory {
             setting: a.setting,
             projects: projects.iter().map(of).collect(),
             all: self.profile.view(),
+            checkers,
             error,
         }
     }
@@ -425,7 +438,7 @@ mod tests {
         assert!(hub.memory.take(Step::Keep(0, Keep::Disk), std::slice::from_ref(&p)));
         assert!(sizes().now < sizes().all / 10);
         assert_eq!(text(), before);
-        let v = hub.memory.view(&hub.projects());
+        let v = hub.memory.view(&hub.projects(), hub.room.view());
         assert_eq!(v.projects[0].text, Some(Keep::Disk));
         assert!(Memory::text(&v).contains("files' text on disk"), "{}", Memory::text(&v));
 

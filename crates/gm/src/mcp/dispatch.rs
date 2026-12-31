@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::change::{changes_view, check_view, coverage_view, diagnostics_view};
+use super::change::{add_types, changes_view, check_view, coverage_view, diagnostics_view};
 use super::checkout::{asked_root, here as folder, local_root, my_changed_paths, team_actor, watch_body};
 use super::cli::ci_failure;
 use super::code::{ast_search, explore, outline, read_symbol};
@@ -184,20 +184,7 @@ pub(super) async fn call(c: &Client, name: &str, args: &Value) -> anyhow::Result
                 && let Ok(d) =
                     c.get(&format!("/diagnostics?path={}&wait=120", urlencode(&root.to_string_lossy()))).await
             {
-                let new = d["report"]["new"]
-                    .as_array()
-                    .map(|a| a.iter().filter(|x| x["severity"] == "error").count())
-                    .unwrap_or(0);
-                if !d["report"].is_null() {
-                    v["type_and_lint_errors"] = json!(new);
-                    if new > 0 {
-                        v["ok"] = json!(false);
-                        v["hint"] = json!(format!(
-                            "{new} new type or lint errors: call diagnostics for the list. {}",
-                            v["hint"].as_str().unwrap_or("")
-                        ));
-                    }
-                }
+                add_types(&mut v, &d);
             }
             v
         }

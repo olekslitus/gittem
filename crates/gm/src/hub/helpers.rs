@@ -4,7 +4,7 @@
 //! runs low. On Linux the kernel is told to end them first.
 
 mod room;
-pub use room::{Room, Who};
+pub use room::{Checkers, Need, Room, Taken, UNKNOWN, UNKNOWN_LINTER, Want, Who};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -57,23 +57,23 @@ pub struct Helper {
     pub busy: bool,
 }
 
-/// Checks someone waits for, each with the folder it runs in.
-static ASKED: Mutex<Vec<(u32, PathBuf)>> = Mutex::new(Vec::new());
+/// Checks someone waits for, each with the folder it runs in and what its memory counts as.
+static ASKED: Mutex<Vec<(u32, PathBuf, String)>> = Mutex::new(Vec::new());
 
 /// Counts a check someone waits for, while it runs. It isn't stopped for memory, and leaves less
 /// to the others.
 pub struct Asked(u32);
 
 impl Asked {
-    pub fn new(pid: u32, dir: Option<&Path>) -> Asked {
-        ASKED.lock().unwrap().push((pid, dir.map(Path::to_path_buf).unwrap_or_default()));
+    pub fn new(pid: u32, dir: Option<&Path>, label: &str) -> Asked {
+        ASKED.lock().unwrap().push((pid, dir.map(Path::to_path_buf).unwrap_or_default(), label.to_string()));
         Asked(pid)
     }
 }
 
 impl Drop for Asked {
     fn drop(&mut self) {
-        ASKED.lock().unwrap().retain(|(p, _)| *p != self.0);
+        ASKED.lock().unwrap().retain(|(p, ..)| *p != self.0);
     }
 }
 
@@ -168,7 +168,7 @@ pub fn spawn(hub: SharedHub) {
             hub.lsp.stop_idle();
             let held: Vec<Helper> = hub.diag.helpers().into_iter().chain(hub.lsp.helpers()).collect();
             let asked = ASKED.lock().unwrap().clone();
-            let pids: Vec<u32> = held.iter().map(|h| h.pid).chain(asked.iter().map(|(p, _)| *p)).collect();
+            let pids: Vec<u32> = held.iter().map(|h| h.pid).chain(asked.iter().map(|(p, ..)| *p)).collect();
             publish(pids.clone(), &mut last);
             turn += 1;
             // With nothing to limit, only the record of what gittem takes needs a look.
@@ -184,8 +184,8 @@ pub fn spawn(hub: SharedHub) {
             for h in &held {
                 *by.entry(h.who.clone()).or_insert(0) += sizes[&h.pid];
             }
-            for (pid, dir) in &asked {
-                match hub.room.at(dir) {
+            for (pid, dir, label) in &asked {
+                match hub.room.at(dir, label) {
                     Some(w) => *by.entry(w).or_insert(0) += sizes[pid],
                     None => loose += sizes[pid],
                 }
@@ -196,14 +196,16 @@ pub fn spawn(hub: SharedHub) {
             }
             let total = sys.total_memory();
             // What someone waits for goes on, and the others get what it leaves; 0 stops them all.
-            let theirs: u64 = asked.iter().map(|(p, _)| sizes[p]).sum();
+            let theirs: u64 = asked.iter().map(|(p, ..)| sizes[p]).sum();
             let low = low(sys.available_memory(), total, false);
             let limit = if low { 0 } else { budget(total).saturating_sub(theirs).max(1) };
+            let whose: HashMap<u32, Who> = held.iter().map(|h| (h.pid, h.who.clone())).collect();
             let sized = held.into_iter().map(|h| (sizes[&h.pid], h)).map(|(b, h)| (h, b)).collect();
             for pid in over_budget(sized, limit) {
                 // Alone over the budget: starting it again would only repeat this.
                 let too_big = !low && sizes[&pid] > budget(total);
                 if hub.diag.stop_pid(pid, too_big) || hub.lsp.stop_pid(pid) {
+                    hub.room.stopped(&whose[&pid]);
                     tracing::info!(
                         "stopped a checker or language server holding {} MB: {}",
                         sizes[&pid] / 1024 / 1024,
@@ -221,7 +223,15 @@ mod tests {
     use super::*;
 
     fn helper(pid: u32, idle: u64, gb: u64) -> (Helper, u64) {
-        (Helper { pid, who: Who::Checks("/shop".into()), idle: Duration::from_secs(idle), busy: false }, gb * GB)
+        (
+            Helper {
+                pid,
+                who: Who::Checks("/shop".into(), "tsc ".into()),
+                idle: Duration::from_secs(idle),
+                busy: false,
+            },
+            gb * GB,
+        )
     }
 
     #[test]

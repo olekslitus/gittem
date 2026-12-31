@@ -189,6 +189,8 @@ fn a_config_that_only_refers_to_others_has_them_checked() {
         let r = s.report.unwrap_or_else(|| panic!("{:?}", s.error));
         r.new.into_iter().map(|d| (d.path, d.line)).collect::<Vec<_>>()
     };
+    // Measured before: small enough to stay loaded.
+    w.hub.room.knows("checks shop tsc ", 100 << 20);
     assert_eq!(found(&w), [("src/cart.ts".to_string(), 2)], "once, though both configs have the file");
     let log = std::fs::read_to_string(w.dir.join("tsc")).unwrap();
     assert!(!log.lines().any(|l| l.starts_with("tsconfig.json ")), "{log}");

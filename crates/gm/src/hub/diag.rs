@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::helpers::Who;
+use super::helpers::{Need, Taken, UNKNOWN, UNKNOWN_LINTER, Want, Who};
 use super::state::SharedHub;
 use crate::background::{self, Background, How};
 use crate::diagnostics::{Diag, Report};
@@ -136,24 +136,30 @@ impl Diags {
     }
 
     /// What runs in the background and isn't resident, with the worktree it is for.
-    fn background_pids(&self) -> Vec<(PathBuf, u32)> {
+    fn background_pids(&self) -> Vec<(PathBuf, String, u32)> {
         let runs = self.runs.lock().unwrap();
         let of = |(wt, r): (&PathBuf, &Run)| {
             let pids = r.background.as_ref().map(|b| b.pids()).unwrap_or_default();
-            pids.into_iter().map(|p| (wt.clone(), p)).collect::<Vec<_>>()
+            pids.into_iter().map(|(label, p)| (wt.clone(), label, p)).collect::<Vec<_>>()
         };
         runs.iter().flat_map(of).collect()
     }
 
-    /// Stop the resident checkers of a worktree.
-    pub fn stop_worktree(&self, wt: &Path) {
-        let gone: Vec<Warm> = self.warm.lock().unwrap().extract_if(|(at, _), _| at == wt).map(|(_, w)| w).collect();
-        self.stop_these(gone);
+    /// Stop a resident checker of a worktree, by its label. Whether there was one.
+    pub fn stop_checker(&self, wt: &Path, label: &str) -> bool {
+        let is = |(at, key): &(PathBuf, String)| at == wt && label_of(key) == label;
+        let gone: Vec<Warm> = self.warm.lock().unwrap().extract_if(|k, _| is(k)).map(|(_, w)| w).collect();
+        self.stop_these(gone)
+    }
+
+    /// Whether a checker of a worktree is resident.
+    fn resident(&self, wt: &Path, label: &str) -> bool {
+        self.warm.lock().unwrap().keys().any(|(at, key)| at == wt && label_of(key) == label)
     }
 
     /// Whether it was one of these, and stopped.
     pub fn stop_pid(&self, pid: u32, too_big: bool) -> bool {
-        if self.background_pids().iter().any(|(_, p)| *p == pid) {
+        if self.background_pids().iter().any(|(.., p)| *p == pid) {
             background::end(pid);
             return true;
         }
@@ -183,19 +189,24 @@ impl Diags {
 
     pub fn helpers(&self) -> Vec<super::helpers::Helper> {
         let warm = self.warm.lock().unwrap();
-        let of = |((wt, _), w): (&(PathBuf, String), &Warm)| {
+        let of = |((wt, key), w): (&(PathBuf, String), &Warm)| {
             let out = w.shared.0.lock().unwrap();
             let busy = !out.dead && (out.last.is_none() || out.current_start.is_some());
             super::helpers::Helper {
                 pid: w.child.id(),
-                who: Who::Checks(wt.clone()),
+                who: Who::Checks(wt.clone(), label_of(key)),
                 idle: w.last_used.elapsed(),
                 busy,
             }
         };
         let mut all: Vec<_> = warm.iter().map(of).collect();
         // A check that runs to its end counts too; it stops only when the machine is low.
-        let run = |(wt, pid)| super::helpers::Helper { pid, who: Who::Checks(wt), idle: Duration::ZERO, busy: true };
+        let run = |(wt, label, pid)| super::helpers::Helper {
+            pid,
+            who: Who::Checks(wt, label),
+            idle: Duration::ZERO,
+            busy: true,
+        };
         all.extend(self.background_pids().into_iter().map(run));
         all
     }
@@ -238,6 +249,12 @@ impl Drop for Diags {
         }
         self.end_runs();
     }
+}
+
+/// The label of a resident checker's key: "tool\0unit\0config".
+fn label_of(key: &str) -> String {
+    let mut parts = key.split('\0');
+    crate::diagnostics::label(parts.next().unwrap_or(""), parts.next().unwrap_or(""))
 }
 
 fn pid_file() -> PathBuf {
@@ -347,7 +364,8 @@ pub fn changed(hub: &SharedHub, project: &str, wt: &Path) {
     check(hub, project, wt, false);
 }
 
-/// `asked`: an agent or a person waits for the result, so it runs even when memory is short.
+/// `asked`: an agent or a person waits for the result. It runs at full speed, and even when the
+/// machine is short of memory, but not beside checks that take all the checkers may have.
 fn check(hub: &SharedHub, project: &str, wt: &Path, asked: bool) {
     let start = {
         let mut st = hub.diag.state.lock().unwrap();
@@ -393,7 +411,6 @@ fn check(hub: &SharedHub, project: &str, wt: &Path, asked: bool) {
 }
 
 fn run_loop(hub: SharedHub, project: String, wt: PathBuf, mut asked: bool) {
-    let (who, like) = (Who::Checks(wt.clone()), format!("checks {project}"));
     loop {
         let background = Arc::new(Background::default());
         {
@@ -404,17 +421,20 @@ fn run_loop(hub: SharedHub, project: String, wt: PathBuf, mut asked: bool) {
             r.full = asked;
             r.since = None;
         }
-        // Someone who asks meanwhile doesn't wait for memory or a turn.
-        let why = if asked {
-            None
+        let tc = toolchain(&hub, &project, &wt).map_err(|e| e.to_string());
+        let needs = tc.as_ref().map(|tc| needs(&project, &wt, tc)).unwrap_or_default();
+        // Someone who asks meanwhile ends the wait for memory, and gets a check of their own.
+        let room = if asked {
+            hub.room.take(&hub, &needs, Want::Asked, &|| false)
         } else {
             wait_for_memory(&hub, &background)
-                .or_else(|| hub.room.take(&hub, &who, &like, false, &|| background.over()))
+                .map_or(Ok(()), Err)
+                .and_then(|()| hub.room.take(&hub, &needs, Want::Background, &|| background.over()))
         };
-        if let Some(why) = why {
+        if let Err(why) = &room {
             let mut st = hub.diag.state.lock().unwrap();
             let s = st.get_mut(&wt).unwrap();
-            s.error = Some(why);
+            s.error = Some(why.clone());
             s.running = false;
             // The next question about this worktree checks it.
             s.stale = true;
@@ -448,14 +468,14 @@ fn run_loop(hub: SharedHub, project: String, wt: PathBuf, mut asked: bool) {
         let result = if same {
             Ok(None)
         } else {
-            if asked {
-                // One in the background took its room before its turn.
-                hub.room.take(&hub, &who, &like, true, &|| false);
-            }
-            check_now(&hub, &project, &wt, (!asked).then_some(&*background)).map(Some)
+            let (taken, background) = (room.unwrap_or_default(), (!asked).then_some(&*background));
+            tc.map_err(anyhow::Error::msg).and_then(|tc| check_now(&hub, &wt, &tc, background, taken)).map(Some)
         };
         let whole = result.as_ref().is_ok_and(|r| r.as_ref().is_some_and(|r| !stopped(r)));
-        hub.room.done(&who, whole);
+        for n in &needs {
+            let Who::Checks(_, label) = &n.who else { continue };
+            hub.room.done(&n.who, whole, hub.diag.resident(&wt, label));
+        }
         tracing::debug!("diagnostics: {} checked in {} ms", wt.display(), t0.elapsed().as_millis());
         {
             let mut n = hub.diag.running.lock().unwrap();
@@ -589,25 +609,47 @@ fn errors(r: &Report) -> usize {
     r.new.iter().filter(|d| d.severity == "error").count()
 }
 
-/// `background`: nobody waits for it.
-fn check_now(hub: &SharedHub, project: &str, wt: &Path, background: Option<&Background>) -> anyhow::Result<Report> {
-    let t = Instant::now();
+/// What a worktree is checked with.
+const JOBS: [&str; 2] = ["typecheck", "lint"];
+
+fn toolchain(hub: &SharedHub, project: &str, wt: &Path) -> anyhow::Result<crate::toolchain::Toolchain> {
     let p = hub.project(Some(project)).map_err(|e| anyhow::anyhow!("{e}"))?;
     let langs = p.summary().map(|s| s.languages.into_iter().collect()).unwrap_or_default();
-    let t_idx = t.elapsed().as_millis();
-    let tc = crate::toolchain::resolve(wt, &langs);
-    let t_tc = t.elapsed().as_millis();
+    Ok(crate::toolchain::resolve(wt, &langs))
+}
+
+/// The checkers a worktree's change calls for.
+fn needs(project: &str, wt: &Path, tc: &crate::toolchain::Toolchain) -> Vec<Need> {
+    // Without a base there is no check either.
+    let Ok(base) = crate::diagnostics::merge_base(wt, None) else { return vec![] };
+    let changed = crate::diagnostics::changed_files(wt, &base);
+    let of = |(t, unit): (&crate::toolchain::Resolved, String)| {
+        let label = crate::diagnostics::label(t.tool, &unit);
+        Need {
+            like: format!("checks {project} {label}"),
+            who: Who::Checks(wt.to_path_buf(), label),
+            unknown: if t.job == "lint" { UNKNOWN_LINTER } else { UNKNOWN },
+            stays: crate::toolchain::def(t.tool).is_some_and(|d| !d.watch.is_empty()),
+        }
+    };
+    crate::diagnostics::needed(tc, &JOBS, Some(&changed)).into_iter().map(of).collect()
+}
+
+/// `background`: nobody waits for it.
+fn check_now(
+    hub: &SharedHub,
+    wt: &Path,
+    tc: &crate::toolchain::Toolchain,
+    background: Option<&Background>,
+    taken: Taken,
+) -> anyhow::Result<Report> {
     // A resident checker's pass counts if it started after the last edit of a file it checks.
     let dirty = dirty_files(wt);
     let real = wt.canonicalize().unwrap_or_else(|_| wt.to_path_buf());
-    tracing::debug!(
-        "diagnostics: index {t_idx} ms, toolchain {} ms, git status {} ms",
-        t_tc - t_idx,
-        t.elapsed().as_millis() - t_tc
-    );
     let warm = |tool: &str, unit: &str| -> Option<Vec<Diag>> {
         let def = crate::toolchain::def(tool)?;
-        if def.watch.is_empty() {
+        // One that may not stay is used while it is there, but not started.
+        if def.watch.is_empty() || !taken.keep && !hub.diag.resident(wt, &crate::diagnostics::label(tool, unit)) {
             return None;
         }
         let edited: Vec<(PathBuf, u64)> = dirty
@@ -633,7 +675,7 @@ fn check_now(hub: &SharedHub, project: &str, wt: &Path, background: Option<&Back
         Some(all)
     };
     let how = background.map_or(How::Full, How::Background);
-    crate::diagnostics::check_with(wt, &tc, None, &["typecheck", "lint"], &warm, how)
+    crate::diagnostics::check_with(wt, tc, None, &JOBS, &warm, how, taken.one_by_one)
 }
 
 /// Files that differ from HEAD, with their modification time (ms).

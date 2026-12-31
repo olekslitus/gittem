@@ -106,6 +106,15 @@ export interface HubMemory {
   projects: ProjectMemory[]
   /** Null until the hub first looked, and from an older hub. */
   all?: MemoryProfile | null
+  /** Type checkers, linters and language servers; missing from an older hub. */
+  checkers?: {
+    allowed_mb: number
+    used_mb: number
+    /** Stopped to free memory since the hub started. */
+    stopped: number
+    /** Of these, started again for the same worktree within 5 minutes. */
+    again: number
+  }
   error: string | null
   text: string
 }

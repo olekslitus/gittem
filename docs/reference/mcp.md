@@ -812,7 +812,7 @@ It names the [tests the change weakens](checks.md#weakened-tests): removed, skip
 
 It also reports [breaking changes to contracts](checks.md#breaking-changes-to-contracts), with or without a checks file: `failing` names each break, who uses it and what to do instead, `contracts_unclear` lists changes it isn't sure about, and `contracts_hint` says how to record a break that's meant.
 
-`checkout` in the result is the folder that was checked. `type_and_lint_errors` lists the type and lint errors the change introduced (as [`diagnostics`](#diagnostics) reports them). When there are any, `ok` is false and `hint` says so.
+`checkout` in the result is the folder that was checked. `type_and_lint_errors` lists the type and lint errors the change introduced (as [`diagnostics`](#diagnostics) reports them). When there are any, `ok` is false and `hint` says so. When they weren't checked, or not in time, `types_not_checked` says why, there is no `type_and_lint_errors`, and `ok` is null unless a check failed.
 
 ### `verify`
 

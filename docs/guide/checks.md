@@ -184,7 +184,7 @@ The **Checks** tab shows them under **This repository's own checks**, with **Cop
 
 `gm diag` runs the project's own type checkers and linters on the change and on its base commit, and shows only the problems the change introduced. A problem is matched by tool, rule, file, message and the line's text, not by line number, so code that only moved isn't new. It exits `1` when the change added an error. `--jobs typecheck,lint` picks the jobs, and `--base none` shows every problem. The base's result is cached per commit, and teammates' hubs share it.
 
-The hub does the same for every worktree it watches, with the type checkers kept running, and rechecks 400 ms after an edit. An agent reads the result with `diagnostics` instead of running the checker:
+The hub does the same for every worktree it watches, with the type checkers kept running while there is [memory for them](system.md#memory-for-checkers), and rechecks 400 ms after an edit. An agent reads the result with `diagnostics` instead of running the checker:
 
 ```text
 // diagnostics {}
@@ -199,7 +199,7 @@ Checks after an edit stay out of your way:
 - The next edit stops a check that is still running, and files that are as they were at the last check aren't checked again.
 - Compilers write to a folder of their own, so your build never waits for a check or finds its files replaced: Rust in `~/.gittem/build`, .NET in `obj/gittem-check`. In Rust, all worktrees of a repository share the compiled dependencies, and each adds only its own crates. The folder holds at most 8 GB, or a quarter of the disk space left if that is less; what was unused longest goes first. Nothing is compiled when less than 15 GB of the disk (or 5% of a small one) is free, and the check says so. The first check of a Rust or .NET project compiles all of it, which can take minutes and a few GB. .NET builds use no shared compiler server, which would go on running outside gittem.
 
-A check you or an agent asks for runs at full speed.
+A check you or an agent asks for runs at full speed. When other checks use all the memory gittem gives checkers, it waits up to 30 seconds, then answers "Not checked: no memory free" rather than "no errors". `check_changes` then has `types_not_checked` with the reason, and `ok` is null.
 
 `all: true` also lists warnings. `GITTEM_DIAGNOSTICS=off` for the hub, or `diagnostics = "off"` in `gittem.toml`, stops the automatic checks; `gm diag` and `diagnostics` still check on request. `check_changes` with `types: false` checks the rules only and compiles nothing.
 

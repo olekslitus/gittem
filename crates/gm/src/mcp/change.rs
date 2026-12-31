@@ -346,11 +346,41 @@ pub(super) fn coverage_view(s: &Value) -> Value {
     Value::String(out)
 }
 
+/// The type checkers' and linters' verdict, added to that of the project's checks. A report from
+/// before the last edits is none.
+pub(super) fn add_types(v: &mut Value, d: &Value) {
+    let unfinished = "the check isn't finished yet: call diagnostics in a minute";
+    let why = match d["error"].as_str() {
+        Some(e) => Some(e),
+        None if d["running"] == true && (d["stale"] == true || d["report"].is_null()) => Some(unfinished),
+        None => None,
+    };
+    let hint = v["hint"].as_str().unwrap_or("").to_string();
+    if let Some(why) = why {
+        v["types_not_checked"] = json!(why);
+        if v["ok"] == true {
+            v["ok"] = Value::Null;
+        }
+        v["hint"] = json!(format!("Type and lint errors aren't known (types_not_checked). {hint}").trim_end());
+        return;
+    }
+    let Some(new) = d["report"]["new"].as_array() else { return };
+    let new = new.iter().filter(|x| x["severity"] == "error").count();
+    v["type_and_lint_errors"] = json!(new);
+    if new > 0 {
+        v["ok"] = json!(false);
+        v["hint"] = json!(format!("{new} new type or lint errors: call diagnostics for the list. {hint}"));
+    }
+}
+
 /// Compact text: what ran, then each new problem as `path:line:col code message` with its line.
 pub(super) fn diagnostics_view(s: &Value, all: bool) -> Value {
     let mut out = String::new();
     if let Some(e) = s["error"].as_str() {
-        return Value::String(format!("Couldn't check: {e}"));
+        return Value::String(match e.strip_prefix("not checked") {
+            Some(why) => format!("Not checked{why}"),
+            None => format!("Couldn't check: {e}"),
+        });
     }
     let r = &s["report"];
     if r.is_null() {
@@ -423,6 +453,29 @@ fn short(s: &str, n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_that_wasnt_done_is_never_no_errors() {
+        let old = json!({ "new": [], "runs": [], "existing": 0 });
+        let view = |d: Value| {
+            let mut v = json!({ "ok": true });
+            add_types(&mut v, &d);
+            v
+        };
+        let v = view(json!({ "report": old, "running": false }));
+        assert_eq!((&v["ok"], &v["type_and_lint_errors"]), (&json!(true), &json!(0)));
+        // Refused, with a report from before the last edits.
+        let refused = json!({ "report": old, "stale": true, "error": "not checked: no memory free." });
+        let v = view(refused.clone());
+        assert!(v["ok"].is_null() && v["type_and_lint_errors"].is_null(), "{v}");
+        assert_eq!(v["types_not_checked"], "not checked: no memory free.");
+        assert_eq!(diagnostics_view(&refused, false), "Not checked: no memory free.");
+        // It still runs when the wait is over.
+        let v = view(json!({ "report": null, "running": true }));
+        assert!(v["ok"].is_null() && v["types_not_checked"].is_string(), "{v}");
+        let v = view(json!({ "report": { "new": [{ "severity": "error" }] }, "running": false }));
+        assert_eq!((&v["ok"], &v["type_and_lint_errors"]), (&json!(false), &json!(1)));
+    }
 
     #[test]
     fn the_repositorys_own_checks_are_five_without_their_drafts() {

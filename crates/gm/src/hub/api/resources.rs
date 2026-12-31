@@ -103,7 +103,7 @@ pub(super) async fn resources(State(hub): State<SharedHub>) -> Response {
 
 /// What the hub may take of this machine's memory, what it takes, and how it keeps each index.
 pub(super) async fn memory(State(hub): State<SharedHub>) -> Response {
-    let v = hub.memory.view(&hub.projects());
+    let v = hub.memory.view(&hub.projects(), hub.room.view());
     let mut out = json!(v);
     out["text"] = Memory::text(&v).into();
     Json(out).into_response()

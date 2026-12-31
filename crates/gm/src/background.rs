@@ -20,8 +20,7 @@ fn threads_of(cores: usize) -> usize {
 }
 
 /// The settings by which tools bound their threads: ty; ruff, biome and others built on rayon;
-/// tools written in Go, such as tsc 7; cargo; the .NET SDK. And no build server for .NET: it
-/// outlives the build, shared by the whole machine at normal priority.
+/// tools written in Go, such as tsc 7; cargo; the .NET SDK.
 const THREADS: &[&str] = &[
     "TY_MAX_PARALLELISM",
     "RAYON_NUM_THREADS",
@@ -30,6 +29,15 @@ const THREADS: &[&str] = &[
     "CARGO_BUILD_JOBS",
     "DOTNET_PROCESSOR_COUNT",
 ];
+
+/// Have `cmd`, which runs the tool called `tool`, leave nothing running: .NET's build and compiler
+/// servers outlive the build, hold hundreds of MB, and are nobody's child, so nobody counts them.
+pub fn no_servers(cmd: &mut Command, tool: &str) {
+    if tool == "dotnet-build" {
+        cmd.env("DOTNET_CLI_USE_MSBUILD_SERVER", "0").env("MSBUILDDISABLENODEREUSE", "1");
+        cmd.args(["-p:UseSharedCompilation=false", "-nodeReuse:false"]);
+    }
+}
 
 /// Make `cmd`, which runs the tool called `tool`, a background check. Call it after its other
 /// arguments are set, except files.
@@ -44,8 +52,7 @@ pub fn bound(cmd: &mut Command, tool: &str) {
             cmd.arg(format!("--threads={n}"));
         }
         "dotnet-build" => {
-            cmd.env("DOTNET_CLI_USE_MSBUILD_SERVER", "0").env("MSBUILDDISABLENODEREUSE", "1");
-            cmd.args(["-p:UseSharedCompilation=false", "-nodeReuse:false", &format!("-maxcpucount:{n}")]);
+            cmd.arg(format!("-maxcpucount:{n}"));
         }
         _ => {}
     }
@@ -130,8 +137,8 @@ pub fn end(pid: u32) {
 /// One background check: the tools it runs, and whether to stop them.
 #[derive(Default)]
 pub struct Background {
-    /// Running tools, and whether an edit makes their answer worthless.
-    pids: Mutex<HashMap<u32, bool>>,
+    /// Running tools: whether an edit makes their answer worthless, and what they are called.
+    pids: Mutex<HashMap<u32, (bool, String)>>,
     edited: AtomicBool,
     hurry: AtomicBool,
 }
@@ -154,14 +161,15 @@ impl<'a> How<'a> {
         }
     }
 
-    /// Run `cmd` to its end. None when the check was stopped before or meanwhile.
-    pub fn output(self, cmd: &mut Command) -> std::io::Result<Option<Output>> {
+    /// Run `cmd` to its end. None when the check was stopped before or meanwhile. `label`: what its
+    /// memory is counted as ([`crate::diagnostics::label`]).
+    pub fn output(self, cmd: &mut Command, label: &str) -> std::io::Result<Option<Output>> {
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let (b, stops) = match self {
             How::Full => {
                 let c = cmd.spawn()?;
                 crate::hub::helpers::end_first(c.id());
-                let _counted = crate::hub::helpers::Asked::new(c.id(), cmd.get_current_dir());
+                let _counted = crate::hub::helpers::Asked::new(c.id(), cmd.get_current_dir(), label);
                 return c.wait_with_output().map(Some);
             }
             How::Background(b) => (b, true),
@@ -174,7 +182,7 @@ impl<'a> How<'a> {
                 return Ok(None);
             }
             let c = cmd.spawn()?;
-            pids.insert(c.id(), stops);
+            pids.insert(c.id(), (stops, label.to_string()));
             c
         };
         let pid = child.id();
@@ -202,7 +210,7 @@ impl Background {
     pub fn edited(&self) {
         let pids = self.pids.lock().unwrap();
         self.edited.store(true, Relaxed);
-        pids.iter().filter(|(_, stops)| **stops).for_each(|(pid, _)| end(*pid));
+        pids.iter().filter(|(_, (stops, _))| *stops).for_each(|(pid, _)| end(*pid));
     }
 
     /// Someone waits for the result now: it is to run again, at full speed.
@@ -212,8 +220,9 @@ impl Background {
         pids.keys().for_each(|pid| end(*pid));
     }
 
-    pub fn pids(&self) -> Vec<u32> {
-        self.pids.lock().unwrap().keys().copied().collect()
+    /// The tools that run: what each is called, and its process.
+    pub fn pids(&self) -> Vec<(String, u32)> {
+        self.pids.lock().unwrap().iter().map(|(pid, (_, label))| (label.clone(), *pid)).collect()
     }
 }
 
@@ -239,7 +248,7 @@ mod tests {
         let b = Background::default();
         let mut c = sh("sh -c 'ps -o nice= -p $$; echo $TY_MAX_PARALLELISM'");
         bound(&mut c, "ty");
-        let out = How::Background(&b).output(&mut c).unwrap().unwrap();
+        let out = How::Background(&b).output(&mut c, "ty ").unwrap().unwrap();
         let text = String::from_utf8_lossy(&out.stdout);
         let words: Vec<&str> = text.split_whitespace().collect();
         assert_eq!(words, [NICE.to_string(), threads().to_string()]);
@@ -273,7 +282,7 @@ mod tests {
                 sc.spawn(move || {
                     let mut c = sh(script);
                     bound(&mut c, "ty");
-                    how(b).output(&mut c).unwrap()
+                    how(b).output(&mut c, "ty ").unwrap()
                 })
             };
             let t = Instant::now();
@@ -288,9 +297,9 @@ mod tests {
             assert_eq!(base.join().unwrap().unwrap().stdout, b"done\n");
             assert!(t.elapsed() < Duration::from_secs(30));
         });
-        assert!(How::Background(&b).output(&mut sh("echo no")).unwrap().is_none(), "it doesn't start another");
+        assert!(How::Background(&b).output(&mut sh("echo no"), "ty ").unwrap().is_none(), "it doesn't start another");
         b.hurry();
-        assert!(How::Commit(&b).output(&mut sh("echo no")).unwrap().is_none());
-        assert!(How::Full.output(&mut sh("echo yes")).unwrap().is_some());
+        assert!(How::Commit(&b).output(&mut sh("echo no"), "ty ").unwrap().is_none());
+        assert!(How::Full.output(&mut sh("echo yes"), "ty ").unwrap().is_some());
     }
 }
