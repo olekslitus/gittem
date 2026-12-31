@@ -136,6 +136,8 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
         cmd.args(args).current_dir(&unit_dir).envs(def.env.iter().copied());
         crate::compiled::separate(&mut cmd, def.name, root, unit);
         crate::background::no_servers(&mut cmd, def.name);
+        // Its settings come later, and count.
+        let _server = crate::compiler_server::attach(&mut cmd, def.name, &unit_dir);
         if !matches!(how, How::Full) {
             crate::background::bound(&mut cmd, def.name);
         }

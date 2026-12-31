@@ -115,6 +115,8 @@ export interface HubMemory {
     /** Of these, started again for the same worktree within 5 minutes. */
     again: number
   }
+  /** .NET compiler servers loaded, shared by all worktrees. */
+  compiler_servers?: number
   error: string | null
   text: string
 }

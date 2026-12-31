@@ -303,6 +303,7 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
         let checkers = tokio::task::spawn_blocking(move || {
             h.diag.stop_all();
             h.lsp.stop_all();
+            crate::compiler_server::stop_all();
         });
         if anew {
             handover::finish(&done).await;

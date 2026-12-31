@@ -271,6 +271,8 @@ export function MemoryCard() {
                 their {mem(m.checkers.allowed_mb)}.
                 {m.checkers.stopped > 0 &&
                   ` Since the hub started, ${m.checkers.stopped} stopped to free memory, ${m.checkers.again} of them started again for the same worktree within 5 minutes.`}
+                {!!m.compiler_servers &&
+                  " A .NET compiler server is loaded, shared by all worktrees."}
               </p>
             )}
           </>

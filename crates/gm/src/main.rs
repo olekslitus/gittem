@@ -23,6 +23,7 @@ mod comments;
 mod commit_hooks;
 mod commits;
 mod compiled;
+mod compiler_server;
 mod config;
 mod context_cli;
 mod context_health;

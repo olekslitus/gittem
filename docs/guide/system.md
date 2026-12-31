@@ -103,6 +103,7 @@ Type checkers, linters and language servers have a budget of their own: an eight
 
 - Checkers stay loaded between checks, which makes the next check fast, while a project's take at most half of the budget and those of all worktrees in use fit together. Otherwise each check starts them anew.
 - When a project's checkers don't fit into the budget together, they run one after another.
+- All .NET checks share one compiler server, whichever worktree they are in. It takes about 240 MB, and saves more the more projects an edit recompiles: with six small ones, a check took 2.8 seconds instead of 6.6, and with one 1.9 instead of 2.4. It stops after 5 minutes without a .NET check. To do without it, set `compiler_server = false` under `[hub]` in [your own `gittem.toml`](../reference/config.md#hub-and-resources).
 - A check after an edit waits for room. One you or an agent asks for waits up to 30 seconds, then says that it wasn't done.
 
 The memory card and `gm resources memory` show what they use, and how many were stopped to free memory. If many of those were started again within 5 minutes, checks do their work twice: raise the budget.

@@ -14,6 +14,7 @@ use std::time::Duration;
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use super::state::SharedHub;
+use crate::compiler_server;
 
 const GB: u64 = 1024 * 1024 * 1024;
 const EVERY: Duration = Duration::from_secs(10);
@@ -166,7 +167,9 @@ pub fn spawn(hub: SharedHub) {
             }
             hub.diag.stop_idle();
             hub.lsp.stop_idle();
-            let held: Vec<Helper> = hub.diag.helpers().into_iter().chain(hub.lsp.helpers()).collect();
+            compiler_server::stop_idle();
+            let held: Vec<Helper> =
+                hub.diag.helpers().into_iter().chain(hub.lsp.helpers()).chain(compiler_server::helpers()).collect();
             let asked = ASKED.lock().unwrap().clone();
             let pids: Vec<u32> = held.iter().map(|h| h.pid).chain(asked.iter().map(|(p, ..)| *p)).collect();
             publish(pids.clone(), &mut last);
@@ -204,7 +207,7 @@ pub fn spawn(hub: SharedHub) {
             for pid in over_budget(sized, limit) {
                 // Alone over the budget: starting it again would only repeat this.
                 let too_big = !low && sizes[&pid] > budget(total);
-                if hub.diag.stop_pid(pid, too_big) || hub.lsp.stop_pid(pid) {
+                if hub.diag.stop_pid(pid, too_big) || hub.lsp.stop_pid(pid) || compiler_server::stop_pid(pid) {
                     hub.room.stopped(&whose[&pid]);
                     tracing::info!(
                         "stopped a checker or language server holding {} MB: {}",

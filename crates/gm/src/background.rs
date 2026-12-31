@@ -56,20 +56,20 @@ pub fn bound(cmd: &mut Command, tool: &str) {
         }
         _ => {}
     }
-    lower(cmd);
+    lower(cmd, NICE);
 }
 
 /// Start `cmd` in a session of its own, so it can be stopped with all it started, and at a low
-/// priority for processor and disk, which what it starts takes over.
-fn lower(cmd: &mut Command) {
+/// priority (`nice`: how far it is lowered) for processor and disk, which what it starts takes over.
+pub fn lower(cmd: &mut Command, nice: i32) {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        let set = || {
+        let set = move || {
             // SAFETY: plain system calls on the calling process.
             unsafe {
                 libc::setsid();
-                libc::setpriority(libc::PRIO_PROCESS, 0, NICE);
+                libc::setpriority(libc::PRIO_PROCESS, 0, nice);
                 #[cfg(target_os = "macos")]
                 setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, IOPOL_UTILITY);
                 #[cfg(target_os = "linux")]
@@ -81,7 +81,7 @@ fn lower(cmd: &mut Command) {
         unsafe { cmd.pre_exec(set) };
     }
     #[cfg(not(unix))]
-    let _ = cmd;
+    let _ = (cmd, nice);
 }
 
 #[cfg(target_os = "macos")]

@@ -43,6 +43,8 @@ pub enum Who {
     Checks(PathBuf, String),
     /// The language server of a folder in a checkout: (checkout, folder).
     Server(PathBuf, PathBuf),
+    /// .NET's compiler server, which all worktrees share.
+    Compiler,
 }
 
 /// Something that is about to start.
@@ -242,6 +244,7 @@ impl Room {
                 hub.lsp.stop_unit(root, unit);
                 true
             }
+            Who::Compiler => crate::compiler_server::stop_unused(),
         })
     }
 
@@ -399,7 +402,9 @@ impl Room {
     /// What each holds now.
     pub fn measured(&self, sizes: &HashMap<Who, u64>, loose: u64) {
         let mut st = self.state.lock().unwrap();
-        st.loose = loose;
+        // One that no check claims any more still holds its memory.
+        let unclaimed = sizes.iter().filter(|(w, _)| !st.claims.contains_key(w)).map(|(_, b)| b).sum::<u64>();
+        st.loose = loose + unclaimed;
         // Most checks are over between two looks: what stays of them says what they take.
         let mut grown = Vec::new();
         for (w, c) in &mut st.claims {

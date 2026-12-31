@@ -91,6 +91,8 @@ pub struct Config {
     pub idle_minutes: Option<f64>,
     /// How much memory the hub may take: `auto` (default), a size or a part of the machine's.
     pub memory: Option<String>,
+    /// Whether .NET checks share a compiler server (default: yes).
+    pub compiler_server: Option<bool>,
     /// How many heavy jobs run at once (default: by the machine's cores; 0: none waits).
     pub heavy_at_once: Option<usize>,
     #[serde(default)]

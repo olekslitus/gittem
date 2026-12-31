@@ -121,6 +121,9 @@ pub struct MemoryView {
     pub all: Option<profile::Profiled>,
     /// The type checkers, linters and language servers it keeps or runs.
     pub checkers: Checkers,
+    /// .NET compiler servers that run, and whether checks may share one.
+    pub compiler_servers: usize,
+    pub compiler_server: bool,
     /// What is wrong with the setting; `auto` counts until it is fixed.
     pub error: Option<String>,
 }
@@ -199,6 +202,9 @@ impl Memory {
                 c.stopped, c.again
             ));
         }
+        if v.compiler_servers > 0 {
+            out.push_str(" A .NET compiler server is loaded, shared by all worktrees.");
+        }
         out.push('\n');
         out
     }
@@ -226,6 +232,8 @@ impl Memory {
             projects: projects.iter().map(of).collect(),
             all: self.profile.view(),
             checkers,
+            compiler_servers: crate::compiler_server::running(),
+            compiler_server: crate::compiler_server::on(),
             error,
         }
     }

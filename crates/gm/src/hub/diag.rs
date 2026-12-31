@@ -473,8 +473,11 @@ fn run_loop(hub: SharedHub, project: String, wt: PathBuf, mut asked: bool) {
         };
         let whole = result.as_ref().is_ok_and(|r| r.as_ref().is_some_and(|r| !stopped(r)));
         for n in &needs {
-            let Who::Checks(_, label) = &n.who else { continue };
-            hub.room.done(&n.who, whole, hub.diag.resident(&wt, label));
+            let stays = match &n.who {
+                Who::Checks(_, label) => hub.diag.resident(&wt, label),
+                _ => crate::compiler_server::running() > 0,
+            };
+            hub.room.done(&n.who, whole, stays);
         }
         tracing::debug!("diagnostics: {} checked in {} ms", wt.display(), t0.elapsed().as_millis());
         {
@@ -632,7 +635,10 @@ fn needs(project: &str, wt: &Path, tc: &crate::toolchain::Toolchain) -> Vec<Need
             stays: crate::toolchain::def(t.tool).is_some_and(|d| !d.watch.is_empty()),
         }
     };
-    crate::diagnostics::needed(tc, &JOBS, Some(&changed)).into_iter().map(of).collect()
+    let tools = crate::diagnostics::needed(tc, &JOBS, Some(&changed));
+    let shared = tools.iter().any(|(t, _)| t.tool == "dotnet-build") && crate::compiler_server::on();
+    let server = Need { who: Who::Compiler, like: "compiler dotnet".into(), unknown: UNKNOWN_LINTER, stays: false };
+    tools.into_iter().map(of).chain(shared.then_some(server)).collect()
 }
 
 /// `background`: nobody waits for it.
