@@ -63,7 +63,8 @@ Every command exits `0` on success, `1` on an error, and `3` when it needs a hub
 | `gm wait` | `0` the event happened; `2` it was a failure (CI failed, changes requested, a conflict, a job failed); `124` `--timeout` passed; `1` the watch expired or was removed |
 | `gm test` | the tests' own exit code; `0` when nothing is affected |
 | `gm failures` | `0` whatever the labels say: it reports |
-| `gm diag` | `1` when the change introduced an error |
+| `gm diag` | `1` when the change introduced an error; `2` when it found none but a checker failed, so the change isn't checked |
+| `gm coverage` | `2` when a test run failed before it wrote a report; failing tests that were measured don't change it |
 | `gm docs check` | `1` when a reference is broken; with `--base`, only references the change breaks or broken ones in docs it edits |
 | `gm changelog check` | `1` when the change moves the public surface without an entry, or can break callers and no entry says whether it does |
 | `gm deps --check` | `1` on license errors or a lockfile it can't read, or with `--fail-on`, on vulnerabilities at or above that severity or packages that weren't looked up |
@@ -724,7 +725,7 @@ gm diag [--repo <PATH>] [--base <REV>] [--jobs typecheck,lint] [--json]
 | `--jobs <LIST>` | Which jobs to run (default `typecheck,lint`) |
 | `--json` | Print the full report |
 
-Exit code `1` when the change introduced an error.
+Exit code `1` when the change introduced an error. `2` when it found none, but a checker failed (it crashed, or printed nothing gittem can read): the last line names it, and the change isn't checked. A checker that isn't installed is listed as `missing` and doesn't change the exit code.
 
 The base is checked once per commit, in a snapshot under `~/.gittem/base/`, and the result is cached. Teammates' hubs share these results through the [shared cache](#gm-cache), so a base one person checked isn't checked again by another. On a 22,000-file monorepo: 124 s for a cold base, 15 s with the base cached.
 
@@ -1244,6 +1245,8 @@ pytest-cov in .: ran (8412 ms, exit 0)
 Your change: 10 of 20 changed code lines run by tests (50%)
   not run: src/app/services/orders/refunds.py:62-63,67,70,74,77,80,83,86,89
 ```
+
+Exit code `2` when a test run failed before it wrote a report: the last line names it. Tests that fail and still write one were measured, and don't change the exit code. A change without measured lines says "nothing to measure".
 
 Only code lines count: a changed blank line or comment is not "uncovered". Reports are written to gittem's data folder (`~/.gittem/coverage/`), never into the repository.
 
