@@ -13,6 +13,10 @@ pub(super) fn command(hub: &Hub, req: &Request, root: &Path) -> Option<Hint> {
     }
     let cmd = req.command.as_deref().filter(|c| !c.trim().is_empty())?;
     let out = req.output.as_deref().unwrap_or("");
+    // `gm test` had nothing to run: nothing failed that something will fix.
+    if crate::context_cli::ends_with_gm_test(cmd) && crate::impact::found_nothing_to_run(out) {
+        return None;
+    }
     let failed = if req.moment == "failed" { Some(true) } else { req.failed };
     let session = req.session.as_deref().filter(|s| !s.is_empty());
     if let Some(s) = session {
@@ -90,6 +94,21 @@ mod tests {
         };
         let out = "npm error Missing script: \"build\"";
         assert_eq!(ask("failed", false, "npm error something else"), "");
+        // `gm test` with nothing to run isn't a failure to help with. What failed after it is.
+        let none = format!("{}: no tests\n{out}", crate::impact::NOTHING_TESTED);
+        let tested = |cmd: &str| {
+            let req = Request {
+                moment: "tested".into(),
+                cwd: Some(t.to_string_lossy().into()),
+                command: Some(cmd.into()),
+                output: Some(none.clone()),
+                failed: Some(true),
+                ..Default::default()
+            };
+            command(&hub, &req, &t).is_some()
+        };
+        assert!(!tested("cd . && gm test --affected") && !tested("gittem test --affected"));
+        assert!(tested("gm test --affected; npm run build"));
         let said = ask("failed", false, out);
         assert!(said.contains("`cd web && npm run build`"), "{said}");
         assert_eq!(ask("failed", false, out), "");

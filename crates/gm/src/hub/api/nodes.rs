@@ -155,19 +155,23 @@ pub(super) async fn create_job(
             };
             let report = crate::impact::analyze(&p.path, &idx, &req)?;
             let run = report.runnable_tests(&p.path);
-            Ok((report.test_command(&p.path, Some(template.as_str())), report.selection(&run)))
+            let template = Some(template.as_str());
+            let command = report.test_command(&p.path, template);
+            let sel = report.selection(&run, template, command.as_deref());
+            let none = match &sel.untested {
+                Some(why) => format!("nothing tests the change: {why}"),
+                None => "no tests are affected by the change".into(),
+            };
+            Ok((command, sel, none))
         })
         .await;
         match planned {
-            Ok(Ok((Some(cmd), sel))) => {
+            Ok(Ok((Some(cmd), sel, _))) => {
                 command = cmd;
                 selection = Some(sel);
             }
-            Ok(Ok((None, sel))) => {
-                return Json(
-                    json!({ "skipped": true, "reason": "no tests are affected by the change", "selection": sel }),
-                )
-                .into_response();
+            Ok(Ok((None, sel, none))) => {
+                return Json(json!({ "skipped": true, "reason": none, "selection": sel })).into_response();
             }
             Ok(Err(e)) => return err(StatusCode::BAD_REQUEST, e.to_string()),
             Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),

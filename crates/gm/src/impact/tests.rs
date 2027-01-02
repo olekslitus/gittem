@@ -2,6 +2,7 @@
 //! repositories.
 
 mod follow;
+mod untested;
 
 use std::process::Command;
 

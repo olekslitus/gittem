@@ -67,7 +67,7 @@ interface Job {
   project: string | null;    // project id the job ran in
   project_name: string | null;
   // Affected-tests jobs only: what the change selected (tests = paths run; 0 on a full-suite run).
-  selection?: { base: string | null; base_sha: string | null; rev: string | null; changed_files: number; tests: number; tests_total: number; full_suite: string | null; uncovered: number; unfollowed: string[]; analyze_ms: number };
+  selection?: { base: string | null; base_sha: string | null; rev: string | null; changed_files: number; tests: number; tests_total: number; full_suite: string | null; uncovered: number; untested: string | null; unfollowed: string[]; analyze_ms: number };
 }
 
 interface Project {
@@ -226,7 +226,7 @@ Diffs the working tree against the base (`base`, default the base branch as in [
 
 Each selected test has a **reason chain** in `reasons` (`api/schema.py:order_status → tests/ops.py:STATUS_QUERY → tests/test_status.py`), each command a `why`, and a full-suite decision names what reached it. `shortlist` names the 5 most relevant tests (changed tests, then the most directly reached, tests named after the change first) with commands that run just them, pytest by node id where only some of a file's tests use the change. `estimate` counts the test files and test cases selected against the suite's, and once gittem has recorded runs that print their time and test count (pytest, cargo test, vitest, jest), gives `seconds`: the selection's tests at the recorded time per test, with `seconds_from` saying what that rests on.
 
-With `rev`, a commit that isn't what's checked out (or with uncommitted changes) is traced through an index of the commit's own tree, read from git; `graph` says which tree the graph came from. Changed files in languages the index doesn't parse are listed in `uncovered`, except vendored and built files (build folders, `.xcframework` bundles, Carthage and CocoaPods checkouts, `.gitattributes` `linguist-vendored` or `linguist-generated`, `test.vendored`), which are in `vendored`.
+With `rev`, a commit that isn't what's checked out (or with uncommitted changes) is traced through an index of the commit's own tree, read from git; `graph` says which tree the graph came from. Changed code in languages gittem doesn't select tests for is listed in `uncovered`, unless a `test.commands` command covers its folder, which then runs as a whole; `selection.untested` (jobs, and `gm test --affected --plan --json`) says why nothing tests the change, when there is such code and no command runs; otherwise it is `null`. Left out are vendored and built files (build folders, `.xcframework` bundles, Carthage and CocoaPods checkouts, `.gitattributes` `linguist-vendored` or `linguist-generated`, `test.vendored`): they are in `vendored`.
 
 `deploys=true` adds `deploys`, the deployables the change ships in, those it edits first: `{ id, name, kind, deploy, root, why: "changed" | "uses" | "includes", files, files_total }` (see [`gm deploy`](cli.md#gm-deploy)). It reads the repository's deployables, so it is off by default.
 
@@ -249,7 +249,7 @@ type ImpactReport = {
   shortlist: { tests: { path: string; ids?: string[]; why: string }[]; commands: string[]; more: number }
   estimate: { files: number; tests: number; suite_files: number; suite_tests: number; percent: number; seconds?: number; seconds_from?: string }
   full_suite: string | null // why the whole suite should run, if it should
-  uncovered: string[] // changed code in languages gittem doesn't trace to tests (Swift, Java, ...)
+  uncovered: string[] // changed code in languages gittem doesn't trace to tests (Swift, Java, ...), with no command of its own in test.commands
   unfollowed: string[] // changes whose users couldn't be told, each with why: having no tests for them isn't an answer
   depth: number // how far the change was followed
   further?: { tests: number; depth: number } // test files past that, not in `tests`, and the depth that selects them

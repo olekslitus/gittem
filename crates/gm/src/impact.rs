@@ -34,9 +34,9 @@ mod statements;
 mod users;
 mod why;
 
+pub(crate) use commands::{NOTHING_TESTED, UNTESTED, found_none, found_nothing_to_run, named, shell_quote};
 use commands::{Packages, commands_for, pytest_testpaths};
 pub use commands::{Planned, Selection};
-pub(crate) use commands::{found_none, shell_quote};
 use diff::{DiffFile, parse_diff};
 pub use further::Further;
 
@@ -144,9 +144,16 @@ pub struct ImpactReport {
     /// Set when the change can affect every test (dependencies, root test setup or test
     /// config): a run should then be the full suite, whatever `tests` says.
     pub full_suite: Option<String>,
-    /// Changed code files in languages without test selection (e.g. Java, Kotlin, Swift): their
-    /// tests are not selected here and need their own suite. Vendored and built files are left out.
+    /// Changed code files in languages without test selection (e.g. Java, Kotlin, Swift) that no
+    /// command of the project's own covers (`test.commands`): their tests are not selected here and
+    /// need their own suite. Vendored and built files are left out.
     pub uncovered: Vec<String>,
+    /// All changed code files in those languages, covered or not.
+    #[serde(skip)]
+    pub untraced: Vec<String>,
+    /// The project's own commands that run for them.
+    #[serde(skip)]
+    pub suites: Vec<String>,
     /// Changes gm looked for the users of and couldn't tell, each with why: a data file no code
     /// names, a method called `run` whose class nothing names. Not having tests for these isn't
     /// having none.
@@ -856,6 +863,37 @@ pub fn analyze(root: &Path, idx: &CodeIndex, req: &Request) -> anyhow::Result<Im
             p.why = format!("{} test files; the most relevant: {best}: {}", p.tests.len(), why_of(best));
         }
     }
+    // Changed code whose tests gittem doesn't select: the command the project gives for its folder.
+    let code_ext: Vec<String> = changed
+        .iter()
+        .filter(|c| {
+            c.path.rsplit_once('.').is_some_and(|(_, e)| UNCOVERED_EXT.contains(&e.to_ascii_lowercase().as_str()))
+        })
+        .map(|c| c.path.clone())
+        .collect();
+    let mut vendored: Vec<String> = rules::vendored(root, &code_ext, &settings.vendored).into_iter().collect();
+    vendored.sort();
+    let untraced: Vec<String> = code_ext.into_iter().filter(|p| !vendored.contains(p)).collect();
+    let running = if untraced.is_empty() || settings.commands.is_empty() {
+        BTreeSet::new()
+    } else {
+        let all = idx.files.iter().map(|f| f.path.as_str()).filter(|p| runnable(p));
+        commands::folders_running(&settings.commands, &mut pk, all)
+    };
+    let mut uncovered = untraced.clone();
+    let mut suites: Vec<String> = Vec::new();
+    for (dir, (command, files)) in commands::suites_for(&untraced, &settings.commands, &running) {
+        uncovered.retain(|p| !files.contains(p));
+        suites.push(command.clone());
+        if plan.iter().all(|p| p.command != command) {
+            let why = format!(
+                "the whole suite: gittem doesn't select tests for the language of {} changed file(s) (e.g. {})",
+                files.len(),
+                files[0]
+            );
+            plan.push(Planned { command, package: Some(dir), tests: vec![], why, own: true, given: false });
+        }
+    }
     let commands: Vec<String> = plan.iter().map(|p| p.command.clone()).collect();
     let shortlist = why::shortlist(
         idx,
@@ -871,16 +909,6 @@ pub fn analyze(root: &Path, idx: &CodeIndex, req: &Request) -> anyhow::Result<Im
 
     let impacted_total = imp.len();
     imp.truncate(MAX_LISTED);
-    let code_ext: Vec<String> = changed
-        .iter()
-        .filter(|c| {
-            c.path.rsplit_once('.').is_some_and(|(_, e)| UNCOVERED_EXT.contains(&e.to_ascii_lowercase().as_str()))
-        })
-        .map(|c| c.path.clone())
-        .collect();
-    let mut vendored: Vec<String> = rules::vendored(root, &code_ext, &settings.vendored).into_iter().collect();
-    vendored.sort();
-    let uncovered: Vec<String> = code_ext.into_iter().filter(|p| !vendored.contains(p)).collect();
     // What a package's whole test command covers was tested, followed or not.
     let whole = |path: &str| {
         plan.iter()
@@ -916,6 +944,8 @@ pub fn analyze(root: &Path, idx: &CodeIndex, req: &Request) -> anyhow::Result<Im
         impacted: imp,
         full_suite,
         uncovered,
+        untraced,
+        suites,
         unfollowed,
         further,
         loaded,

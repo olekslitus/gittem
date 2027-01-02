@@ -24,13 +24,32 @@ pub struct Selection {
     pub tests_total: usize,
     pub full_suite: Option<String>,
     pub uncovered: usize,
+    /// Why nothing tests the change, when code changed that should be and there is no command to run.
+    pub untested: Option<String>,
     /// Changes whose tests couldn't be told (`ImpactReport::unfollowed`).
     pub unfollowed: Vec<String>,
     pub analyze_ms: u64,
 }
 
 impl ImpactReport {
-    pub fn selection(&self, run: &[String]) -> Selection {
+    /// Changed code that gittem selects no tests for and no command of the project covers. A
+    /// `template` runs instead of the project's commands, so it's all such code then.
+    pub fn uncovered_by(&self, template: Option<&str>) -> &[String] {
+        if template.is_some_and(|t| !t.trim().is_empty()) { &self.untraced } else { &self.uncovered }
+    }
+
+    /// `command` is what runs: `test_command` of the same `template`.
+    pub fn selection(&self, run: &[String], template: Option<&str>, command: Option<&str>) -> Selection {
+        let uncovered = self.uncovered_by(template);
+        let untested = (command.is_none() && !uncovered.is_empty()).then(|| {
+            let what = if self.uncovered.is_empty() {
+                "`[test.commands]` in gittem.toml has a command for them, which runs when you don't give one of your own"
+            } else {
+                "Run their suite yourself, or give its command under `[test.commands]` in gittem.toml"
+            };
+            let n = uncovered.len();
+            format!("gittem doesn't select tests for the language of {n} changed file(s): {}. {what}", named(uncovered))
+        });
         Selection {
             base: self.base.base.clone(),
             base_sha: self.base.base_sha.clone(),
@@ -40,7 +59,8 @@ impl ImpactReport {
             tests: if self.full_suite.is_some() { 0 } else { run.len() },
             tests_total: self.tests_total,
             full_suite: self.full_suite.clone(),
-            uncovered: self.uncovered.len(),
+            uncovered: uncovered.len(),
+            untested,
             unfollowed: self.unfollowed.clone(),
             analyze_ms: self.duration_ms,
         }
@@ -109,32 +129,43 @@ impl ImpactReport {
             };
             return Some(t.replace("{tests}", &args).trim().to_string());
         }
-        let cmds: Vec<String> = if self.full_suite.is_some() {
-            let mut c: Vec<String> = Vec::new();
+        // Each command, whether it is the project's own, and whether it may find no test: a
+        // selection can, and that isn't a failure. A whole suite without a test is one.
+        let mut cmds: Vec<(String, bool, bool)> = Vec::new();
+        if self.full_suite.is_some() {
             if self.tests_total > 0 && (root.join("pyproject.toml").exists() || root.join("pytest.ini").exists()) {
-                c.push("pytest".into());
+                cmds.push(("pytest".into(), false, true));
             }
-            c.extend(self.packages.iter().filter_map(|p| p.command.clone()).filter(|x| !x.starts_with("pytest")));
-            c
-        } else if run.is_empty() {
-            // No test files, but packages whose tests live in their code (Rust, Go) or run whole.
-            self.commands.iter().filter(|c| !c.starts_with("pytest")).cloned().collect()
+            let packages = self.packages.iter().filter_map(|p| p.command.clone()).filter(|c| !is_pytest(c));
+            cmds.extend(packages.map(|c| (c, false, false)));
+            for c in &self.suites {
+                match cmds.iter_mut().find(|(x, ..)| x == c) {
+                    Some(same) => same.2 = false,
+                    None => cmds.push((c.clone(), true, false)),
+                }
+            }
         } else {
-            self.commands.clone()
-        };
-        if cmds.is_empty() {
-            return None;
+            // With no test files left: packages whose tests live in their code (Rust, Go) or run whole.
+            let runs = |p: &&Planned| !run.is_empty() || p.tests.is_empty() || !is_pytest(&p.command);
+            // One that is also a whole suite's own command answers for that suite.
+            let given = |p: &Planned| p.given && !self.suites.contains(&p.command);
+            cmds.extend(self.plan.iter().filter(runs).map(|p| (p.command.clone(), p.own, given(p))));
         }
-        if cmds.len() == 1 && !cmds[0].starts_with("pytest") {
-            return Some(cmds[0].clone());
+        // pytest exits 5 when it collects no tests.
+        let may_find_none = |c: &(String, bool, bool)| is_pytest(&c.0) && c.2;
+        match cmds.as_slice() {
+            [] => return None,
+            [c] if !may_find_none(c) => return Some(c.0.clone()),
+            _ => {}
         }
-        // pytest exits 5 when a selection collects no tests: not a failure here.
         let mut s = String::from("rc=0");
         for c in &cmds {
-            if c.starts_with("pytest") {
-                s.push_str(&format!("; {c} || {{ r=$?; [ $r -eq 5 ] || [ $rc -ne 0 ] || rc=$r; }}"));
+            // In a shell of its own, so that one that changes the folder or exits leaves the next alone.
+            let line = if c.1 { format!("( {} )", c.0) } else { c.0.clone() };
+            if may_find_none(c) {
+                s.push_str(&format!("; {line} || {{ r=$?; [ $r -eq 5 ] || [ $rc -ne 0 ] || rc=$r; }}"));
             } else {
-                s.push_str(&format!("; {c} || {{ r=$?; [ $rc -ne 0 ] || rc=$r; }}"));
+                s.push_str(&format!("; {line} || {{ r=$?; [ $rc -ne 0 ] || rc=$r; }}"));
             }
         }
         s.push_str("; exit $rc");
@@ -221,6 +252,16 @@ pub struct Planned {
     pub tests: Vec<String>,
     /// Why it runs: the reason chain of its most relevant test, or what changed in the package.
     pub why: String,
+    /// The project's own command (`test.commands`).
+    #[serde(skip)]
+    pub own: bool,
+    /// Its test files are in the command: it runs those, and not all there are.
+    #[serde(skip)]
+    pub given: bool,
+}
+
+fn is_pytest(command: &str) -> bool {
+    command.split_whitespace().next() == Some("pytest")
 }
 
 fn rel_to(dir: &str, f: &str) -> String {
@@ -256,6 +297,26 @@ pub(crate) fn found_none(output: &str) -> bool {
         .any(|m| output.contains(m))
 }
 
+/// The exit code of `gm test` when changed code is in a language gittem doesn't select tests for
+/// and nothing ran: neither a pass nor a failure. To automake and Meson 77 is "skipped", and no
+/// test runner uses it.
+pub(crate) const UNTESTED: i32 = 77;
+
+/// What `gm test` prints when it exits with that.
+pub(crate) const NOTHING_TESTED: &str = "gm test: nothing tests this change (exit code 77)";
+
+/// Whether a command's output says that `gm test` had nothing to run for the change.
+pub(crate) fn found_nothing_to_run(output: &str) -> bool {
+    output.lines().any(|l| l.starts_with(NOTHING_TESTED))
+}
+
+/// The first of `files`, and how many more there are.
+pub(crate) fn named(files: &[String]) -> String {
+    let more = files.len().saturating_sub(5);
+    let first = files[..files.len() - more].join(", ");
+    if more == 0 { first } else { format!("{first} and {more} more") }
+}
+
 /// Why a command over `tests` runs: how many, and the reason chain of the first.
 fn tests_why(tests: &[&String], why: &dyn Fn(&str) -> String) -> String {
     match tests {
@@ -263,6 +324,51 @@ fn tests_why(tests: &[&String], why: &dyn Fn(&str) -> String) -> String {
         [t] => why(t),
         [t, ..] => format!("{} test files; the first: {}", tests.len(), why(t)),
     }
+}
+
+/// The nearest folder above `path` that the project gives a command of its own, `.` for the root.
+fn own_folder<'a>(own: &'a BTreeMap<String, String>, path: &str) -> Option<&'a String> {
+    let holds = |k: &str| k == "." || path.strip_prefix(k).is_some_and(|rest| rest.starts_with('/'));
+    own.keys().filter(|k| holds(k)).max_by_key(|k| k.len())
+}
+
+/// The folder in `test.commands` whose command runs the test file `t`: that of its package, the
+/// nearest one around the package, or the root's.
+fn folder_running<'a>(own: &'a BTreeMap<String, String>, pk: &mut Packages, t: &str) -> Option<&'a String> {
+    let package = pk.owner(t).filter(|d| !d.is_empty());
+    let holds = |k: &str| k == "." || package.as_deref().is_some_and(|d| d == k || d.starts_with(&format!("{k}/")));
+    own.keys().filter(|k| holds(k)).max_by_key(|k| k.len())
+}
+
+/// The folders in `test.commands` whose commands run `tests`, files gittem selects, or that hold
+/// some of them.
+pub(super) fn folders_running<'t>(
+    own: &BTreeMap<String, String>,
+    pk: &mut Packages,
+    tests: impl Iterator<Item = &'t str>,
+) -> BTreeSet<String> {
+    tests.flat_map(|t| [folder_running(own, pk, t), own_folder(own, t)]).flatten().cloned().collect()
+}
+
+/// The project's own commands for changed code gittem selects no tests for (`untraced`), by
+/// folder, each with the files it covers. A command that takes `{tests}` and runs tests gittem
+/// selects (`running`, by folder) is for those, not for this code.
+pub(super) fn suites_for(
+    untraced: &[String],
+    own: &BTreeMap<String, String>,
+    running: &BTreeSet<String>,
+) -> BTreeMap<String, (String, Vec<String>)> {
+    let mut out: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
+    for p in untraced {
+        let Some(k) = own_folder(own, p) else { continue };
+        if own[k].contains("{tests}") && running.contains(k) {
+            continue;
+        }
+        let command = own[k].replace("{tests}", "").trim().to_string();
+        out.entry(k.clone()).or_insert((command, vec![])).1.push(p.clone());
+    }
+    out.retain(|_, (c, _)| !c.is_empty());
+    out
 }
 
 /// Test commands: the project's own command for a package (`test.commands`), pytest with the
@@ -282,14 +388,7 @@ pub(super) fn commands_for(
     let mut by_own: BTreeMap<String, Vec<&String>> = BTreeMap::new();
     let mut rest: Vec<&String> = Vec::new();
     for t in tests {
-        let owner = pk.owner(t);
-        let key = owner.as_deref().map(|d| if d.is_empty() { "." } else { d }).unwrap_or(".");
-        // The nearest package with a command of its own, or the root's.
-        let hit = own
-            .keys()
-            .filter(|k| *k == "." || key == k.as_str() || key.starts_with(&format!("{k}/")))
-            .max_by_key(|k| k.len());
-        match hit {
+        match folder_running(own, pk, t) {
             Some(k) => by_own.entry(k.clone()).or_default().push(t),
             None => rest.push(t),
         }
@@ -303,6 +402,8 @@ pub(super) fn commands_for(
             package: Some(dir.clone()),
             tests: ts.iter().map(|t| t.to_string()).collect(),
             why: tests_why(ts, why),
+            own: true,
+            given: own[dir].contains("{tests}"),
         });
     }
     let py: Vec<&String> = rest.iter().copied().filter(|t| t.ends_with(".py")).collect();
@@ -312,6 +413,8 @@ pub(super) fn commands_for(
             package: None,
             tests: py.iter().map(|t| t.to_string()).collect(),
             why: tests_why(&py, why),
+            own: false,
+            given: true,
         });
     }
     // C#: `dotnet test` per test project, filtered to the selected test classes (file name = class
@@ -338,6 +441,8 @@ pub(super) fn commands_for(
             package: Some(dir.clone()),
             tests: ts.iter().map(|t| t.to_string()).collect(),
             why: tests_why(&ts, why),
+            own: false,
+            given: true,
         });
     }
     // JS: a package whose test script is one vitest or jest command runs just its selected test
@@ -378,7 +483,8 @@ pub(super) fn commands_for(
             ),
         };
         if !out.iter().any(|o| o.command == command) {
-            out.push(Planned { command, package: Some(p.dir.clone()), tests, why });
+            let given = !tests.is_empty();
+            out.push(Planned { command, package: Some(p.dir.clone()), tests, why, own: false, given });
         }
     }
     for p in packages.iter().filter(|p| matches!(p.kind.as_str(), "cargo" | "go")) {
@@ -397,7 +503,14 @@ pub(super) fn commands_for(
             (c, 0) => format!("{c} of its files changed"),
             (c, i) => format!("{c} of its files changed, {i} use the change"),
         };
-        out.push(Planned { command: cmd.clone(), package: Some(p.dir.clone()), tests: vec![], why });
+        out.push(Planned {
+            command: cmd.clone(),
+            package: Some(p.dir.clone()),
+            tests: vec![],
+            why,
+            own: false,
+            given: false,
+        });
     }
     out
 }

@@ -203,6 +203,15 @@ pub(crate) fn is_test_command(cmd: &str) -> bool {
     })
 }
 
+/// Whether the last command of a line, whose exit code is the line's, is `gm test`.
+pub(crate) fn ends_with_gm_test(cmd: &str) -> bool {
+    commands(cmd).last().is_some_and(|words| {
+        let w: Vec<&str> = words.iter().map(String::as_str).skip_while(|x| x.contains('=')).collect();
+        let name = |p: &str| matches!(p.rsplit('/').next(), Some("gm" | "gittem"));
+        test_runner(&w).is_some_and(|r| name(r[0]) && r.get(1) == Some(&"test"))
+    })
+}
+
 /// The test command in a simple command's words, without what runs it (`uv run`, `npx`), when it
 /// is one.
 pub(crate) fn test_runner<'a, 'b>(w: &'b [&'a str]) -> Option<&'b [&'a str]> {
@@ -284,7 +293,7 @@ pub(crate) fn test_runner<'a, 'b>(w: &'b [&'a str]) -> Option<&'b [&'a str]> {
         || (matches!(a, "npm" | "pnpm" | "yarn")
             && (b == "test" || b == "t" || (b == "run" && c.starts_with("test")) || b.starts_with("test")))
         || (a == "make" && b.starts_with("test"))
-        || (a == "gm" && matches!(b, "test" | "coverage"));
+        || (matches!(a, "gm" | "gittem") && matches!(b, "test" | "coverage"));
     is.then(|| &w[i..])
 }
 
@@ -431,6 +440,7 @@ mod tests {
             "go test ./...",
             "npx vitest run",
             "gm test --affected",
+            "gittem test --affected",
             "CI=1 bundle exec rspec spec/a_spec.rb",
             "make test-fast",
             "timeout 600 cargo nextest run",

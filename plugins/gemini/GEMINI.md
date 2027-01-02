@@ -19,7 +19,7 @@ gittem's MCP server lists `explore`, `read_symbol`, `find_references`, `check_ch
 ## Before you say you're done
 
 1. `check_changes`, and fix every `error` it reports. In a Rust or .NET project it also compiles the change; `types: false` checks the rules alone.
-2. Run only the tests your change reaches: `gm test --affected`.
+2. Run only the tests your change reaches: `gm test --affected`. Exit code 77 isn't a pass: nothing tested the change, so run that code's own suite.
 3. `gm verify` runs what CI would run, narrowed to your change. `gm verify --record` keeps a signed result that CI can accept instead of running the same tests again.
 
 ## After opening a pull request
