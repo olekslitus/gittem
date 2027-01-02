@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 import { ArrowUpRightIcon, BookOpenIcon } from "lucide-react"
 
+import { Spinner } from "@/components/ui/spinner"
 import { docsUrl } from "@/nav"
 
 import { cn } from "@/lib/utils"
@@ -47,7 +48,7 @@ export function PageHeader({
       className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <h1 className="font-pixel text-[25px] leading-none">{title}</h1>
+        <h1 className="truncate gm-title">{title}</h1>
         {badge}
         {meta && (
           <div className="min-w-0 truncate text-xs text-muted-foreground">
@@ -79,6 +80,27 @@ export function SectionTitle({
   )
 }
 
+/** A page's numbers, as one strip. Its children are `Stat`s. */
+export function Stats({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      data-slot="stats"
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border bg-clip-padding shadow-card *:last:odd:max-lg:col-span-2",
+        className
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
 export function Stat({
   label,
   value,
@@ -100,7 +122,10 @@ export function Stat({
     primary: "text-foreground",
   }[tone ?? "default"]
   return (
-    <div className="flex flex-col gap-1 rounded-xl border bg-card p-4">
+    <div
+      data-slot="stat"
+      className="flex flex-col gap-1 rounded-xl border bg-card p-4 shadow-card in-data-[slot=stats]:rounded-none in-data-[slot=stats]:border-0 in-data-[slot=stats]:shadow-none"
+    >
       <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
         {label}
         {Icon && <Icon className={cn("size-3.5", toneCls)} />}
@@ -139,11 +164,37 @@ export function EmptyState({
       data-slot="empty-state"
       className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center"
     >
-      <Icon className="size-6 text-muted-foreground" />
-      <div className="font-medium">{title}</div>
+      <Icon className="size-5 text-muted-foreground" />
+      <div className="text-sm font-medium">{title}</div>
       {children && (
-        <div className="max-w-md text-sm text-muted-foreground">{children}</div>
+        <div className="max-w-md text-ui text-pretty text-muted-foreground">
+          {children}
+        </div>
       )}
+    </div>
+  )
+}
+
+/** While a page or a part of it is being read. It waits a moment before it shows, so a quick answer
+ * doesn't flash a spinner first. */
+export function LoadingState({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      role="status"
+      data-slot="loading-state"
+      className={cn(
+        "flex gm-late items-center gap-2 text-ui text-muted-foreground",
+        className
+      )}
+    >
+      <Spinner />
+      {children}
     </div>
   )
 }
@@ -159,7 +210,7 @@ export function RelatedLink({
   return (
     <Link
       to={to}
-      className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[13px] text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-ui text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}
       <ArrowUpRightIcon className="size-3.5" />
@@ -180,7 +231,7 @@ export function DocsLink({
       href={docsUrl(path)}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-ui text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       <BookOpenIcon className="size-3.5" />
       {children}

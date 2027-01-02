@@ -124,7 +124,7 @@ function createWindow() {
           visualEffectState: "active",
           backgroundColor: "#00000000",
         }
-      : { backgroundColor: "#141414", autoHideMenuBar: true, icon: ICON }),
+      : { backgroundColor: "#161615", autoHideMenuBar: true, icon: ICON }),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

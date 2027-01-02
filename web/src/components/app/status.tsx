@@ -216,7 +216,7 @@ export function UsageSpark({
         <span className="font-mono tabular-nums">
           {detail ?? `${Math.round(v)}%`}
           {!detail && pts.length > 5 && (
-            <span className="ml-1.5 opacity-60">avg {Math.round(avg)}%</span>
+            <span className="ml-1.5">avg {Math.round(avg)}%</span>
           )}
         </span>
       </div>

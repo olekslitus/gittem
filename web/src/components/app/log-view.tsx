@@ -5,9 +5,9 @@ import { clockTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const STREAM_CLS: Record<JobLogLine["stream"], string> = {
-  stdout: "text-neutral-200",
+  stdout: "text-term-foreground",
   stderr: "text-term-error",
-  system: "text-neutral-400",
+  system: "text-term-muted",
 }
 
 /** Lines per block. A block that is full never renders again. */
@@ -24,12 +24,12 @@ const Block = memo(
       >
         {lines.map((l) => (
           <div key={l.seq} className="flex gap-3 whitespace-pre-wrap">
-            <span className="shrink-0 text-neutral-600 tabular-nums select-none">
+            <span className="shrink-0 text-term-muted tabular-nums select-none">
               {clockTime(l.ts)}
             </span>
             <span className={cn("min-w-0 break-all", STREAM_CLS[l.stream])}>
               {l.stream === "system" && (
-                <span className="text-neutral-500">› </span>
+                <span className="text-term-muted">› </span>
               )}
               {l.text}
             </span>
@@ -80,10 +80,10 @@ export function LogView({
         const el = e.currentTarget
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
       }}
-      className="gm-scroll h-full min-h-80 overflow-auto rounded-xl border border-term-border bg-term p-4 font-mono text-[12.5px] leading-relaxed"
+      className="gm-scroll h-full min-h-80 overflow-auto rounded-xl border border-term-border bg-term p-4 font-mono text-xs leading-relaxed"
     >
       {lines.length === 0 && (
-        <div className="text-neutral-500">
+        <div className="text-term-muted">
           {running ? "Waiting for output…" : "No output."}
         </div>
       )}
@@ -91,7 +91,7 @@ export function LogView({
         <Block key={b.id} lines={b.lines} live={i >= parts.length - 2} />
       ))}
       {running && (
-        <span className="mt-1 inline-block h-4 w-2 animate-pulse bg-neutral-400" />
+        <span className="mt-1 inline-block h-4 w-2 animate-pulse bg-term-muted" />
       )}
     </div>
   )
