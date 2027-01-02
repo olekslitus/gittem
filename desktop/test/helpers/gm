@@ -24,7 +24,10 @@ if (args[0] === "node") {
   const projects = repo ? [{ id: path.basename(repo), path: fs.realpathSync(repo) }] : [];
   const started_at = Date.now();
   let last = false;
-  process.on("SIGUSR2", () => (last = true));
+  process.on("SIGUSR2", () => {
+    last = true;
+    fs.writeFileSync(path.join(process.env.GITTEM_HOME, "last-answer"), ""); // the test waits for it
+  });
   const server = http.createServer(async (req, res) => {
     const say = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (req.headers.authorization !== `Bearer ${token}`) return say(401, { error: "missing or invalid token" });
