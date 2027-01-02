@@ -40,15 +40,15 @@ export function McpKeys() {
     <section className="flex flex-col gap-3">
       <div>
         <h2 className="text-sm font-medium">Agents on other machines</h2>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
+        <p className="mt-0.5 text-ui text-muted-foreground">
           An agent in a container or on another machine can read this hub's code
           at <Mono>{data?.address ?? "/mcp"}</Mono> with a key of its own. It
           can't change anything or run commands.
         </p>
       </div>
-      {error && <p className="text-[13px] text-destructive">{error}</p>}
+      {error && <p className="text-ui text-destructive">{error}</p>}
       {data && data.keys.length > 0 && (
-        <div className="gm-scroll overflow-x-auto rounded-xl border bg-card">
+        <div className="gm-scroll overflow-x-auto gm-card">
           <Table>
             <TableHeader>
               <TableRow>

@@ -8,7 +8,6 @@ import {
   ExternalLinkIcon,
   FileWarningIcon,
   HistoryIcon,
-  Loader2Icon,
   RefreshCwIcon,
   ScaleIcon,
   SearchIcon,
@@ -34,6 +33,8 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  LoadingState,
+  Stats,
 } from "@/components/app/page"
 import { SeverityBadge, VulnCard } from "@/components/app/vulnerability"
 import { Badge } from "@/components/ui/badge"
@@ -74,6 +75,7 @@ import { cn } from "@/lib/utils"
 import { oneOf } from "@/lib/params"
 import { showError } from "@/lib/errors"
 import { Pressable } from "@/components/ui/pressable"
+import { Spinner } from "@/components/ui/spinner"
 
 const ECO_LABEL: Record<Ecosystem, string> = {
   pypi: "PyPI",
@@ -132,7 +134,7 @@ function LicenseBadge({ c }: { c: DepComponent }) {
         render={
           <span
             className={cn(
-              "inline-flex h-5 max-w-44 items-center truncate rounded-md border px-1.5 font-mono text-[11px]",
+              "inline-flex h-5 max-w-44 items-center truncate rounded-md border px-1.5 font-mono text-2xs",
               tone
             )}
           />
@@ -353,11 +355,7 @@ export function DependenciesPage() {
           {error}
         </EmptyState>
       )}
-      {!data && !error && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" /> Reading lockfiles…
-        </div>
-      )}
+      {!data && !error && <LoadingState>Reading lockfiles…</LoadingState>}
 
       {data && data.components.length === 0 && (
         <EmptyState icon={BoxesIcon} title="No lockfiles found">
@@ -391,7 +389,7 @@ export function DependenciesPage() {
             <EnrichmentStatus inv={data} now={now} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Stats className="lg:grid-cols-5">
             <Stat
               label="Packages"
               value={num(s.total)}
@@ -447,7 +445,7 @@ export function DependenciesPage() {
               icon={FileWarningIcon}
               hint={deprecated.why ?? "marked by their authors"}
             />
-          </div>
+          </Stats>
 
           <div className="flex flex-wrap items-center gap-2">
             <Tabs
@@ -564,8 +562,7 @@ function EnrichmentStatus({ inv, now }: { inv: DepsInventory; now: number }) {
   if (e.status === "running")
     return (
       <span className="flex items-center gap-1.5">
-        <Loader2Icon className="size-3 animate-spin" /> Looking up release dates
-        and advisories…
+        <Spinner className="size-3" /> Looking up release dates and advisories…
       </span>
     )
   if (e.status === "offline")
@@ -599,16 +596,16 @@ function DepRow({
       <TableCell className="max-w-80">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium">{c.name}</span>
-          <span className="shrink-0 text-[11px] text-muted-foreground">
+          <span className="shrink-0 text-2xs text-muted-foreground">
             {ECO_LABEL[c.ecosystem]}
           </span>
           {c.direct && (
-            <Badge variant="outline" className="h-4 px-1 text-[10px]">
+            <Badge variant="outline" className="h-4 px-1 text-2xs">
               direct
             </Badge>
           )}
           {c.dev && (
-            <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+            <Badge variant="secondary" className="h-4 px-1 text-2xs">
               dev
             </Badge>
           )}
@@ -726,7 +723,7 @@ function PackageSheet({
 
             <div className="flex flex-col gap-6 px-4 pb-6">
               {c.deprecated && (
-                <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
+                <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2.5 text-ui">
                   <TriangleAlertIcon className="mt-px size-3.5 shrink-0 text-warning" />
                   <span>
                     <span className="font-medium">
@@ -830,15 +827,13 @@ function PackageSheet({
                           {r.version === c.version && (
                             <Badge
                               variant="outline"
-                              className="h-4 px-1 text-[10px]"
+                              className="h-4 px-1 text-2xs"
                             >
                               yours
                             </Badge>
                           )}
                           {r.latest && (
-                            <Badge className="h-4 px-1 text-[10px]">
-                              latest
-                            </Badge>
+                            <Badge className="h-4 px-1 text-2xs">latest</Badge>
                           )}
                           {r.deprecated && (
                             <span className="text-warning">deprecated</span>
@@ -854,7 +849,7 @@ function PackageSheet({
                   </div>
                 )}
                 {detail?.releases && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     <HistoryIcon className="mr-1 inline size-3" />
                     {num(detail.releases.total)} releases in total
                   </p>

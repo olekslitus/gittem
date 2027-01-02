@@ -2,7 +2,6 @@ import { useState } from "react"
 import {
   BlocksIcon,
   CircleAlertIcon,
-  Loader2Icon,
   ShieldAlertIcon,
   ShieldCheckIcon,
 } from "lucide-react"
@@ -41,21 +40,15 @@ import {
 import { errorText } from "@/lib/errors"
 import { duration, num, timeAgo } from "@/lib/format"
 import { useNow } from "@/lib/use-now"
+import { List } from "@/components/ui/list"
+import { Spinner } from "@/components/ui/spinner"
 
 function TrustBadge({ e }: { e: Extension }) {
   switch (e.state) {
     case "trusted":
-      return (
-        <Badge variant="outline" className="border-success/40 text-success">
-          trusted
-        </Badge>
-      )
+      return <Badge variant="success">trusted</Badge>
     case "changed":
-      return (
-        <Badge variant="outline" className="border-warning/40 text-warning">
-          changed since you trusted it
-        </Badge>
-      )
+      return <Badge variant="warning">changed since you trusted it</Badge>
     case "invalid":
       return <Badge variant="destructive">manifest has problems</Badge>
     default:
@@ -69,9 +62,7 @@ function ProcessBadge({ e }: { e: Extension }) {
   if (p.state === "crashed") return <Badge variant="destructive">crashed</Badge>
   return (
     <Badge variant="outline" className="gap-1">
-      {p.state === "starting" && (
-        <Loader2Icon className="size-3 animate-spin" />
-      )}
+      {p.state === "starting" && <Spinner className="size-3" />}
       {p.state}
     </Badge>
   )
@@ -93,7 +84,7 @@ function runs(e: Extension): string {
 
 function Permissions({ e }: { e: Extension }) {
   return (
-    <ul className="flex flex-col divide-y rounded-lg border">
+    <List>
       {e.permissions?.map((p) => (
         <li
           key={p.kind}
@@ -112,7 +103,7 @@ function Permissions({ e }: { e: Extension }) {
           </span>
         </li>
       ))}
-    </ul>
+    </List>
   )
 }
 
@@ -243,7 +234,7 @@ function TrustButton({
                   Cancel
                 </Button>
                 <Button disabled={busy} onClick={trust}>
-                  {busy && <Loader2Icon className="animate-spin" />}
+                  {busy && <Spinner />}
                   Trust this version
                 </Button>
               </DialogFooter>
@@ -263,7 +254,7 @@ function Tools({ e }: { e: Extension }) {
         Tools
       </div>
       {e.tools ? (
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <List>
           {e.tools.map((t) => (
             <li
               key={t.name}
@@ -282,7 +273,7 @@ function Tools({ e }: { e: Extension }) {
               </span>
             </li>
           ))}
-        </ul>
+        </List>
       ) : (
         <p className="text-muted-foreground">
           Known once it has started for the first time.
@@ -405,7 +396,7 @@ function Calls({ log }: { log: ExtensionLogEntry[] }) {
       {log.length === 0 ? (
         <p className="text-sm text-muted-foreground">No calls yet.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border text-sm">
+        <List>
           {log.map((l, i) => (
             <li
               key={`${l.at}-${i}`}
@@ -428,7 +419,7 @@ function Calls({ log }: { log: ExtensionLogEntry[] }) {
               </span>
             </li>
           ))}
-        </ul>
+        </List>
       )}
     </section>
   )

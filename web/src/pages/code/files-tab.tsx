@@ -230,10 +230,10 @@ function Outline({
               )}
             >
               <KindBadge kind={s.kind} className="w-14 justify-center" />
-              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">
                 {s.name}
               </span>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-2xs text-muted-foreground">
                 {s.line}
               </span>
             </Pressable>
@@ -378,7 +378,7 @@ export function FilesTab({ active = true }: { active?: boolean }) {
                   className="cursor-pointer"
                   onClick={() => navigate(fileHref(r.path))}
                 >
-                  <TableCell className="max-w-0 truncate pl-4 font-mono text-[13px]">
+                  <TableCell className="max-w-0 truncate pl-4 font-mono text-ui">
                     <Link to={fileHref(r.path)} className="hover:text-primary">
                       <span className="text-muted-foreground">
                         {dirname(r.path) && dirname(r.path) + "/"}

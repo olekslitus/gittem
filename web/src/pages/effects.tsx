@@ -7,7 +7,6 @@ import {
   CopyIcon,
   ExternalLinkIcon,
   FootprintsIcon,
-  Loader2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -23,6 +22,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -33,6 +33,8 @@ import { useCopy } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 import { Ticks } from "@/components/app/ticks"
 import { Pressable } from "@/components/ui/pressable"
+import { List } from "@/components/ui/list"
+import { Spinner } from "@/components/ui/spinner"
 
 /** Kinds that keep running or holding something until someone removes them. */
 const LEFTOVER = new Set([
@@ -93,7 +95,7 @@ function CopyCommand({ text }: { text: string }) {
     <Pressable
       title="Copy the command that undoes it"
       onClick={() => void copy(text)}
-      className="group flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-muted/50 px-1.5 py-0.5 text-left font-mono text-[11.5px] text-muted-foreground hover:text-foreground"
+      className="group flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-muted/50 px-1.5 py-0.5 text-left font-mono text-2xs text-muted-foreground hover:text-foreground"
     >
       <span className="min-w-0 truncate">{text}</span>
       {copied ? (
@@ -124,10 +126,10 @@ function Row({ e, onDone }: { e: Effect; onDone: () => void }) {
     <li
       className={cn("flex flex-col gap-1.5 px-4 py-3", !e.open && "opacity-70")}
     >
-      <div className="flex min-w-0 items-center gap-3 text-[13px]">
+      <div className="flex min-w-0 items-center gap-3 text-ui">
         <Badge
           variant={leftover && e.open ? "default" : "outline"}
-          className="w-32 shrink-0 justify-center text-[10px]"
+          className="w-32 shrink-0 justify-center text-2xs"
           title={
             leftover
               ? "Keeps running or holding something until it's removed"
@@ -161,7 +163,7 @@ function Row({ e, onDone }: { e: Effect; onDone: () => void }) {
         {e.id.startsWith("job-") && (
           <Link
             to={`/jobs/${e.id}`}
-            className="shrink-0 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+            className="shrink-0 font-mono text-2xs text-muted-foreground hover:text-foreground"
           >
             {e.id}
           </Link>
@@ -182,7 +184,7 @@ function Row({ e, onDone }: { e: Effect; onDone: () => void }) {
                 : undefined
             }
           >
-            {busy && <Loader2Icon className="size-3 animate-spin" />}
+            {busy && <Spinner className="size-3" />}
             {action(e)}
           </Button>
         ) : (
@@ -191,7 +193,7 @@ function Row({ e, onDone }: { e: Effect; onDone: () => void }) {
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-35 text-[11px] text-muted-foreground">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-35 text-2xs text-muted-foreground">
         {e.undo && e.open && <CopyCommand text={e.undo} />}
         {!e.open && e.closed_by && (
           <span className="min-w-0 truncate">
@@ -246,7 +248,7 @@ export function EffectsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+      <Stats className="lg:grid-cols-3">
         <Stat
           label="Still running or holding"
           icon={FootprintsIcon}
@@ -265,7 +267,7 @@ export function EffectsPage() {
           value={v ? num(agents.size) : "—"}
           hint="that left something here"
         />
-      </div>
+      </Stats>
 
       <Tabs value={show} onValueChange={(x) => setShow(x as "open" | "all")}>
         <TabsList>
@@ -291,11 +293,11 @@ export function EffectsPage() {
       {leftovers.length > 0 && (
         <>
           <SectionTitle>Still there ({num(leftovers.length)})</SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {leftovers.map((e) => (
               <Row key={e.id} e={e} onDone={res.reload} />
             ))}
-          </ul>
+          </List>
         </>
       )}
       {lasting.length > 0 && (
@@ -303,21 +305,21 @@ export function EffectsPage() {
           <SectionTitle>
             Made outside the repository ({num(lasting.length)})
           </SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {lasting.map((e) => (
               <Row key={e.id} e={e} onDone={res.reload} />
             ))}
-          </ul>
+          </List>
         </>
       )}
       {closed.length > 0 && (
         <>
           <SectionTitle>Undone or handled ({num(closed.length)})</SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {closed.map((e) => (
               <Row key={e.id} e={e} onDone={res.reload} />
             ))}
-          </ul>
+          </List>
         </>
       )}
 

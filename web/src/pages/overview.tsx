@@ -68,7 +68,7 @@ function AttentionCard({
   return (
     <Link
       to={to}
-      className="group flex flex-col gap-1 rounded-xl border bg-card p-4 outline-hidden transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex flex-col gap-1 gm-card p-4 outline-hidden transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
         {label}
@@ -419,7 +419,7 @@ export function OverviewPage() {
                 >
                   <JobStatusIcon status={j.status} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-mono text-[13px]">
+                    <div className="truncate font-mono text-ui">
                       <JobCommand command={j.command} />
                     </div>
                     <div className="truncate text-xs text-muted-foreground">

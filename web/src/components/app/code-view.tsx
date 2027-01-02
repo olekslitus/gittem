@@ -82,7 +82,7 @@ export function CodeView({
     <div
       ref={container}
       className={cn(
-        "gm-scroll relative overflow-auto font-mono text-[12.5px] leading-[1.6]",
+        "gm-scroll relative overflow-auto font-mono text-xs leading-[1.6]",
         className
       )}
     >

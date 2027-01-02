@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router"
-import { ArrowUpRightIcon, Loader2Icon, TimerIcon } from "lucide-react"
+import { ArrowUpRightIcon, TimerIcon } from "lucide-react"
 
 import { api } from "@/api/client"
 import { currentProjectId, useHub } from "@/api/store"
@@ -14,6 +14,8 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  LoadingState,
+  Stats,
 } from "@/components/app/page"
 import { LoadError } from "@/components/app/load-error"
 import { Badge } from "@/components/ui/badge"
@@ -77,11 +79,10 @@ export function CiWaitPage() {
             {res.error}
           </EmptyState>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Reading the period's
-            pull requests and runs from GitHub. A busy repository takes up to a
-            minute the first time.
-          </div>
+          <LoadingState>
+            Reading the period's pull requests and runs from GitHub. A busy
+            repository takes up to a minute the first time.
+          </LoadingState>
         )
       ) : r.prs === 0 ? (
         <EmptyState icon={TimerIcon} title="No pull requests merged">
@@ -102,7 +103,7 @@ export function CiWaitPage() {
 function Report({ r }: { r: CiReport }) {
   return (
     <div className="flex flex-col gap-7">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
+      <Stats className="lg:grid-cols-5">
         <Stat
           label="Waiting on CI per PR"
           tone="primary"
@@ -131,7 +132,7 @@ function Report({ r }: { r: CiReport }) {
           value={num(r.prs_updated_from_base)}
           hint={`PRs that merged or rebased onto it while waiting, starting ${num(r.runs_after_base_updates)} more runs; the base moved a median ${r.base_moves_median} times per PR`}
         />
-      </div>
+      </Stats>
       {r.no_runner > 0 && (
         <p className="text-sm text-muted-foreground">
           No runner picked up a job in {num(r.no_runner)} runs (
@@ -354,10 +355,9 @@ function RunTimes({
         onRetry={res.reload}
       />
     ) : (
-      <div className="mt-7 flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" /> Reading the slowest
-        runs' jobs.
-      </div>
+      <LoadingState className="mt-7">
+        Reading the slowest runs' jobs.
+      </LoadingState>
     )
   }
   if (t.runs.length === 0) return null
@@ -569,10 +569,9 @@ function Escapes({
         onRetry={res.reload}
       />
     ) : (
-      <div className="mt-7 flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" /> Reading failures on the
-        default branch.
-      </div>
+      <LoadingState className="mt-7">
+        Reading failures on the default branch.
+      </LoadingState>
     )
   }
   return (
@@ -772,10 +771,7 @@ function Flaky({
         res.error ? (
           <p className="text-xs text-muted-foreground">{res.error}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Reading runs that
-            passed on a re-run.
-          </div>
+          <LoadingState>Reading runs that passed on a re-run.</LoadingState>
         )
       ) : (
         <>
@@ -785,8 +781,8 @@ function Flaky({
               : `${num(f.runs)} runs since ${f.since} failed and then passed on a re-run; the logs of ${num(f.read)} were read.`}
           </p>
           {f.tests.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border bg-card">
-              <table className="w-full text-[13px]">
+            <div className="overflow-x-auto gm-card">
+              <table className="w-full text-ui">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr className="border-b">
                     <th className="px-4 py-2 font-normal">Test</th>
@@ -799,7 +795,7 @@ function Flaky({
                   {f.tests.map((t) => (
                     <tr key={t.test}>
                       <td
-                        className="w-full max-w-0 truncate px-4 py-2 font-mono text-[12px]"
+                        className="w-full max-w-0 truncate px-4 py-2 font-mono text-xs"
                         title={t.test}
                       >
                         {t.test}

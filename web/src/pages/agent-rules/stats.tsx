@@ -8,7 +8,6 @@ import { useApi } from "@/api/use-api"
 import { DocsLink, EmptyState, Mono, SectionTitle } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Pressable } from "@/components/ui/pressable"
 import {
   Table,
   TableBody,
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui/table"
 import { showError } from "@/lib/errors"
 import { num } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { Segmented } from "@/components/ui/segmented"
 
 const VERDICT: Record<
   StatsVerdict,
@@ -52,7 +51,7 @@ function Compared({
     <div className="flex flex-col gap-3">
       <SectionTitle>{title}</SectionTitle>
       <p className="-mt-1 max-w-prose text-xs text-muted-foreground">{about}</p>
-      <div className="rounded-xl border bg-card">
+      <div className="gm-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -96,7 +95,7 @@ function Weeks({ weeks }: { weeks: StatsView["weeks"] }) {
   return (
     <div className="flex flex-col gap-3">
       <SectionTitle>What it cost, by week</SectionTitle>
-      <div className="rounded-xl border bg-card">
+      <div className="gm-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -167,7 +166,7 @@ export function StatsTab() {
           Does gittem help here?
         </SectionTitle>
         {s.error && <p className="text-sm text-destructive">{s.error}</p>}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 gm-card p-4">
           <p className="min-w-0 flex-1 basis-72 text-sm text-muted-foreground">
             {s.collect
               ? "Counting how agents' work goes, in all projects. Only numbers are kept, on this machine."
@@ -184,30 +183,18 @@ export function StatsTab() {
           {s.collect && (
             <div className="flex basis-full flex-wrap items-center gap-3 border-t pt-3 text-sm">
               <span id="hold-back">Keep the hooks silent for</span>
-              <div
-                role="group"
+              <Segmented
                 aria-labelledby="hold-back"
-                className="flex gap-1 rounded-lg border p-0.5"
-              >
-                {[...new Set([...SHARES, s.hold_back])]
+                disabled={busy}
+                value={String(s.hold_back)}
+                options={[...new Set([...SHARES, s.hold_back])]
                   .sort((a, b) => a - b)
-                  .map((p) => (
-                    <Pressable
-                      key={p}
-                      aria-pressed={s.hold_back === p}
-                      disabled={busy}
-                      onClick={() => set({ hold_back: p })}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 text-xs",
-                        s.hold_back === p
-                          ? "bg-muted font-medium text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {p === 0 ? "No agent" : `${p}% of agents`}
-                    </Pressable>
-                  ))}
-              </div>
+                  .map((p) => ({
+                    value: String(p),
+                    label: p === 0 ? "No agent" : `${p}% of agents`,
+                  }))}
+                onChange={(p) => set({ hold_back: Number(p) })}
+              />
               <span className="text-xs text-muted-foreground">
                 Chosen by chance. The only fair comparison, but those agents
                 miss gittem's warnings.

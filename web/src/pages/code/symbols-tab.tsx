@@ -37,9 +37,11 @@ import { basename, dirname } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { fileHref, KindBadge, LangDot, Location } from "./shared"
 import { SearchScopeResults } from "./search-scope"
-import { Segmented } from "@/components/app/mock-ui"
+
 import { SEARCH_SCOPES, type SearchScope } from "@/mock/review"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
+import { PreviewBadge } from "@/components/app/preview"
 
 /** Why it's like this: the notes on it, the commits that changed it, the docs that name it. */
 function Why({ anchor }: { anchor: string }) {
@@ -49,25 +51,21 @@ function Why({ anchor }: { anchor: string }) {
     return null
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        Why it's like this
-      </div>
+      <div className="gm-label">Why it's like this</div>
       {w.notes.map((n) => (
         <div key={n.id} className="rounded-md border bg-muted/20 px-3 py-2">
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-2xs text-muted-foreground">
             {n.kind} note {n.relation}
             {n.proposed ? " · proposed by an agent" : ""}
           </div>
-          <p className="line-clamp-4 text-[12.5px] whitespace-pre-line">
-            {n.text}
-          </p>
+          <p className="line-clamp-4 text-xs whitespace-pre-line">{n.text}</p>
         </div>
       ))}
       {w.commits.length > 0 && (
-        <ul className="flex flex-col gap-1 text-[12px]">
+        <ul className="flex flex-col gap-1 text-xs">
           {w.commits.slice(0, 8).map((c) => (
             <li key={c.commit} className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              <span className="shrink-0 font-mono text-2xs text-muted-foreground">
                 {c.commit.slice(0, 8)}
               </span>
               <span className="min-w-0 truncate" title={c.body || c.subject}>
@@ -83,7 +81,7 @@ function Why({ anchor }: { anchor: string }) {
                   #{c.pr}
                 </a>
               )}
-              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
+              <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
                 {c.author} · {c.date}
               </span>
             </li>
@@ -91,7 +89,7 @@ function Why({ anchor }: { anchor: string }) {
         </ul>
       )}
       {w.docs.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 text-[11px]">
+        <div className="flex flex-wrap gap-1.5 text-2xs">
           <span className="text-muted-foreground">Named in</span>
           {w.docs.map((d) => (
             <Link
@@ -120,10 +118,8 @@ function Elsewhere({ name }: { name: string }) {
   if (!uses.length) return null
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        Used by work in flight
-      </div>
-      <ul className="flex flex-col gap-1 text-[12px]">
+      <div className="gm-label">Used by work in flight</div>
+      <ul className="flex flex-col gap-1 text-xs">
         {uses.map((u) => (
           <li key={`${u.where}|${u.at}`} className="flex min-w-0 gap-2">
             <span className="shrink-0 text-muted-foreground">{u.where}</span>
@@ -190,7 +186,7 @@ function SymbolDetailPanel({ id }: { id: string }) {
               {data.references.length}
             </div>
           </div>
-          <div className="rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2">
+          <div className="rounded-xl border border-warning/30 bg-warning/5 px-3 py-2.5 text-ui">
             <div className="flex items-center gap-1 text-xs text-warning">
               <RadarIcon className="size-3.5" /> Blast radius
             </div>
@@ -204,9 +200,7 @@ function SymbolDetailPanel({ id }: { id: string }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            References
-          </div>
+          <div className="gm-label">References</div>
           {data.references.length === 0 && (
             <div className="text-sm text-muted-foreground">
               No references found.
@@ -219,11 +213,11 @@ function SymbolDetailPanel({ id }: { id: string }) {
                 to={fileHref(r.path, r.line)}
                 className="group shrink-0 rounded-lg border bg-muted/20 px-3 py-2 transition-colors hover:border-primary/40"
               >
-                <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground group-hover:text-primary">
+                <div className="flex items-center gap-1.5 font-mono text-2xs text-muted-foreground group-hover:text-primary">
                   <FileCode2Icon className="size-3" />
                   {r.path}:{r.line}
                 </div>
-                <div className="mt-1 truncate font-mono text-[12.5px]">
+                <div className="mt-1 truncate font-mono text-xs">
                   {highlight(r.snippet.trim(), s.name)}
                 </div>
               </Link>
@@ -254,9 +248,7 @@ function SymbolDetailPanel({ id }: { id: string }) {
         />
 
         <div className="flex flex-col gap-2">
-          <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Impacted files
-          </div>
+          <div className="gm-label">Impacted files</div>
           <div className="flex flex-wrap gap-1.5">
             {data.impacted_files.length === 0 && (
               <div className="text-sm text-muted-foreground">
@@ -267,7 +259,7 @@ function SymbolDetailPanel({ id }: { id: string }) {
               <Link
                 key={f}
                 to={fileHref(f)}
-                className="rounded-md border bg-card px-2 py-1 font-mono text-[11px] transition-colors hover:border-warning/50 hover:text-warning"
+                className="rounded-md border bg-card px-2 py-1 font-mono text-2xs transition-colors hover:border-warning/50 hover:text-warning"
                 title={f}
               >
                 <span className="text-muted-foreground">
@@ -306,10 +298,10 @@ function OtherName({
             to={fileHref(u.path, u.line)}
             className="shrink-0 rounded-lg border bg-muted/20 px-3 py-2 font-mono transition-colors hover:border-primary/40"
           >
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-2xs text-muted-foreground">
               {u.path}:{u.line}
             </div>
-            <div className="mt-1 truncate text-[12.5px]">
+            <div className="mt-1 truncate text-xs">
               {highlight(u.snippet, word)}
             </div>
           </Link>
@@ -374,8 +366,19 @@ export function SymbolsTab({ active = true }: { active?: boolean }) {
         {previews && (
           <div className="flex flex-wrap items-center gap-2">
             <Segmented
+              aria-label="Where to search"
               value={scope}
-              options={SEARCH_SCOPES}
+              options={SEARCH_SCOPES.map((v) => ({
+                value: v,
+                label:
+                  v === "This repo" ? (
+                    v
+                  ) : (
+                    <>
+                      {v} <PreviewBadge />
+                    </>
+                  ),
+              }))}
               onChange={(v) =>
                 update({
                   scope:
@@ -386,16 +389,6 @@ export function SymbolsTab({ active = true }: { active?: boolean }) {
                         : null,
                 })
               }
-              render={(v) => (
-                <>
-                  {v}
-                  {v !== "This repo" && (
-                    <span className="rounded border px-1 text-[9px] tracking-wide text-muted-foreground uppercase">
-                      preview
-                    </span>
-                  )}
-                </>
-              )}
             />
             <span className="text-xs text-muted-foreground">
               {scope === "This repo"
@@ -474,7 +467,7 @@ export function SymbolsTab({ active = true }: { active?: boolean }) {
                       s.id === selected && "bg-muted hover:bg-muted"
                     )}
                   >
-                    <TableCell className="pl-4 font-mono text-[13px]">
+                    <TableCell className="pl-4 font-mono text-ui">
                       {/* The row's click for a mouse; this for the keyboard. */}
                       <Pressable
                         aria-pressed={s.id === selected}

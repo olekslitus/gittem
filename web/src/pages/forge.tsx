@@ -15,7 +15,6 @@ import {
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
   KanbanIcon,
-  Loader2Icon,
   MessageSquareIcon,
   EyeIcon,
   RefreshCwIcon,
@@ -27,7 +26,15 @@ import { currentProjectId, useHub } from "@/api/store"
 import type { ChangeRequest, ForgeView, ReadyView } from "@/api/types"
 import { useApi } from "@/api/use-api"
 import { GithubIcon } from "@/components/app/brand-icons"
-import { EmptyState, Mono, Page, PageHeader, Stat } from "@/components/app/page"
+import {
+  EmptyState,
+  Mono,
+  Page,
+  PageHeader,
+  Stat,
+  LoadingState,
+  Stats,
+} from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -196,7 +203,7 @@ function Summary({ data }: { data: ForgeView }) {
     (p) => p.review === "changes_requested"
   ).length
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <Stats className="lg:grid-cols-4">
       <Stat
         label="Open pull requests"
         value={num(data.open_pulls_total)}
@@ -221,7 +228,7 @@ function Summary({ data }: { data: ForgeView }) {
         value={num(data.issues_total)}
         icon={CircleDotIcon}
       />
-    </div>
+    </Stats>
   )
 }
 
@@ -309,11 +316,7 @@ function Pulls({ data, now }: { data: ForgeView; now: number }) {
                   <ConflictBadge risk={risk.byPr.get(p.number)} />
                 )}
                 {p.labels.map((l) => (
-                  <Badge
-                    key={l}
-                    variant="outline"
-                    className="h-5 text-[10.5px]"
-                  >
+                  <Badge key={l} variant="outline" className="h-5 text-2xs">
                     {l}
                   </Badge>
                 ))}
@@ -334,7 +337,7 @@ function Pulls({ data, now }: { data: ForgeView; now: number }) {
                     setOpenReady(openReady === p.number ? null : p.number)
                   }
                   className={cn(
-                    "rounded-md border px-1.5 py-px text-[11px] text-muted-foreground hover:text-foreground",
+                    "rounded-md border px-1.5 py-px text-2xs text-muted-foreground hover:text-foreground",
                     openReady === p.number &&
                       "border-foreground text-foreground"
                   )}
@@ -355,7 +358,7 @@ function Pulls({ data, now }: { data: ForgeView; now: number }) {
                     setOpenWhy(openWhy === p.number ? null : p.number)
                   }
                   className={cn(
-                    "rounded-md border px-1.5 py-px text-[11px] text-muted-foreground hover:text-foreground",
+                    "rounded-md border px-1.5 py-px text-2xs text-muted-foreground hover:text-foreground",
                     openWhy === p.number && "border-foreground text-foreground"
                   )}
                   title="Its failed jobs, the failing tests and the log lines around them"
@@ -417,7 +420,7 @@ function SimilarButton({
       onClick={onClick}
       aria-expanded={open}
       className={cn(
-        "shrink-0 rounded-md border px-1.5 py-px text-[11px] text-muted-foreground hover:text-foreground",
+        "shrink-0 rounded-md border px-1.5 py-px text-2xs text-muted-foreground hover:text-foreground",
         open && "border-foreground text-foreground"
       )}
       title="Issues and pull requests about the same thing, and who is on it"
@@ -441,12 +444,9 @@ function WhyFailed({ pr }: { pr: number }) {
   return (
     <div className="mt-2 rounded-lg border bg-background/50 p-3">
       {res.loading && !res.data ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2Icon className="size-3.5 animate-spin" /> Reading the failed
-          jobs' logs…
-        </div>
+        <LoadingState>Reading the failed jobs' logs…</LoadingState>
       ) : (
-        <pre className="gm-scroll max-h-96 overflow-auto font-mono text-[11.5px] whitespace-pre-wrap">
+        <pre className="gm-scroll max-h-96 overflow-auto font-mono text-2xs whitespace-pre-wrap">
           {res.error ?? res.data?.error ?? res.data?.text}
         </pre>
       )}
@@ -460,11 +460,7 @@ function ReadyPanel({ pr }: { pr: number }) {
   const res = useApi<ReadyView>(() => api.ready(pr), [pr, nonce])
   const v = res.data?.verdict
   if (res.loading && !res.data)
-    return (
-      <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-        <Loader2Icon className="size-3.5 animate-spin" /> Asking GitHub…
-      </div>
-    )
+    return <LoadingState className="py-2">Asking GitHub…</LoadingState>
   if (res.error && !res.data)
     return <p className="py-2 text-xs text-destructive">{res.error}</p>
   if (!v)
@@ -474,7 +470,7 @@ function ReadyPanel({ pr }: { pr: number }) {
   const list = (title: string, items: string[], cls?: string) =>
     items.length > 0 && (
       <div className="flex flex-col gap-0.5">
-        <span className="text-[11px] font-medium text-muted-foreground">
+        <span className="text-2xs font-medium text-muted-foreground">
           {title}
         </span>
         <ul className={cn("flex flex-col gap-0.5 text-xs", cls)}>
@@ -488,10 +484,10 @@ function ReadyPanel({ pr }: { pr: number }) {
     )
   return (
     <div className="mt-1 flex flex-col gap-2.5 rounded-lg border bg-muted/30 p-3">
-      <div className="flex items-center gap-2 text-[13px]">
+      <div className="flex items-center gap-2 text-ui">
         <span
           className={cn(
-            "rounded-md border px-1.5 py-px text-[11px] font-medium",
+            "rounded-md border px-1.5 py-px text-2xs font-medium",
             READY_TONE[v.state]
           )}
         >
@@ -520,7 +516,7 @@ function ReadyPanel({ pr }: { pr: number }) {
       {list("Needs the author", v.blockers, "text-destructive")}
       {v.threads.length > 0 && (
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-muted-foreground">
+          <span className="text-2xs font-medium text-muted-foreground">
             Review threads to answer
           </span>
           <ul className="flex flex-col gap-1 text-xs">
@@ -530,7 +526,7 @@ function ReadyPanel({ pr }: { pr: number }) {
                   href={t.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="shrink-0 font-mono text-[11px] hover:underline"
+                  className="shrink-0 font-mono text-2xs hover:underline"
                 >
                   {t.line ? `${t.path}:${t.line}` : t.path}
                 </a>
@@ -551,13 +547,13 @@ function ReadyPanel({ pr }: { pr: number }) {
       {list("Not waited for", v.skipped, "text-muted-foreground")}
       {v.github && (
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-muted-foreground">
+          <span className="text-2xs font-medium text-muted-foreground">
             GitHub says
           </span>
           <p className="flex items-baseline gap-2 text-xs">
             <span
               className={cn(
-                "shrink-0 rounded-md border px-1.5 py-px font-mono text-[11px]",
+                "shrink-0 rounded-md border px-1.5 py-px font-mono text-2xs",
                 v.github.can_merge ? "text-foreground" : "text-muted-foreground"
               )}
               title={
@@ -574,7 +570,7 @@ function ReadyPanel({ pr }: { pr: number }) {
           </p>
         </div>
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         Ready means {v.definition}. Agents wait for this with{" "}
         <Mono>gm wait --until ready</Mono>; a watch with the <Mono>ready</Mono>{" "}
         event wakes them.
@@ -688,11 +684,7 @@ function Issues({ data, now }: { data: ForgeView; now: number }) {
                   {i.title}
                 </a>
                 {i.labels.map((l) => (
-                  <Badge
-                    key={l}
-                    variant="outline"
-                    className="h-5 text-[10.5px]"
-                  >
+                  <Badge key={l} variant="outline" className="h-5 text-2xs">
                     {l}
                   </Badge>
                 ))}
@@ -783,10 +775,10 @@ function Boards({ data }: { data: ForgeView }) {
                 href={it.url ?? b.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex shrink-0 flex-col gap-1 rounded-lg border bg-card px-2.5 py-2 text-[13px] hover:border-foreground/30"
+                className="flex shrink-0 flex-col gap-1 rounded-lg border bg-card px-2.5 py-2 text-ui hover:border-foreground/30"
               >
                 <span className="line-clamp-2">{it.title}</span>
-                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
                   {it.kind === "pull_request" ? (
                     <GitPullRequestIcon className="size-3" />
                   ) : it.kind === "issue" ? (

@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router"
 import {
-  Loader2Icon,
   PlayIcon,
   RotateCwIcon,
   ScrollTextIcon,
@@ -30,6 +29,7 @@ import {
 import { timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { showError } from "@/lib/errors"
+import { Spinner } from "@/components/ui/spinner"
 
 const TONE: Record<
   LocalServiceStatus["state"],
@@ -138,7 +138,7 @@ export function LocalServices() {
         Local services
       </SectionTitle>
       {data.error && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-ui">
           {data.error}
         </div>
       )}
@@ -201,7 +201,7 @@ export function LocalServices() {
                       onClick={() => void act(name, "restart")}
                     >
                       {busy === `${name}:restart` ? (
-                        <Loader2Icon className="animate-spin" />
+                        <Spinner />
                       ) : (
                         <RotateCwIcon />
                       )}
@@ -213,11 +213,7 @@ export function LocalServices() {
                       disabled={busy !== null}
                       onClick={() => void act(name, "stop")}
                     >
-                      {busy === `${name}:stop` ? (
-                        <Loader2Icon className="animate-spin" />
-                      ) : (
-                        <SquareIcon />
-                      )}
+                      {busy === `${name}:stop` ? <Spinner /> : <SquareIcon />}
                     </Button>
                   </>
                 ) : (
@@ -227,11 +223,7 @@ export function LocalServices() {
                     disabled={busy !== null}
                     onClick={() => void act(name, "start")}
                   >
-                    {busy === `${name}:start` ? (
-                      <Loader2Icon className="animate-spin" />
-                    ) : (
-                      <PlayIcon />
-                    )}
+                    {busy === `${name}:start` ? <Spinner /> : <PlayIcon />}
                     Start
                   </Button>
                 )}

@@ -10,6 +10,7 @@ import { num, timeAgo } from "@/lib/format"
 const plural = (n: number, w: string) => `${num(n)} ${w}${n === 1 ? "" : "s"}`
 import { cn } from "@/lib/utils"
 import { Pressable } from "@/components/ui/pressable"
+import { List } from "@/components/ui/list"
 
 /** What the context hooks told each agent session, item by item, with why. */
 export function LedgerTab() {
@@ -54,20 +55,20 @@ export function LedgerTab() {
         </SectionTitle>
       )}
       {rows.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card">
+        <List>
           {rows.map((e) => (
             <li
               key={`${e.ts}-${e.session}-${e.moment}`}
               className="flex flex-col gap-1 px-4 py-2.5"
             >
-              <div className="flex min-w-0 items-center gap-3 text-[13px]">
+              <div className="flex min-w-0 items-center gap-3 text-ui">
                 <Badge
                   variant="outline"
-                  className="w-24 shrink-0 justify-center text-[10px]"
+                  className="w-24 shrink-0 justify-center text-2xs"
                 >
                   {e.moment.replace("_", " ")}
                 </Badge>
-                <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
                   {e.path && e.cwd && e.path.startsWith(`${e.cwd}/`)
                     ? e.path.slice(e.cwd.length + 1)
                     : (e.path ?? "")}
@@ -98,7 +99,7 @@ export function LedgerTab() {
                   <Pressable
                     onClick={() => setSession(e.session)}
                     className={cn(
-                      "w-20 shrink-0 truncate text-right font-mono text-[11px] text-muted-foreground hover:text-foreground",
+                      "w-20 shrink-0 truncate text-right font-mono text-2xs text-muted-foreground hover:text-foreground",
                       session === e.session && "text-foreground"
                     )}
                     title={`${e.agent ?? "agent"} · session ${e.session}`}
@@ -113,7 +114,7 @@ export function LedgerTab() {
                 </span>
               </div>
               {e.items.length > 0 && (
-                <ul className="flex flex-col gap-0.5 pl-[6.75rem] text-[11.5px]">
+                <ul className="flex flex-col gap-0.5 pl-[6.75rem] text-2xs">
                   {e.items.map((i) => (
                     <li key={i.key} className="flex min-w-0 gap-2">
                       <span className="shrink-0">{i.reason}</span>
@@ -126,7 +127,7 @@ export function LedgerTab() {
               )}
             </li>
           ))}
-        </ul>
+        </List>
       )}
     </div>
   )

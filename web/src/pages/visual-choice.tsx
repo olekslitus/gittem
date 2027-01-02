@@ -9,7 +9,7 @@ import {
   SplitIcon,
 } from "lucide-react"
 
-import { Avatar, Pill, Segmented } from "@/components/app/mock-ui"
+import { Avatar, Pill } from "@/components/app/mock-ui"
 import { Mono } from "@/components/app/page"
 import { PreviewBadge, soon } from "@/components/app/preview"
 import { Button } from "@/components/ui/button"
@@ -32,6 +32,7 @@ import {
   type VariantKey,
 } from "@/mock/choices"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 const VIEWPORTS = ["desktop", "mobile"] as const
 type Viewport = (typeof VIEWPORTS)[number]
@@ -190,7 +191,7 @@ function PinDot({
   return (
     <span
       className={cn(
-        "pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border-2 border-background font-mono text-[10px] font-semibold shadow-sm",
+        "pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border-2 border-background font-mono text-2xs font-semibold shadow-sm",
         active ? "bg-warning text-black" : "bg-foreground text-background"
       )}
       style={{ left: `${x}%`, top: `${y}%` }}
@@ -255,13 +256,11 @@ export function VisualChoice() {
             variant <PreviewBadge />
           </CardTitle>
           {recorded ? (
-            <Pill className="border-success/30 bg-success/10 text-success">
+            <Pill className="bg-success/10 text-success">
               decision recorded
             </Pill>
           ) : (
-            <Pill className="border-warning/30 bg-warning/10 text-warning">
-              needs a choice
-            </Pill>
+            <Pill className="bg-warning/10 text-warning">needs a choice</Pill>
           )}
         </div>
         <CardDescription>
@@ -317,14 +316,14 @@ export function VisualChoice() {
                 <div className="flex items-center gap-2 text-sm">
                   <span
                     className={cn(
-                      "flex size-5 items-center justify-center rounded-md font-mono text-[11px] font-semibold",
+                      "flex size-5 items-center justify-center rounded-md font-mono text-2xs font-semibold",
                       chosen ? "bg-foreground text-background" : "bg-muted"
                     )}
                   >
                     {v.key}
                   </span>
                   <span className="truncate font-medium">{v.title}</span>
-                  <span className="ml-auto font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+                  <span className="ml-auto font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
                     {tally(v.key)} votes
                   </span>
                 </div>
@@ -354,7 +353,7 @@ export function VisualChoice() {
                   {v.note}
                 </div>
                 {changes.includes(v.key) && (
-                  <div className="text-[11px] text-warning">
+                  <div className="text-2xs text-warning">
                     Changes requested · agent is revising this variant
                   </div>
                 )}
@@ -400,7 +399,7 @@ export function VisualChoice() {
 
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="flex flex-col gap-1.5 rounded-lg border p-3">
-            <div className="text-[11px] font-medium text-muted-foreground">
+            <div className="text-2xs font-medium text-muted-foreground">
               Comments on {route} · {visiblePins.length}
             </div>
             {visiblePins.length === 0 && (
@@ -410,7 +409,7 @@ export function VisualChoice() {
             )}
             {visiblePins.map((p) => (
               <div key={p.id} className="flex items-start gap-2 text-xs">
-                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-foreground font-mono text-[9px] text-background">
+                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-foreground font-mono text-2xs text-background">
                   {pins.indexOf(p) + 1}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -442,7 +441,7 @@ export function VisualChoice() {
               </div>
             ))}
             {!commenting && !draft && (
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
                 <MousePointerClickIcon className="size-3" /> Comment, then click
                 a screenshot to pin a note to that spot.
               </div>
@@ -450,18 +449,18 @@ export function VisualChoice() {
           </div>
 
           <div className="flex flex-col gap-2 rounded-lg border p-3">
-            <div className="text-[11px] font-medium text-muted-foreground">
+            <div className="text-2xs font-medium text-muted-foreground">
               Who chose what
             </div>
             {votes.map((v) => (
               <div key={v.who} className="flex items-center gap-2 text-xs">
-                <Avatar name={v.who} className="size-5 text-[9px]" />
+                <Avatar name={v.who} className="size-5 text-2xs" />
                 <span className="font-medium">{v.who}</span>
                 <span className="text-muted-foreground">{v.role}</span>
                 {"required" in v && v.required && <Pill>decider</Pill>}
                 <span className="ml-auto flex items-center gap-2">
                   <Mono className="text-muted-foreground">{v.at}</Mono>
-                  <span className="flex size-5 items-center justify-center rounded-md bg-muted font-mono text-[11px] font-semibold">
+                  <span className="flex size-5 items-center justify-center rounded-md bg-muted font-mono text-2xs font-semibold">
                     {v.variant}
                   </span>
                 </span>
@@ -536,7 +535,7 @@ export function NeedsChoice() {
                 route={CHOICE_ROUTES[0]}
                 viewport="desktop"
               />
-              <span className="text-center font-mono text-[10px] text-muted-foreground">
+              <span className="text-center font-mono text-2xs text-muted-foreground">
                 {v.key}
               </span>
             </div>

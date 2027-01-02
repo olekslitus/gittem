@@ -8,7 +8,7 @@ function List({ className, ...props }: React.ComponentProps<"ul">) {
     <ul
       data-slot="list"
       className={cn(
-        "flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-card",
+        "flex flex-col divide-y overflow-hidden gm-card",
         className
       )}
       {...props}

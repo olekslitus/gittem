@@ -12,6 +12,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import { num } from "@/lib/format"
 
@@ -40,7 +41,7 @@ export function ChangelogPage() {
       {res.error && !v && (
         <p className="text-sm text-destructive">{res.error}</p>
       )}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Stats className="lg:grid-cols-3">
         <Stat
           label="Waiting for release"
           icon={NotebookPenIcon}
@@ -59,7 +60,7 @@ export function ChangelogPage() {
           tone={v?.check && !v.check.ok ? "warning" : "default"}
           hint="its change against the base"
         />
-      </div>
+      </Stats>
 
       {v && (
         <section className="flex flex-col gap-2">
@@ -81,13 +82,13 @@ export function ChangelogPage() {
             {t.charAt(0).toUpperCase() + t.slice(1)} ·{" "}
             {num(es.filter((e) => e.type === t).length)}
           </SectionTitle>
-          <ul className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3">
+          <ul className="flex flex-col gap-2 gm-card px-4 py-3">
             {es
               .filter((e) => e.type === t)
               .map((e) => (
                 <li key={e.id} className="flex flex-col gap-0.5">
                   <EntryLine e={e} grouped />
-                  <Mono className="text-[11px] text-muted-foreground">
+                  <Mono className="text-2xs text-muted-foreground">
                     .gittem/changes/{e.id}.md
                   </Mono>
                 </li>

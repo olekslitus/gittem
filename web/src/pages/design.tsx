@@ -7,7 +7,6 @@ import {
   ComponentIcon,
   ExternalLinkIcon,
   FileTextIcon,
-  Loader2Icon,
   PaletteIcon,
   PlayIcon,
   SearchIcon,
@@ -35,6 +34,8 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  LoadingState,
+  Stats,
 } from "@/components/app/page"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
@@ -46,6 +47,8 @@ import { cn } from "@/lib/utils"
 import { oneOf } from "@/lib/params"
 import { showError } from "@/lib/errors"
 import { Pressable } from "@/components/ui/pressable"
+import { Spinner } from "@/components/ui/spinner"
+import { Segmented } from "@/components/ui/segmented"
 
 const VIEWS = ["components", "issues", "tokens", "guide"] as const
 
@@ -98,10 +101,7 @@ export function DesignPage() {
         </EmptyState>
       )}
       {loading && !data && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" /> Reading components and
-          tokens…
-        </div>
+        <LoadingState>Reading components and tokens…</LoadingState>
       )}
       {data && apps.length === 0 && (
         <EmptyState icon={ComponentIcon} title="No UI apps found">
@@ -126,7 +126,7 @@ export function DesignPage() {
             </Tabs>
           )}
           <AppFacts app={app} />
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stats className="lg:grid-cols-4">
             <Stat
               label="Primitives"
               value={num(
@@ -161,7 +161,7 @@ export function DesignPage() {
               hint={`in ${app.components.filter((c) => c.variants.length > 0).length} components`}
               icon={PaletteIcon}
             />
-          </div>
+          </Stats>
           <Tabs value={view} onValueChange={(v) => set("view", String(v))}>
             <TabsList>
               <TabsTrigger value="components">Components</TabsTrigger>
@@ -268,25 +268,21 @@ function IssuesView({ app }: { app: DesignApp }) {
     )
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-1.5">
-        <KindChip
-          active={kind === "all"}
-          onClick={() => setKind("all")}
-          label="All"
-          n={app.issues.length}
-        />
-        {(Object.keys(KIND_LABEL) as DesignIssueKind[])
-          .filter((k) => counts.has(k))
-          .map((k) => (
-            <KindChip
-              key={k}
-              active={kind === k}
-              onClick={() => setKind(k)}
-              label={KIND_LABEL[k]}
-              n={counts.get(k)!}
-            />
-          ))}
-      </div>
+      <Segmented
+        aria-label="Filter"
+        value={kind}
+        options={[
+          { value: "all" as const, label: "All", count: app.issues.length },
+          ...(Object.keys(KIND_LABEL) as DesignIssueKind[])
+            .filter((k) => counts.has(k))
+            .map((k) => ({
+              value: k,
+              label: KIND_LABEL[k],
+              count: counts.get(k)!,
+            })),
+        ]}
+        onChange={setKind}
+      />
       <div className="flex flex-col gap-3">
         {list.map((i, n) => (
           <IssueCard
@@ -300,32 +296,6 @@ function IssuesView({ app }: { app: DesignApp }) {
   )
 }
 
-function KindChip({
-  active,
-  onClick,
-  label,
-  n,
-}: {
-  active: boolean
-  onClick: () => void
-  label: string
-  n: number
-}) {
-  return (
-    <Pressable
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
-        active
-          ? "border-foreground bg-foreground text-background"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-      )}
-    >
-      {label} <span className="tabular-nums opacity-70">{n}</span>
-    </Pressable>
-  )
-}
-
 function IssueCard({ issue, root }: { issue: DesignIssue; root: string }) {
   const [open, setOpen] = useState(false)
   const shown = open ? issue.items : issue.items.slice(0, 5)
@@ -333,7 +303,7 @@ function IssueCard({ issue, root }: { issue: DesignIssue; root: string }) {
   const fileHref = (path: string) =>
     `/code?tab=files&file=${encodeURIComponent(root ? `${root}/${path}` : path)}`
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="gm-card p-4">
       <div className="flex items-start gap-2.5">
         <span
           className={cn(
@@ -528,18 +498,13 @@ function ComponentsView({
           </EmptyState>
         ) : (
           <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6">
-            <p className="max-w-xl text-[13px] text-muted-foreground">
+            <p className="max-w-xl text-ui text-muted-foreground">
               Renders the app's real components with its own Vite config,
               aliases, Tailwind and global styles, every variant side by side,
               in light and dark. Menus, selects and dialogs are interactive.
             </p>
             <Button onClick={start} disabled={starting}>
-              {starting ? (
-                <Loader2Icon className="animate-spin" />
-              ) : (
-                <PlayIcon />
-              )}{" "}
-              Start live preview
+              {starting ? <Spinner /> : <PlayIcon />} Start live preview
             </Button>
           </div>
         )}
@@ -562,7 +527,7 @@ function ComponentList({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="px-2 text-[11px] font-medium text-muted-foreground">
+      <div className="px-2 text-2xs font-medium text-muted-foreground">
         {title}
       </div>
       {items.map((c) => (
@@ -574,19 +539,19 @@ function ComponentList({
             selected === c.name && "bg-muted"
           )}
         >
-          <span className="flex w-full items-center justify-between gap-2 text-[13px]">
+          <span className="flex w-full items-center justify-between gap-2 text-ui">
             <span className="truncate font-medium">{c.name}</span>
             {c.used_by > 0 && (
-              <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                 {num(c.used_by)} files
               </span>
             )}
           </span>
-          <span className="w-full truncate font-mono text-[11px] text-muted-foreground">
+          <span className="w-full truncate font-mono text-2xs text-muted-foreground">
             {c.path}
           </span>
           {c.variants.length > 0 && (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-2xs text-muted-foreground">
               {c.variants
                 .map((g) => `${g.name} ×${g.options.length}`)
                 .join(" · ")}
@@ -629,7 +594,7 @@ function PreviewFrame({ url, only }: { url: string; only: string | null }) {
 function ComponentDetails({ app, c }: { app: DesignApp; c: DesignComponent }) {
   const path = app.root ? `${app.root}/${c.path}` : c.path
   return (
-    <div className="grid gap-3 rounded-xl border p-4 text-[13px]">
+    <div className="grid gap-3 rounded-xl border p-4 text-ui">
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="font-medium">{c.name}</span>
         <Mono className="text-muted-foreground">{path}</Mono>
@@ -644,7 +609,7 @@ function ComponentDetails({ app, c }: { app: DesignApp; c: DesignComponent }) {
       </div>
       {c.variants.map((g) => (
         <div key={g.name} className="flex flex-wrap items-center gap-1.5">
-          <span className="w-16 font-mono text-[11px] text-muted-foreground">
+          <span className="w-16 font-mono text-2xs text-muted-foreground">
             {g.name}
           </span>
           {g.options.map((o) => (
@@ -736,8 +701,8 @@ function TokensView({ app }: { app: DesignApp }) {
                   className="size-14 border-2 border-foreground/70 bg-muted"
                   style={{ borderRadius: t.light ?? undefined }}
                 />
-                <Mono className="text-[11px]">{t.name}</Mono>
-                <span className="max-w-32 truncate text-[11px] text-muted-foreground">
+                <Mono className="text-2xs">{t.name}</Mono>
+                <span className="max-w-32 truncate text-2xs text-muted-foreground">
                   {t.light}
                 </span>
               </div>
@@ -753,7 +718,7 @@ function TokensView({ app }: { app: DesignApp }) {
               key={t.name}
               className="flex items-baseline gap-4 rounded-lg border px-4 py-3"
             >
-              <Mono className="w-36 shrink-0 text-[11px] text-muted-foreground">
+              <Mono className="w-36 shrink-0 text-2xs text-muted-foreground">
                 {t.name}
               </Mono>
               <span
@@ -804,7 +769,7 @@ function ColorToken({ t }: { t: DesignToken }) {
           {t.name.replace(/^--/, "")}
         </div>
         <div
-          className="truncate font-mono text-[10.5px] text-muted-foreground"
+          className="truncate font-mono text-2xs text-muted-foreground"
           title={`${t.light ?? "—"} / ${t.dark ?? "—"}`}
         >
           {t.light ?? "—"}
@@ -824,8 +789,7 @@ function GuideView({ app }: { app: DesignApp }) {
         {error}
       </EmptyState>
     )
-  if (!data)
-    return <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+  if (!data) return <Spinner className="text-muted-foreground" />
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-w-0 flex-col gap-2">
@@ -847,7 +811,7 @@ function GuideView({ app }: { app: DesignApp }) {
         </pre>
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2 rounded-xl border p-4 text-[13px]">
+        <div className="flex flex-col gap-2 rounded-xl border p-4 text-ui">
           <div className="flex items-center gap-2 font-medium">
             <FileTextIcon className="size-4" /> How agents get it
           </div>
@@ -888,8 +852,7 @@ function WriteGuide() {
         }
       }}
     >
-      {busy ? <Loader2Icon className="animate-spin" /> : <FileTextIcon />} Write
-      DESIGN.md
+      {busy ? <Spinner /> : <FileTextIcon />} Write DESIGN.md
     </Button>
   )
 }

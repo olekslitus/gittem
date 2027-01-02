@@ -1,10 +1,5 @@
 import { useMemo, useState } from "react"
-import {
-  AlertTriangleIcon,
-  KeyRoundIcon,
-  Loader2Icon,
-  RefreshCwIcon,
-} from "lucide-react"
+import { AlertTriangleIcon, KeyRoundIcon, RefreshCwIcon } from "lucide-react"
 
 import { api } from "@/api/client"
 import { currentProjectId, useHub } from "@/api/store"
@@ -22,6 +17,8 @@ import {
   Page,
   PageHeader,
   Stat,
+  LoadingState,
+  Stats,
 } from "@/components/app/page"
 import {
   answerRequest,
@@ -42,6 +39,7 @@ import { num, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { errorText } from "@/lib/errors"
 import { Pressable } from "@/components/ui/pressable"
+import { Spinner } from "@/components/ui/spinner"
 
 const KIND_LABEL: Record<string, string> = {
   stage: "Stage",
@@ -84,9 +82,7 @@ export function SecretsPage() {
             {res.error}
           </EmptyState>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Loading secrets…
-          </div>
+          <LoadingState>Loading secrets…</LoadingState>
         )
       ) : !v.configured && (v.stored?.length || v.policy_error) ? (
         <Unmanaged v={v} stages={v.stored ?? []} />
@@ -107,7 +103,7 @@ export function SecretsPage() {
 
 function Warning({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+    <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2.5 text-ui">
       <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
       <span className="min-w-0 break-words">{children}</span>
     </div>
@@ -143,7 +139,7 @@ function Unmanaged({
       </Warning>
       {cur && (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Stats className="lg:grid-cols-2">
             <Stat
               label="On this machine"
               tone="primary"
@@ -154,7 +150,7 @@ function Unmanaged({
               label="Last sync"
               value={cur.synced_at ? timeAgo(cur.synced_at) : "Never"}
             />
-          </div>
+          </Stats>
           <section className="flex flex-col gap-3">
             {stages.length > 1 && (
               <div className="flex gap-1">
@@ -207,7 +203,7 @@ function SecretsBody({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="On this machine"
           tone="primary"
@@ -256,7 +252,7 @@ function SecretsBody({
                 : "~/.gittem/secrets/store.key (0600)"
           }
         />
-      </div>
+      </Stats>
 
       {v.agent_policy_error && <Warning>{v.agent_policy_error}</Warning>}
       {v.policy_warnings.map((w) => (
@@ -282,7 +278,7 @@ function SecretsBody({
         </Warning>
       )}
       {syncError && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+        <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-ui">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
           <span className="break-words">{syncError}</span>
         </div>
@@ -315,11 +311,7 @@ function SecretsBody({
           </div>
           <div className="flex-1" />
           <Button size="sm" variant="outline" onClick={sync} disabled={syncing}>
-            {syncing ? (
-              <Loader2Icon className="size-4 animate-spin" />
-            ) : (
-              <RefreshCwIcon className="size-4" />
-            )}
+            {syncing ? <Spinner /> : <RefreshCwIcon className="size-4" />}
             {syncing ? "Syncing…" : `Sync ${cur?.stage ?? ""}`}
           </Button>
         </div>
@@ -468,7 +460,7 @@ function NamesTable({ stage }: { stage: SecretStage }) {
           {num(rows.length)} of {num(stage.names.length)}
         </span>
         {stage.failed.length > 0 && (
-          <Badge variant="outline" className="border-warning/50 text-warning">
+          <Badge variant="warning">
             {stage.failed.length} couldn't be read
           </Badge>
         )}

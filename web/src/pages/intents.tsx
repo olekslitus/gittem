@@ -22,7 +22,7 @@ import {
   soon,
   SoonButton,
 } from "@/components/app/preview"
-import { Badge } from "@/components/ui/badge"
+import { Badge, badgeVariants } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
@@ -50,10 +50,7 @@ const STATE_CLS: Partial<Record<IntentState, string>> = {
 export function StateBadge({ state }: { state: IntentState }) {
   return (
     <span
-      className={cn(
-        "inline-flex h-5 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium",
-        STATE_CLS[state]
-      )}
+      className={cn(badgeVariants({ variant: "outline" }), STATE_CLS[state])}
     >
       <span className="size-1.5 rounded-full bg-current" />
       {state}
@@ -181,7 +178,7 @@ function IntentDetail({ intent: it }: { intent: Intent }) {
                   {i < it.stacks.length - 1 && (
                     <div className="absolute top-6 left-[11px] h-full w-px bg-border" />
                   )}
-                  <div className="z-10 flex size-6 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-[11px]">
+                  <div className="z-10 flex size-6 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-2xs">
                     {i + 1}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2">
@@ -285,7 +282,7 @@ function IntentDetail({ intent: it }: { intent: Intent }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium">{r.layer}</span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-2xs text-muted-foreground">
                         {r.at}
                       </span>
                     </div>
@@ -347,7 +344,7 @@ function IntentDetail({ intent: it }: { intent: Intent }) {
                     key={a}
                     className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
                   >
-                    <Avatar name={a} agent className="size-4 text-[8px]" /> {a}
+                    <Avatar name={a} agent className="size-4 text-2xs" /> {a}
                   </span>
                 ))}
               </div>

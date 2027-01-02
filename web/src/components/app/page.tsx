@@ -124,7 +124,7 @@ export function Stat({
   return (
     <div
       data-slot="stat"
-      className="flex flex-col gap-1 rounded-xl border bg-card p-4 shadow-card in-data-[slot=stats]:rounded-none in-data-[slot=stats]:border-0 in-data-[slot=stats]:shadow-none"
+      className="flex flex-col gap-1 gm-card p-4 shadow-card in-data-[slot=stats]:rounded-none in-data-[slot=stats]:border-0 in-data-[slot=stats]:shadow-none"
     >
       <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
         {label}

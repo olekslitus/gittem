@@ -55,7 +55,7 @@ export function AgentsPage() {
         installed on each machine.
       </PreviewBanner>
 
-      <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/[0.07] p-4">
+      <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2.5 text-ui">
         <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-warning" />
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-medium">Overlap detected</div>
@@ -98,7 +98,7 @@ export function AgentsPage() {
                       <div className="flex items-center gap-2.5">
                         <Avatar name={a.name} agent />
                         <div>
-                          <div className="flex items-center gap-2 font-mono text-[13px] font-medium">
+                          <div className="flex items-center gap-2 font-mono text-ui font-medium">
                             {a.name}
                             <StatusDot
                               label={a.status}
@@ -130,7 +130,7 @@ export function AgentsPage() {
                       >
                         {a.autonomy}
                       </Pill>
-                      <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      <div className="mt-1 font-mono text-2xs text-muted-foreground">
                         {a.zones.join(", ")}
                       </div>
                     </TableCell>

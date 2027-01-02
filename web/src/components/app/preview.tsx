@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactNode } from "react"
 import { SparklesIcon } from "lucide-react"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
 import { useShowPreviews } from "@/lib/prefs"
 
 import { Badge } from "@/components/ui/badge"
@@ -30,13 +29,7 @@ export function PreviewBadge({
   label?: string
 }) {
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "border-border bg-transparent text-[10px] font-medium tracking-wide text-muted-foreground uppercase",
-        className
-      )}
-    >
+    <Badge variant="outline" className={className}>
       {label}
     </Badge>
   )
@@ -76,7 +69,7 @@ export function PreviewBanner({
   children: ReactNode
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-dashed px-4 py-3 text-[13px]">
+    <div className="flex items-start gap-3 rounded-xl border border-dashed px-4 py-3 text-ui">
       <SparklesIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="text-muted-foreground">
         <span className="font-medium text-foreground">

@@ -107,7 +107,7 @@ export function CiRunRow({
     >
       <RunIcon r={r} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px]">
+        <div className="truncate text-ui">
           <span className="font-medium">{r.workflow}</span>
           {r.title !== r.workflow && (
             <span className="text-muted-foreground"> · {r.title}</span>
@@ -150,7 +150,7 @@ export function CiRunDetail({
   // The same workflow's recent runs: did it start failing, or has it always been red?
   const history = runs.filter((x) => x.workflow === r.workflow).slice(0, 12)
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-auto rounded-xl border bg-card p-5">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-auto gm-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <RunIcon r={r} className="mt-1 size-5" />
@@ -204,7 +204,7 @@ export function CiRunDetail({
         <div className="text-xs font-medium text-muted-foreground">
           Recent runs of {r.workflow}
         </div>
-        <div className="flex flex-col divide-y rounded-lg border">
+        <div className="flex flex-col divide-y overflow-hidden gm-card">
           {history.map((x) => (
             <Link
               key={x.id}

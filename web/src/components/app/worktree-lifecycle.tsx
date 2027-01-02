@@ -1,7 +1,6 @@
 import { useState } from "react"
 import {
   ArchiveRestoreIcon,
-  Loader2Icon,
   PlusIcon,
   RefreshCwIcon,
   SquareIcon,
@@ -34,6 +33,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { timeAgo } from "@/lib/format"
 import { errorText, showError } from "@/lib/errors"
+import { Spinner } from "@/components/ui/spinner"
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`
 
@@ -155,7 +155,7 @@ export function NewWorktreeButton({
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
               <Button type="submit" disabled={busy || !branch.trim()}>
-                {busy && <Loader2Icon className="animate-spin" />}
+                {busy && <Spinner />}
                 {task.task.trim() && agents.length
                   ? "Create and start"
                   : "Create"}
@@ -241,7 +241,7 @@ export function RemoveWorktreeButton({ w }: { w: Worktree }) {
           </div>
           <DialogFooter>
             <Button variant="destructive" disabled={busy} onClick={submit}>
-              {busy && <Loader2Icon className="animate-spin" />}
+              {busy && <Spinner />}
               Remove
             </Button>
           </DialogFooter>
@@ -304,7 +304,7 @@ export function TemplateLine({
         disabled={busy}
         onClick={build}
       >
-        {busy ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+        {busy ? <Spinner /> : <RefreshCwIcon />}
         {t ? "Update" : "Build"}
       </Button>
     </div>
@@ -336,7 +336,7 @@ export function Trash({ life, now }: { life: WorktreeLifecycle; now: number }) {
             key={e.id}
             className="flex min-w-0 items-center gap-3 border-b px-4 py-2 text-xs last:border-b-0"
           >
-            <Mono className="min-w-0 flex-1 truncate text-[13px]">
+            <Mono className="min-w-0 flex-1 truncate text-ui">
               {e.branch ?? e.path}
             </Mono>
             {e.changed > 0 && (
@@ -353,11 +353,7 @@ export function Trash({ life, now }: { life: WorktreeLifecycle; now: number }) {
               disabled={busy !== null}
               onClick={() => restore(e.id)}
             >
-              {busy === e.id ? (
-                <Loader2Icon className="animate-spin" />
-              ) : (
-                <ArchiveRestoreIcon />
-              )}
+              {busy === e.id ? <Spinner /> : <ArchiveRestoreIcon />}
               Restore
             </Button>
           </div>
@@ -415,7 +411,7 @@ export function WorktreeActions({ path }: { path: string }) {
         title="Copy env files, install dependencies and the other setup steps again"
       >
         {busy === "setup" ? (
-          <Loader2Icon className="size-3.5 animate-spin" />
+          <Spinner className="size-3.5" />
         ) : (
           <WrenchIcon className="size-3.5" />
         )}
@@ -429,7 +425,7 @@ export function WorktreeActions({ path }: { path: string }) {
         title="Stop the services and previews gittem started in this worktree, an agent included"
       >
         {busy === "stop" ? (
-          <Loader2Icon className="size-3.5 animate-spin" />
+          <Spinner className="size-3.5" />
         ) : (
           <SquareIcon className="size-3.5" />
         )}

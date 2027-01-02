@@ -5,7 +5,6 @@ import {
   CheckIcon,
   CircleAlertIcon,
   FileTextIcon,
-  Loader2Icon,
   PlugIcon,
   RefreshCwIcon,
   SplitIcon,
@@ -13,7 +12,14 @@ import {
 import { api } from "@/api/client"
 import { currentProjectId, useHub } from "@/api/store"
 import { useApi } from "@/api/use-api"
-import { EmptyState, Page, PageHeader, Stat } from "@/components/app/page"
+import {
+  EmptyState,
+  Page,
+  PageHeader,
+  Stat,
+  LoadingState,
+  Stats,
+} from "@/components/app/page"
 import { Button } from "@/components/ui/button"
 import { QualityTab } from "./quality"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -32,6 +38,7 @@ import { FeedbackTab } from "./feedback"
 import { StatsTab } from "./stats"
 import { ToolchainTab } from "./toolchain"
 import { DocsTab } from "./docs"
+import { Spinner } from "@/components/ui/spinner"
 
 export function AgentRulesPage() {
   const [params, setParams] = useSearchParams()
@@ -82,12 +89,7 @@ export function AgentRulesPage() {
             onClick={() => setNonce((n) => n + 1)}
             disabled={rules.loading}
           >
-            {rules.loading ? (
-              <Loader2Icon className="animate-spin" />
-            ) : (
-              <RefreshCwIcon />
-            )}{" "}
-            Rescan
+            {rules.loading ? <Spinner /> : <RefreshCwIcon />} Rescan
           </Button>
         }
       />
@@ -98,7 +100,7 @@ export function AgentRulesPage() {
         </EmptyState>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <Stats className="lg:grid-cols-5">
         <Stat
           label="Instruction files"
           icon={FileTextIcon}
@@ -150,7 +152,7 @@ export function AgentRulesPage() {
           value={stats ? stats.servers : "—"}
           hint={mcp.data ? `${mcp.data.files.length} config files` : "—"}
         />
-      </div>
+      </Stats>
 
       <Tabs
         value={tab}
@@ -190,12 +192,7 @@ export function AgentRulesPage() {
       ) : tab === "quality" ? (
         <QualityTab projectId={projectId} />
       ) : !r ? (
-        !rules.error && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Scanning the
-            project…
-          </div>
-        )
+        !rules.error && <LoadingState>Scanning the project…</LoadingState>
       ) : tab === "coverage" ? (
         <Coverage rules={r} mcp={mcp.data} />
       ) : tab === "files" ? (

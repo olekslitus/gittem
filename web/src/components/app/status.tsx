@@ -14,6 +14,7 @@ import {
 import type { JobStatus, Node, NodeKind } from "@/api/types"
 import { disk, mem } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
 
 export const NODE_KIND_ICON: Record<NodeKind, LucideIcon> = {
   laptop: LaptopIcon,
@@ -69,32 +70,42 @@ export function StatusDot({
 
 const JOB_META: Record<
   JobStatus,
-  { label: string; icon: LucideIcon; cls: string }
+  {
+    label: string
+    icon: LucideIcon
+    cls: string
+    variant: "secondary" | "default" | "success" | "destructive"
+  }
 > = {
   queued: {
     label: "Queued",
     icon: CircleDashedIcon,
-    cls: "text-muted-foreground border-border bg-muted/40",
+    cls: "text-muted-foreground",
+    variant: "secondary",
   },
   running: {
     label: "Running",
     icon: Loader2Icon,
-    cls: "text-foreground border-foreground/20 bg-foreground/[0.06]",
+    cls: "text-foreground",
+    variant: "default",
   },
   succeeded: {
     label: "Succeeded",
     icon: CheckCircle2Icon,
-    cls: "text-success border-success/30 bg-success/10",
+    cls: "text-success",
+    variant: "success",
   },
   failed: {
     label: "Failed",
     icon: XCircleIcon,
-    cls: "text-destructive border-destructive/30 bg-destructive/10",
+    cls: "text-destructive",
+    variant: "destructive",
   },
   cancelled: {
     label: "Cancelled",
     icon: BanIcon,
-    cls: "text-muted-foreground border-border bg-muted/40",
+    cls: "text-muted-foreground",
+    variant: "secondary",
   },
 }
 
@@ -108,16 +119,10 @@ export function JobStatusBadge({
   const m = JOB_META[status] ?? JOB_META.queued
   const Icon = m.icon
   return (
-    <span
-      className={cn(
-        "inline-flex h-5 items-center gap-1 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
-        m.cls,
-        className
-      )}
-    >
-      <Icon className={cn("size-3", status === "running" && "animate-spin")} />
+    <Badge variant={m.variant} className={className}>
+      <Icon className={cn(status === "running" && "animate-spin")} />
       {m.label}
-    </span>
+    </Badge>
   )
 }
 
@@ -134,7 +139,7 @@ export function JobStatusIcon({
     <Icon
       className={cn(
         "size-4 shrink-0",
-        m.cls.split(" ")[0],
+        m.cls,
         status === "running" && "animate-spin",
         className
       )}
@@ -156,7 +161,7 @@ export function UsageBar({
     v > 85 ? "bg-destructive" : v > 60 ? "bg-warning" : "bg-foreground/70"
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-2xs text-muted-foreground">
         <span>{label}</span>
         <span className="font-mono tabular-nums">
           {detail ?? `${Math.round(v)}%`}
@@ -211,7 +216,7 @@ export function UsageSpark({
   const avg = pts.reduce((a, b) => a + b, 0) / pts.length
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-2xs text-muted-foreground">
         <span>{label}</span>
         <span className="font-mono tabular-nums">
           {detail ?? `${Math.round(v)}%`}
@@ -270,7 +275,7 @@ function GittemUses({
 }) {
   return (
     <span
-      className="flex items-center gap-1.5 text-[11px] text-muted-foreground"
+      className="flex items-center gap-1.5 text-2xs text-muted-foreground"
       title={title}
     >
       <span className="size-1.5 rounded-full bg-foreground/80" />
@@ -329,7 +334,7 @@ export function DiskBar({
     return (
       <div
         className={cn(
-          "flex items-center justify-between text-[11px] text-muted-foreground",
+          "flex items-center justify-between text-2xs text-muted-foreground",
           className
         )}
       >
@@ -348,7 +353,7 @@ export function DiskBar({
         : "bg-muted-foreground/30"
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-2xs text-muted-foreground">
         <span>Disk</span>
         <span className="font-mono tabular-nums">
           {disk(used)} / {disk(total)}
@@ -367,7 +372,7 @@ export function DiskBar({
           style={{ width: `${Math.max(gittem > 0 ? 1 : 0, gittemPct)}%` }}
         />
       </div>
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-2xs text-muted-foreground">
         <GittemUses title="gittem's own folder: caches, snapshots, coverage and logs">
           {gittem < 1 ? "under 1 MB" : disk(gittem)}
         </GittemUses>
@@ -389,7 +394,7 @@ export function JobCommand({ command }: { command: string }) {
   return (
     <>
       <span
-        className="mr-1.5 inline-flex items-center rounded border px-1 py-px font-sans text-[10px] text-muted-foreground"
+        className="mr-1.5 inline-flex items-center rounded border px-1 py-px font-sans text-2xs text-muted-foreground"
         title="Started by a watch"
       >
         wake · {m[1].replaceAll("_", " ")}

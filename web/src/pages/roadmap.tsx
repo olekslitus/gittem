@@ -40,7 +40,7 @@ export function RoadmapPage() {
               <Link
                 key={item.to}
                 to={item.to}
-                className="group flex items-start gap-3 rounded-xl border bg-card p-4 outline-hidden transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex items-start gap-3 gm-card p-4 outline-hidden transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <item.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                 <div className="min-w-0">

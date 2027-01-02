@@ -82,6 +82,7 @@ import {
   PLACEMENT_POLICY,
   type CleanupKind,
 } from "@/mock/fabric"
+import { Segmented } from "@/components/ui/segmented"
 
 function AddNodeDialog() {
   const hub = useHub((s) => s.hub)
@@ -117,22 +118,18 @@ function AddNodeDialog() {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Kind</Label>
-            <div className="flex gap-1">
-              {(
+            <Segmented
+              aria-label="Kind"
+              value={kind}
+              options={(
                 ["laptop", "desktop", "server", "cloud"] satisfies NodeKind[]
-              ).map((k) => (
-                <Button
-                  key={k}
-                  size="icon"
-                  variant={kind === k ? "default" : "outline"}
-                  onClick={() => setKind(k)}
-                  aria-label={k}
-                  title={k}
-                >
-                  <NodeKindIcon kind={k} />
-                </Button>
-              ))}
-            </div>
+              ).map((k) => ({
+                value: k,
+                title: k,
+                label: <NodeKindIcon kind={k} />,
+              }))}
+              onChange={setKind}
+            />
           </div>
         </div>
         <Tabs defaultValue="machine">
@@ -222,7 +219,7 @@ function NodeCard({
               </CardTitle>
               <span
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full px-2 py-px text-[11px] font-medium",
+                  "flex items-center gap-1.5 rounded-full px-2 py-px text-2xs font-medium",
                   online
                     ? "bg-success/10 text-success"
                     : "bg-muted text-muted-foreground"
@@ -242,7 +239,7 @@ function NodeCard({
             </CardDescription>
           </div>
           {/* On a phone it has its own line, so the name keeps its room. */}
-          <div className="flex w-full justify-between gap-3 text-[11px] text-muted-foreground sm:block sm:w-auto sm:shrink-0 sm:text-right">
+          <div className="flex w-full justify-between gap-3 text-2xs text-muted-foreground sm:block sm:w-auto sm:shrink-0 sm:text-right">
             <div className="truncate font-mono">v{n.version}</div>
             <div>
               {online
@@ -293,16 +290,12 @@ function NodeCard({
           <div className="flex flex-wrap items-center gap-1">
             <WrenchIcon className="mr-1 size-3.5 text-muted-foreground" />
             {n.tools.map((t) => (
-              <Badge
-                key={t}
-                variant="outline"
-                className="font-mono text-[11px]"
-              >
+              <Badge key={t} variant="outline" className="font-mono text-2xs">
                 {t}
               </Badge>
             ))}
             {n.labels.map((l) => (
-              <Badge key={l} variant="secondary" className="text-[11px]">
+              <Badge key={l} variant="secondary" className="text-2xs">
                 #{l}
               </Badge>
             ))}

@@ -15,13 +15,14 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { CheckIcon, Pill, Segmented } from "@/components/app/mock-ui"
+import { CheckIcon, Pill } from "@/components/app/mock-ui"
 import {
   Mono,
   Page,
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import {
   PreviewBadge,
@@ -58,6 +59,7 @@ import {
   type Release,
 } from "@/mock/releases"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 const KIND_ICON: Record<ArtifactKind, LucideIcon> = {
   firmware: CpuIcon,
@@ -106,7 +108,7 @@ function Releases() {
                   <span className="text-sm font-medium">{x.name}</span>
                   <Mono className="text-xs">{x.version}</Mono>
                 </div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-2xs text-muted-foreground">
                   {x.kind} · {x.size}
                 </div>
               </div>
@@ -204,7 +206,7 @@ function Waves() {
                 />
               )}
             </div>
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between text-2xs text-muted-foreground">
               <span className="font-mono tabular-nums">
                 {w.done}/{w.devices} robots
                 {w.failed > 0 && (
@@ -234,7 +236,7 @@ function FleetMap() {
   const models = ["AMR-200", "AMR-300", "Picker-X"] as const
   return (
     <div className="overflow-hidden rounded-lg border text-xs">
-      <div className="grid grid-cols-[1.4fr_repeat(3,1fr)] border-b bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="grid grid-cols-[1.4fr_repeat(3,1fr)] border-b bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">
         <span>Site</span>
         {models.map((m) => (
           <span key={m} className="text-right font-mono">
@@ -342,7 +344,7 @@ function DeviceTable() {
                 >
                   {d.detail}
                 </div>
-                <div className="text-[10px] text-muted-foreground/70">
+                <div className="text-2xs text-muted-foreground/70">
                   {d.seen}
                 </div>
               </TableCell>
@@ -350,7 +352,7 @@ function DeviceTable() {
           ))}
         </TableBody>
       </Table>
-      <div className="flex items-center justify-between border-t px-4 py-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between border-t px-4 py-2 text-2xs text-muted-foreground">
         <span>
           Showing {rows.length} of 124 robots in wave 2. Statuses are reported
           by the OTA agent on each robot.
@@ -426,7 +428,7 @@ export function ReleasesPage() {
         or service.
       </PreviewBanner>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Releases this month"
           value={14}
@@ -451,7 +453,7 @@ export function ReleasesPage() {
           value="100%"
           hint="unsigned artifacts can't be deployed"
         />
-      </div>
+      </Stats>
 
       <SectionTitle>Releases</SectionTitle>
       <Releases />
@@ -479,9 +481,7 @@ export function ReleasesPage() {
           Rollout in progress ·{" "}
           <span className="text-foreground">{ROLLOUT.release}</span> →{" "}
           {ROLLOUT.target}
-          <Pill className="border-warning/30 bg-warning/10 text-warning">
-            auto-paused
-          </Pill>
+          <Pill className="bg-warning/10 text-warning">auto-paused</Pill>
         </span>
       </SectionTitle>
       <Waves />
@@ -551,11 +551,11 @@ export function ReleasesPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 text-sm">
                       <span className="font-medium">{t.name}</span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         {t.status}
                       </span>
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-2xs text-muted-foreground">
                       {t.via} · {t.detail}
                     </div>
                   </div>

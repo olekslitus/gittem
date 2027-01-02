@@ -10,6 +10,7 @@ import { useApi } from "@/api/use-api"
 import type { ConflictSummary, Watch } from "@/api/types"
 import { cn } from "@/lib/utils"
 import { Pressable } from "@/components/ui/pressable"
+import { badgeVariants } from "@/components/ui/badge"
 
 /**
  * Shared pieces that tie in-flight work together: wherever a worktree or pull request is
@@ -67,7 +68,7 @@ export function ConflictBadge({ risk }: { risk: Risk | undefined }) {
       to={`/conflicts?tab=${tab}&work=${encodeURIComponent(risk.id)}`}
       onClick={(e) => e.stopPropagation()}
       title={parts.join(" · ")}
-      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-1.5 py-px text-[11px] text-warning hover:bg-warning/20"
+      className={badgeVariants({ variant: "warning" })}
     >
       <GitMergeIcon className="size-3" />
       {risk.high

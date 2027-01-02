@@ -10,7 +10,6 @@ import {
   CopyIcon,
   FileWarningIcon,
   GitBranchIcon,
-  Loader2Icon,
   RefreshCwIcon,
   ShieldCheckIcon,
   TriangleAlertIcon,
@@ -30,7 +29,12 @@ import type {
 } from "@/api/types"
 import { useApi } from "@/api/use-api"
 import { CopyBlock } from "@/components/app/copy"
-import { EmptyState, Mono, SectionTitle } from "@/components/app/page"
+import {
+  EmptyState,
+  Mono,
+  SectionTitle,
+  LoadingState,
+} from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -39,6 +43,8 @@ import { useCopy } from "@/lib/copy"
 import { cn } from "@/lib/utils"
 import { Pressable } from "@/components/ui/pressable"
 import { Generators } from "./generated"
+import { List } from "@/components/ui/list"
+import { Spinner } from "@/components/ui/spinner"
 
 const KIND_LABEL: Record<CheckResult["kind"], string> = {
   forbid_pattern: "forbidden pattern",
@@ -153,28 +159,25 @@ function CheckRow({ c }: { c: CheckResult }) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-medium">{c.description}</span>
-            <Badge
-              variant="outline"
-              className="text-[10px] text-muted-foreground"
-            >
+            <span className="text-ui font-medium">{c.description}</span>
+            <Badge variant="outline" className="text-2xs text-muted-foreground">
               {KIND_LABEL[c.kind]}
             </Badge>
             {c.severity === "warn" && (
               <Badge
                 variant="outline"
-                className="text-[10px] text-muted-foreground"
+                className="text-2xs text-muted-foreground"
               >
                 warn
               </Badge>
             )}
             {idle.length > 0 && (
-              <Badge variant="outline" className="text-[10px] text-warning">
+              <Badge variant="warning">
                 {num(idle.length)} unused part{idle.length === 1 ? "" : "s"}
               </Badge>
             )}
           </div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-[11px] text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-2xs text-muted-foreground">
             <span className="text-foreground/70">{c.id}</span>
             <span>{c.paths.join(", ")}</span>
             {c.except.length > 0 && <span>except {c.except.join(", ")}</span>}
@@ -228,7 +231,7 @@ function CheckRow({ c }: { c: CheckResult }) {
                   className="flex flex-col gap-0.5 px-3 py-1.5"
                 >
                   <div className="flex flex-wrap items-baseline gap-x-3">
-                    <span className="font-mono text-[12px]">
+                    <span className="font-mono text-xs">
                       {v.path}
                       {v.line != null && (
                         <span className="text-muted-foreground">:{v.line}</span>
@@ -239,7 +242,7 @@ function CheckRow({ c }: { c: CheckResult }) {
                     </span>
                   </div>
                   {v.excerpt && (
-                    <code className="truncate font-mono text-[11.5px] text-foreground/80">
+                    <code className="truncate font-mono text-2xs text-foreground/80">
                       {v.excerpt}
                     </code>
                   )}
@@ -303,16 +306,16 @@ function RepositoryChecks({ items }: { items: ExistingCheck[] }) {
         <Mono>command</Mono> checks, <Mono>gm verify</Mono> runs them with CI's
         steps.
       </p>
-      <ul className="flex flex-col divide-y rounded-xl border bg-card">
+      <List>
         {items.map((e) => (
           <li
             key={e.run}
             className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
           >
             <span className="text-sm font-medium">{e.name}</span>
-            <Mono className="min-w-0 text-[12px] break-all">{e.run}</Mono>
+            <Mono className="min-w-0 text-xs break-all">{e.run}</Mono>
             {(e.ci || e.from !== e.name) && (
-              <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+              <span className="ml-auto font-mono text-2xs text-muted-foreground">
                 {[e.from !== e.name && e.from, e.ci && "run by CI"]
                   .filter(Boolean)
                   .join(" · ")}
@@ -320,7 +323,7 @@ function RepositoryChecks({ items }: { items: ExistingCheck[] }) {
             )}
           </li>
         ))}
-      </ul>
+      </List>
     </div>
   )
 }
@@ -363,11 +366,11 @@ function Known({ items }: { items: KnownViolations[] }) {
         on new ones. After fixing some, lower the counts with{" "}
         <Mono>gm check --record ID --shrink</Mono>.
       </p>
-      <ul className="flex flex-col divide-y rounded-xl border bg-card">
+      <List>
         {items.map((k) => (
           <li key={k.id} className="flex flex-col gap-1.5 px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Mono className="text-[12px]">{k.id}</Mono>
+              <Mono className="text-xs">{k.id}</Mono>
               <span className="text-sm tabular-nums">
                 {num(k.count)} in {num(k.files.length)} file
                 {k.files.length === 1 ? "" : "s"}
@@ -376,7 +379,7 @@ function Known({ items }: { items: KnownViolations[] }) {
                 <Trend k={k} />
               </span>
             </div>
-            <div className="flex flex-wrap gap-x-4 font-mono text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap gap-x-4 font-mono text-2xs text-muted-foreground">
               {k.files.slice(0, 6).map(([path, n]) => (
                 <span key={path}>
                   {path} {n}
@@ -388,7 +391,7 @@ function Known({ items }: { items: KnownViolations[] }) {
             </div>
           </li>
         ))}
-      </ul>
+      </List>
     </div>
   )
 }
@@ -426,32 +429,30 @@ function Suggestions({
           <div
             key={s.id}
             data-suggestion={s.id}
-            className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4"
+            className="flex min-w-0 flex-col gap-2 gm-card p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
               <WandSparklesIcon className="size-3.5 text-muted-foreground" />
-              <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                {KIND_LABEL[s.kind]}
-              </span>
+              <span className="gm-label">{KIND_LABEL[s.kind]}</span>
               <Badge
                 variant="outline"
-                className="text-[10px] text-muted-foreground"
+                className="text-2xs text-muted-foreground"
               >
                 {s.confidence === "high" ? "direct match" : "review paths"}
               </Badge>
               {s.scope && (
-                <Badge variant="outline" className="font-mono text-[10px]">
+                <Badge variant="outline" className="font-mono text-2xs">
                   {s.scope}/
                 </Badge>
               )}
             </div>
             <div className="text-sm font-medium break-words">{s.rule}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">
+            <div className="font-mono text-2xs text-muted-foreground">
               {s.sources.map((x) => `${x.path}:${x.line}`).join(", ")}
             </div>
-            <div className="text-[12px] text-muted-foreground">{s.explain}</div>
+            <div className="text-xs text-muted-foreground">{s.explain}</div>
             {s.today && (
-              <div className="text-[12px]">
+              <div className="text-xs">
                 <span className="font-medium">
                   {num(s.today.violations)} violation
                   {s.today.violations === 1 ? "" : "s"} today.
@@ -517,12 +518,7 @@ export function ChecksTab({
           onClick={() => setNonce((n) => n + 1)}
           disabled={res.loading}
         >
-          {res.loading ? (
-            <Loader2Icon className="animate-spin" />
-          ) : (
-            <RefreshCwIcon />
-          )}{" "}
-          Run checks
+          {res.loading ? <Spinner /> : <RefreshCwIcon />} Run checks
         </Button>
       </div>
 
@@ -531,11 +527,7 @@ export function ChecksTab({
           {res.error}
         </EmptyState>
       )}
-      {!r && !res.error && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" /> Running checks…
-        </div>
-      )}
+      {!r && !res.error && <LoadingState>Running checks…</LoadingState>}
 
       {r && !r.config_found && r.checks.length === 0 && (
         <EmptyState icon={ShieldCheckIcon} title="No enforced rules yet">
@@ -562,14 +554,14 @@ export function ChecksTab({
       {r && r.parse_errors.length > 0 && (
         <div
           data-slot="check-errors"
-          className="flex flex-col gap-1.5 rounded-xl border border-destructive/40 bg-destructive/5 p-4"
+          className="flex flex-col gap-1.5 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-ui"
         >
           <div className="flex items-center gap-2 text-sm font-medium text-destructive">
             <FileWarningIcon className="size-4" /> {r.parse_errors.length}{" "}
             problem{r.parse_errors.length === 1 ? "" : "s"} in{" "}
             <Mono>{r.config_path}</Mono>
           </div>
-          <ul className="flex flex-col gap-1 font-mono text-[12px]">
+          <ul className="flex flex-col gap-1 font-mono text-xs">
             {r.parse_errors.map((e, i) => (
               <li key={i}>
                 <span className="text-muted-foreground">
@@ -614,7 +606,7 @@ export function ChecksTab({
               <Mono>{r.config_path}</Mono> has no valid checks.
             </div>
           ) : (
-            <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
+            <div className="flex flex-col divide-y overflow-hidden gm-card">
               {r.checks.map((c) => (
                 <CheckRow key={c.id} c={c} />
               ))}

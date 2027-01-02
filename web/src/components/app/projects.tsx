@@ -98,11 +98,11 @@ export function SidebarProjectSwitcher() {
             <FolderGit2Icon className="size-4" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
-            <span className="truncate text-[13px] font-medium">
+            <span className="truncate text-ui font-medium">
               <span className="sr-only">Switch project: </span>
               {current?.name ?? "No project"}
             </span>
-            <span className="truncate text-[11px] text-sidebar-foreground/75">
+            <span className="truncate text-2xs text-sidebar-foreground/75">
               {current ? projectMeta(current) : "Add one to start"}
             </span>
           </span>
@@ -129,7 +129,7 @@ export function SidebarProjectSwitcher() {
                   <span className="flex items-center gap-1.5">
                     <span className="truncate font-medium">{p.name}</span>
                     {p.default && (
-                      <span className="text-[10px] text-muted-foreground uppercase">
+                      <span className="text-2xs text-muted-foreground uppercase">
                         default
                       </span>
                     )}
@@ -221,10 +221,7 @@ export function ProjectsList() {
   }
 
   return (
-    <div
-      id="projects"
-      className="flex flex-col divide-y rounded-xl border bg-card"
-    >
+    <div id="projects" className="flex flex-col divide-y gm-card">
       {projects.length === 0 && (
         <div className="p-6 text-center text-sm text-muted-foreground">
           No projects yet. Add a repository folder to index it.
@@ -255,12 +252,12 @@ export function ProjectsList() {
                   {p.default && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] text-muted-foreground"
+                      className="text-2xs text-muted-foreground"
                     >
                       default
                     </Badge>
                   )}
-                  {active && <Badge className="text-[10px]">current</Badge>}
+                  {active && <Badge className="text-2xs">current</Badge>}
                 </div>
                 <div
                   className="truncate font-mono text-xs text-muted-foreground"

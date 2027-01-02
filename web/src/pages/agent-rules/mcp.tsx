@@ -65,7 +65,7 @@ export function McpServers({
               </span>
             ))}
           </div>
-          <div className="gm-scroll overflow-x-auto rounded-xl border bg-card">
+          <div className="gm-scroll overflow-x-auto gm-card">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -79,10 +79,10 @@ export function McpServers({
                 {mcp.matrix.map((row) => (
                   <TableRow key={row.name}>
                     <TableCell className="align-top">
-                      <div className="font-mono text-[13px] font-medium">
+                      <div className="font-mono text-ui font-medium">
                         {row.name}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-2xs text-muted-foreground">
                         {row.missing_for.length === 0 && row.variants === 1
                           ? "same for every agent"
                           : [
@@ -117,15 +117,15 @@ export function McpServers({
                           key={a}
                           className="max-w-72 align-top whitespace-normal"
                         >
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
                             <ServerIcon className="size-3" /> {s.transport}
                             {s.disabled && (
-                              <Badge variant="outline" className="text-[10px]">
+                              <Badge variant="outline" className="text-2xs">
                                 disabled
                               </Badge>
                             )}
                           </div>
-                          <div className="font-mono text-[12px] break-all">
+                          <div className="font-mono text-xs break-all">
                             {s.command ?? s.url}
                           </div>
                           {(s.env_keys.length > 0 ||
@@ -137,7 +137,7 @@ export function McpServers({
                               ].map((k) => (
                                 <span
                                   key={k}
-                                  className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground"
+                                  className="rounded bg-muted px-1 font-mono text-2xs text-muted-foreground"
                                 >
                                   {k}
                                 </span>
@@ -162,7 +162,7 @@ export function McpServers({
       <PreviewOnly>
         <div className="flex flex-wrap items-start gap-4 rounded-xl border border-dashed p-4">
           <SparklesIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 text-[13px]">
+          <div className="min-w-0 flex-1 text-ui">
             <div className="flex items-center gap-2 font-medium">
               Central MCP registry <PreviewBadge />
             </div>

@@ -38,6 +38,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import { SidePanel } from "@/components/app/panels"
 import { Badge } from "@/components/ui/badge"
@@ -232,7 +233,7 @@ export function ServicesPage() {
       <LocalServices />
       {data && diagram && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Stats className="lg:grid-cols-5">
             <Stat
               label="Apps & tools"
               value={count(["web-app", "mobile-app", "desktop-app", "tool"])}
@@ -261,7 +262,7 @@ export function ServicesPage() {
               icon={WorkflowIcon}
               hint={`mapped in ${data.duration_ms} ms`}
             />
-          </div>
+          </Stats>
           {data.units.length === 0 ? (
             <EmptyState icon={BoxIcon} title="No deployable units found">
               gittem looks for Dockerfiles, compose services, app manifests
@@ -414,9 +415,7 @@ function Diagram({
         </svg>
         {COLUMNS.map((c, i) => (
           <div key={c.title} className="relative flex flex-col gap-2">
-            <div className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-              {c.title}
-            </div>
+            <div className="mb-1 gm-label">{c.title}</div>
             {diagram.columns[i].length === 0 && (
               <div className="text-xs text-muted-foreground">None found</div>
             )}
@@ -443,10 +442,10 @@ function Diagram({
                     <Icon className="size-3.5" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-medium">
+                    <span className="block truncate text-ui font-medium">
                       {n.label}
                     </span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
+                    <span className="block truncate text-2xs text-muted-foreground">
                       {n.sub || KIND[n.kind].label}
                     </span>
                   </span>
@@ -456,7 +455,7 @@ function Diagram({
           </div>
         ))}
       </div>
-      <div className="flex items-center gap-4 border-t px-5 py-2.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-4 border-t px-5 py-2.5 text-2xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="h-px w-5 bg-muted-foreground" /> calls an API
           (thicker = more endpoints)
@@ -572,7 +571,7 @@ function UnitTable({
                     >
                       {u.name}
                     </Pressable>
-                    <div className="truncate font-mono text-[11px] text-muted-foreground">
+                    <div className="truncate font-mono text-2xs text-muted-foreground">
                       {u.root || u.entry}
                     </div>
                   </TableCell>
@@ -585,7 +584,7 @@ function UnitTable({
                   <TableCell className="truncate text-xs text-muted-foreground">
                     {[u.runtime, ...u.deploy].filter(Boolean).join(" · ")}
                   </TableCell>
-                  <TableCell className="truncate font-mono text-[11px] text-muted-foreground">
+                  <TableCell className="truncate font-mono text-2xs text-muted-foreground">
                     {u.trigger ?? "—"}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
@@ -772,7 +771,7 @@ function LinkList({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+      <div className="flex items-center gap-1.5 gm-label">
         <Icon className="size-3.5" /> {title}{" "}
         <span className="font-mono font-normal">{items.length}</span>
       </div>
@@ -786,15 +785,13 @@ function LinkList({
           className="flex flex-col gap-1 rounded-lg border bg-muted/20 px-3 py-2 text-left hover:border-foreground/30"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[13px] font-medium">
-              {label(g.id)}
-            </span>
+            <span className="truncate text-ui font-medium">{label(g.id)}</span>
             <span className="flex shrink-0 items-center gap-1">
               {[...g.kinds].map((k) => (
                 <Badge
                   key={k}
                   variant="secondary"
-                  className="font-mono text-[10px]"
+                  className="font-mono text-2xs"
                 >
                   {k === "api"
                     ? `${num(g.count)} API${g.count === 1 ? "" : "s"}`
@@ -802,14 +799,14 @@ function LinkList({
                 </Badge>
               ))}
               {(fleet || g.members > 1) && (
-                <Badge variant="outline" className="font-mono text-[10px]">
+                <Badge variant="outline" className="font-mono text-2xs">
                   {g.members} units
                 </Badge>
               )}
             </span>
           </div>
           {g.via.length > 0 && (
-            <div className="flex flex-col gap-0.5 font-mono text-[11px] text-muted-foreground">
+            <div className="flex flex-col gap-0.5 font-mono text-2xs text-muted-foreground">
               {g.via.slice(0, 4).map((v) => (
                 <span key={v} className="truncate">
                   {v}
@@ -837,9 +834,7 @@ function FleetList({
   )
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        Lambdas
-      </div>
+      <div className="gm-label">Lambdas</div>
       <Input
         value={q}
         onChange={(e) => setQ(e.target.value)}
@@ -854,7 +849,7 @@ function FleetList({
             className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left hover:bg-muted"
           >
             <span className="truncate font-mono text-xs">{u.name}</span>
-            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+            <span className="shrink-0 font-mono text-2xs text-muted-foreground">
               {u.trigger?.replace("schedule ", "⏱ ") ?? ""}
             </span>
           </Pressable>

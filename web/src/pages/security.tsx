@@ -2,7 +2,7 @@ import { Link } from "react-router"
 import { CheckCircle2Icon, CircleIcon, ScanSearchIcon } from "lucide-react"
 
 import { Pill } from "@/components/app/mock-ui"
-import { Mono, Page, PageHeader, Stat } from "@/components/app/page"
+import { Mono, Page, PageHeader, Stat, Stats } from "@/components/app/page"
 import {
   PreviewBadge,
   PreviewBanner,
@@ -52,7 +52,7 @@ export function SecurityPage() {
         Scanners run as jobs on your nodes in stage 1; results gate intents in
         stage 2.
       </PreviewBanner>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Open findings"
           value={open.length}
@@ -77,7 +77,7 @@ export function SecurityPage() {
           hint="no breaches this quarter"
           tone="success"
         />
-      </div>
+      </Stats>
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card className="py-0">
           <Table>
@@ -96,7 +96,7 @@ export function SecurityPage() {
                   <TableCell className="pl-4">
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase",
+                        "rounded px-1.5 py-0.5 text-2xs font-semibold uppercase",
                         SEV_CLS[f.severity]
                       )}
                     >

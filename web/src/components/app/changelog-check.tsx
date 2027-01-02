@@ -15,11 +15,11 @@ export function EntryLine({
 }) {
   const label = [grouped ? null : e.type, e.scope].filter(Boolean).join(" · ")
   return (
-    <div className="flex min-w-0 items-baseline gap-2 text-[13px]">
+    <div className="flex min-w-0 items-baseline gap-2 text-ui">
       {(label || e.breaking) && (
         <Badge
           variant={e.breaking ? "destructive" : "outline"}
-          className="shrink-0 text-[10px]"
+          className="shrink-0 text-2xs"
         >
           {label}
           {e.breaking ? " · breaking" : ""}
@@ -69,7 +69,7 @@ export function ChangelogCheck({ view }: { view: ChangelogView }) {
       ))}
       {c.draft && (
         <div className="flex flex-col gap-1 rounded-md border border-dashed px-3 py-2">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             A draft from the change (the agent or you write the final text, with{" "}
             <Mono>gm changelog add</Mono>):
           </span>

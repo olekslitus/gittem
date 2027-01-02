@@ -3,7 +3,6 @@ import {
   CheckIcon,
   CircleHelpIcon,
   FileJson2Icon,
-  Loader2Icon,
   OctagonAlertIcon,
   RefreshCwIcon,
 } from "lucide-react"
@@ -25,10 +24,12 @@ import {
   Page,
   PageHeader,
   SectionTitle,
+  LoadingState,
 } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { List } from "@/components/ui/list"
 
 const FORMAT: Record<ContractFormat, string> = {
   open_api: "OpenAPI",
@@ -89,7 +90,7 @@ function ChangeRow({ c }: { c: ContractChange }) {
           open ? "text-destructive" : "text-muted-foreground"
         )}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-1 text-[13px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 text-ui">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Mono className="font-medium break-all">{c.name}</Mono>
           <span className="break-words">{c.what}</span>
@@ -142,11 +143,11 @@ function Work({ w }: { w: ContractWork }) {
         {w.label}
       </SectionTitle>
       {w.changes.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card">
+        <List>
           {w.changes.slice(0, 100).map((c) => (
             <ChangeRow key={`${c.path}:${c.name}:${c.what}`} c={c} />
           ))}
-        </ul>
+        </List>
       )}
       {w.changes.length > 100 && (
         <p className="text-xs text-muted-foreground">
@@ -201,11 +202,7 @@ export function ContractsPage() {
           onRetry={() => setNonce((n) => n + 1)}
         />
       )}
-      {!r && !res.error && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2Icon className="size-4 animate-spin" /> Comparing contracts…
-        </div>
-      )}
+      {!r && !res.error && <LoadingState>Comparing contracts…</LoadingState>}
       {r?.work.map((w) => (
         <Work key={w.path} w={w} />
       ))}
@@ -222,11 +219,11 @@ export function ContractsPage() {
             <FileJson2Icon className="size-3.5" /> Contract files ·{" "}
             {files.length}
           </SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {(all ? files : files.slice(0, SHOWN)).map((f) => (
               <li
                 key={f.path}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[13px]"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-ui"
               >
                 <Mono className="min-w-0 flex-1 break-all">{f.path}</Mono>
                 <span className="text-xs text-muted-foreground">
@@ -234,7 +231,7 @@ export function ContractsPage() {
                 </span>
               </li>
             ))}
-          </ul>
+          </List>
           {files.length > SHOWN && !all && (
             <Button
               size="sm"

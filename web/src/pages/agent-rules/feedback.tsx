@@ -33,6 +33,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { showError } from "@/lib/errors"
 import { num, timeAgo } from "@/lib/format"
+import { List } from "@/components/ui/list"
 
 const KIND: Record<
   FeedbackKind,
@@ -198,7 +199,7 @@ function Counts({ rows, since }: { rows: FeedbackCount[]; since: number }) {
         most first. Nothing is turned off by itself: a setting goes in{" "}
         <Mono>gittem.toml</Mono>.
       </p>
-      <div className="rounded-xl border bg-card">
+      <div className="gm-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -297,7 +298,7 @@ export function FeedbackTab({ projectId }: { projectId: string | null }) {
               help. You can too: <Mono>gm feedback bug "…"</Mono>
             </EmptyState>
           ) : (
-            <ul className="flex flex-col divide-y rounded-xl border bg-card">
+            <List>
               {shown.map((r) => (
                 <Row
                   key={r.id}
@@ -306,7 +307,7 @@ export function FeedbackTab({ projectId }: { projectId: string | null }) {
                   onIssue={() => void makeIssue(r)}
                 />
               ))}
-            </ul>
+            </List>
           )}
         </div>
       )}

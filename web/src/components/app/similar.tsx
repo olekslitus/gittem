@@ -1,10 +1,9 @@
-import { Loader2Icon } from "lucide-react"
-
 import { api } from "@/api/client"
 import type { SimilarHit } from "@/api/types"
 import { useApi } from "@/api/use-api"
 import { Badge } from "@/components/ui/badge"
 import { num, timeAgo } from "@/lib/format"
+import { Spinner } from "@/components/ui/spinner"
 
 const KIND = { issue: "issue", pull_request: "pull request" } as const
 
@@ -25,8 +24,8 @@ export function SimilarPanel({
       <p className="py-2 text-xs text-destructive">{res.error}</p>
     ) : (
       <p className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-        <Loader2Icon className="size-3.5 animate-spin" /> Comparing. The first
-        time, all open issues are read from GitHub.
+        <Spinner className="size-3.5" /> Comparing. The first time, all open
+        issues are read from GitHub.
       </p>
     )
   const { read } = v
@@ -69,7 +68,7 @@ export function SimilarPanel({
         </ul>
       </div>
       {read.at !== null && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-2xs text-muted-foreground">
           By the words they share, among {num(read.issues)} issues and{" "}
           {num(read.pull_requests)} pull requests: open ones, and those closed
           in the last 90 days.
@@ -94,7 +93,7 @@ function Hit({ hit: h, now }: { hit: SimilarHit; now: number }) {
           {h.title}
         </a>
         {h.strong && (
-          <Badge variant="outline" className="h-5 text-[10.5px]">
+          <Badge variant="outline" className="h-5 text-2xs">
             near match
           </Badge>
         )}

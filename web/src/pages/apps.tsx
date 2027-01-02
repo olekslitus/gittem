@@ -18,7 +18,7 @@ import {
 } from "lucide-react"
 
 import { Avatar, Pill } from "@/components/app/mock-ui"
-import { Mono, Page, PageHeader, Stat } from "@/components/app/page"
+import { Mono, Page, PageHeader, Stat, Stats } from "@/components/app/page"
 import {
   PreviewBadge,
   PreviewBanner,
@@ -99,14 +99,14 @@ function AppDetail({ app }: { app: HostedApp }) {
             <span className="size-2 rounded-full bg-muted-foreground/30" />
             <span className="size-2 rounded-full bg-muted-foreground/30" />
             <span className="size-2 rounded-full bg-muted-foreground/30" />
-            <span className="ml-2 truncate font-mono text-[10px] text-muted-foreground">
+            <span className="ml-2 truncate font-mono text-2xs text-muted-foreground">
               {app.name}
             </span>
           </div>
           <div className="gm-grid-bg grid grid-cols-3 gap-2 p-3">
             {app.preview.map((p) => (
               <div key={p.label} className="rounded-md border bg-card p-2">
-                <div className="truncate text-[10px] text-muted-foreground">
+                <div className="truncate text-2xs text-muted-foreground">
                   {p.label}
                 </div>
                 <div
@@ -131,7 +131,7 @@ function AppDetail({ app }: { app: HostedApp }) {
               <Avatar
                 name={app.owner}
                 agent={app.ownerKind === "agent"}
-                className="size-5 text-[9px]"
+                className="size-5 text-2xs"
               />
               <Mono>{app.owner}</Mono>
             </div>
@@ -227,7 +227,7 @@ export function AppsPage() {
         share with a link.
       </PreviewBanner>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Published"
           icon={AppWindowIcon}
@@ -255,7 +255,7 @@ export function AppsPage() {
           value={connectors}
           hint="all read-only, brokered creds"
         />
-      </div>
+      </Stats>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
         <Card className="py-0">
@@ -297,7 +297,7 @@ export function AppsPage() {
                         <Avatar
                           name={a.owner}
                           agent={a.ownerKind === "agent"}
-                          className="size-5 text-[9px]"
+                          className="size-5 text-2xs"
                         />
                         <Mono className="text-xs">{a.owner}</Mono>
                       </div>

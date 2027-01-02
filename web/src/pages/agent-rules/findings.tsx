@@ -20,7 +20,8 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { fileHref } from "@/pages/code/shared"
 import { AgentChip } from "./shared"
-import { Pressable } from "@/components/ui/pressable"
+import { List } from "@/components/ui/list"
+import { Segmented } from "@/components/ui/segmented"
 
 const FINDING_META: Record<
   Finding["kind"],
@@ -73,10 +74,7 @@ function FindingCard({ f }: { f: Finding }) {
   const meta = FINDING_META[f.kind]
   const Icon = meta.icon
   return (
-    <div
-      data-finding={f.kind}
-      className="flex gap-3 rounded-xl border bg-card p-4"
-    >
+    <div data-finding={f.kind} className="flex gap-3 gm-card p-4">
       <div
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-lg",
@@ -89,17 +87,15 @@ function FindingCard({ f }: { f: Finding }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-            {meta.label}
-          </span>
+          <span className="gm-label">{meta.label}</span>
           {f.scope && (
-            <Badge variant="outline" className="font-mono text-[10px]">
+            <Badge variant="outline" className="font-mono text-2xs">
               {f.scope}/
             </Badge>
           )}
         </div>
         <div className="text-sm font-medium break-words">{f.title}</div>
-        <div className="text-[13px] text-muted-foreground">{f.detail}</div>
+        <div className="text-ui text-muted-foreground">{f.detail}</div>
         {f.missing_for.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-muted-foreground">
@@ -111,16 +107,16 @@ function FindingCard({ f }: { f: Finding }) {
           </div>
         )}
         {f.rules.length > 0 && (
-          <ul className="flex flex-col divide-y rounded-lg border">
+          <List>
             {f.rules.slice(0, 12).map((r, i) => (
               <li
                 key={`${r.path}:${r.line}:${i}`}
-                className="flex items-baseline gap-3 px-3 py-1.5 text-[13px]"
+                className="flex items-baseline gap-3 px-3 py-1.5 text-ui"
               >
                 <span className="min-w-0 flex-1 break-words">{r.text}</span>
                 <Link
                   to={fileHref(r.path, r.line)}
-                  className="shrink-0 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                  className="shrink-0 font-mono text-2xs text-muted-foreground hover:text-foreground"
                 >
                   {f.present_in.length === 1 && f.present_in[0] === r.path
                     ? `line ${r.line}`
@@ -133,7 +129,7 @@ function FindingCard({ f }: { f: Finding }) {
                 +{f.rules.length - 12} more
               </li>
             )}
-          </ul>
+          </List>
         )}
       </div>
     </div>
@@ -156,29 +152,21 @@ export function Findings({
   const count = (id: string) => every.filter((f) => shown(id, f.kind)).length
   const all = every.filter((f) => shown(filter, f.kind))
   const chips = (
-    <div className="flex flex-wrap gap-1.5">
-      {FINDING_FILTERS.map((c) => (
-        <Pressable
-          key={c.id}
-          data-filter={c.id}
-          onClick={() => {
-            const next = new URLSearchParams(params)
-            if (c.id === "all") next.delete("show")
-            else next.set("show", c.id)
-            setParams(next, { replace: true })
-          }}
-          className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs",
-            filter === c.id
-              ? "bg-foreground text-background"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          {c.label}
-          <span className="font-mono opacity-70">{count(c.id)}</span>
-        </Pressable>
-      ))}
-    </div>
+    <Segmented
+      aria-label="Filter"
+      value={filter}
+      options={FINDING_FILTERS.map((c) => ({
+        value: c.id,
+        label: c.label,
+        count: count(c.id),
+      }))}
+      onChange={(id) => {
+        const next = new URLSearchParams(params)
+        if (id === "all") next.delete("show")
+        else next.set("show", id)
+        setParams(next, { replace: true })
+      }}
+    />
   )
   const warnings = all.filter((f) => f.severity === "warning")
   const infos = all.filter((f) => f.severity !== "warning")

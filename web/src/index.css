@@ -406,6 +406,14 @@ html.desktop :is(button, [role="button"]):disabled {
   color: var(--muted-foreground);
 }
 
+/* The one card: what holds content on a page. `Card`, `List` and `Stat` are made of it. */
+@utility gm-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+
 /* A page's title. */
 @utility gm-title {
   font-size: 1.25rem;

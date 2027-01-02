@@ -7,7 +7,7 @@ import {
   FileDiffIcon,
 } from "lucide-react"
 
-import { Pill, Segmented } from "@/components/app/mock-ui"
+import { Pill } from "@/components/app/mock-ui"
 import { Mono } from "@/components/app/page"
 import { PreviewBadge, SoonButton } from "@/components/app/preview"
 import {
@@ -26,6 +26,7 @@ import {
   type SemanticChange,
 } from "@/mock/review"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 type Viewport = (typeof VIEWPORTS)[number]
 type Scheme = (typeof SCHEMES)[number]
@@ -184,7 +185,7 @@ export function VisualChanges() {
         <div className="grid gap-3 md:grid-cols-2">
           {(["before", "after"] as const).map((side) => (
             <div key={side} className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-between text-2xs text-muted-foreground">
                 <span className="font-medium text-foreground">
                   {side === "before" ? "main" : "INT-142 · variant A"}
                 </span>
@@ -260,21 +261,18 @@ function ChangeRow({ c }: { c: SemanticChange }) {
           <span className="size-3.5 shrink-0" />
         )}
         <span
-          className={cn(
-            "w-16 shrink-0 text-[11px] font-medium",
-            KIND_CLS[c.kind]
-          )}
+          className={cn("w-16 shrink-0 text-2xs font-medium", KIND_CLS[c.kind])}
         >
           {c.kind}
         </span>
-        <Mono className="shrink-0 text-[13px] font-medium">{c.symbol}</Mono>
+        <Mono className="shrink-0 text-ui font-medium">{c.symbol}</Mono>
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {c.summary}
         </span>
         {c.risk && (
           <span
             className={cn(
-              "text-[11px]",
+              "text-2xs",
               c.risk === "high"
                 ? "text-destructive"
                 : c.risk === "medium"
@@ -288,14 +286,14 @@ function ChangeRow({ c }: { c: SemanticChange }) {
       </Pressable>
       {open && c.lines && (
         <div className="mx-4 mb-2.5 overflow-hidden rounded-md border">
-          <div className="border-b bg-muted/40 px-3 py-1 font-mono text-[11px] text-muted-foreground">
+          <div className="border-b bg-muted/40 px-3 py-1 font-mono text-2xs text-muted-foreground">
             {c.path}
           </div>
           {c.lines.map((l, i) => (
             <div
               key={i}
               className={cn(
-                "flex gap-2 px-3 font-mono text-[11.5px] leading-6 whitespace-pre",
+                "flex gap-2 px-3 font-mono text-2xs leading-6 whitespace-pre",
                 l.t === "+" && "bg-success/10",
                 l.t === "-" && "bg-destructive/10 text-muted-foreground"
               )}
@@ -400,7 +398,7 @@ export function SemanticDiff() {
               </span>
             </div>
           ))}
-          <div className="px-4 pt-2 text-[11px] text-muted-foreground">
+          <div className="px-4 pt-2 text-2xs text-muted-foreground">
             {LINE_FILES.reduce((a, f) => a + f.add + f.del, 0)} changed lines
             across {LINE_FILES.length} files. The semantic view shows the same
             change as {main.length} symbol changes.

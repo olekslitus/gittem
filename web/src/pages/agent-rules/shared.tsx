@@ -32,7 +32,7 @@ export function EnforcedBadge({ ids }: { ids: string[] }) {
         render={
           <span
             data-enforced={ids.join(" ")}
-            className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md border border-success/30 bg-success/10 px-1.5 text-[11px] whitespace-nowrap text-success"
+            className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md border border-success/30 bg-success/10 px-1.5 text-2xs whitespace-nowrap text-success"
           />
         }
       >
@@ -49,7 +49,7 @@ export function AgentChip({ id, muted }: { id: AgentId; muted?: boolean }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] whitespace-nowrap",
+        "inline-flex h-5 items-center rounded-md border px-1.5 text-2xs whitespace-nowrap",
         muted
           ? "border-dashed text-muted-foreground"
           : "bg-muted/60 text-foreground/90"

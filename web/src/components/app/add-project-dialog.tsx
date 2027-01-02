@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { FolderPlusIcon, Loader2Icon } from "lucide-react"
+import { FolderPlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { api } from "@/api/client"
@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { errorText } from "@/lib/errors"
+import { Spinner } from "@/components/ui/spinner"
 
 /** The folder and name of a new project. `actions` go before the button that adds it. */
 export function AddProjectForm({
@@ -121,8 +122,7 @@ export function AddProjectForm({
       <DialogFooter>
         {actions}
         <Button type="submit" disabled={busy}>
-          {busy ? <Loader2Icon className="animate-spin" /> : <FolderPlusIcon />}{" "}
-          Add project
+          {busy ? <Spinner /> : <FolderPlusIcon />} Add project
         </Button>
       </DialogFooter>
     </form>

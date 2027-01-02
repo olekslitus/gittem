@@ -30,7 +30,7 @@ export function Coverage({
   return (
     <div className="flex flex-col gap-3">
       <SectionTitle>Which files each agent reads</SectionTitle>
-      <div className="gm-scroll overflow-x-auto rounded-xl border bg-card">
+      <div className="gm-scroll overflow-x-auto gm-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -40,14 +40,14 @@ export function Coverage({
               {cols.map((f) => (
                 <TableHead
                   key={f.path}
-                  className="max-w-36 text-center font-mono text-[11px]"
+                  className="max-w-36 text-center font-mono text-2xs"
                   title={f.path}
                 >
                   <span className="block truncate">{f.path}</span>
                 </TableHead>
               ))}
               {onDemand.length > 0 && (
-                <TableHead className="text-center text-[11px]">
+                <TableHead className="text-center text-2xs">
                   Commands & skills
                 </TableHead>
               )}
@@ -79,7 +79,7 @@ export function Coverage({
                     )}
                   </div>
                   <div
-                    className="max-w-64 truncate text-[11px] text-muted-foreground"
+                    className="max-w-64 truncate text-2xs text-muted-foreground"
                     title={`${a.reads} (its documentation, checked ${a.checked})`}
                   >
                     <a

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import { Loader2Icon, RefreshCwIcon } from "lucide-react"
+import { RefreshCwIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { api } from "@/api/client"
@@ -14,6 +14,7 @@ import { fileHref } from "@/lib/links"
 import { ChangelogCheck } from "@/components/app/changelog-check"
 import { Ticks } from "@/components/app/ticks"
 import { Pressable } from "@/components/ui/pressable"
+import { Spinner } from "@/components/ui/spinner"
 
 const LABEL: Record<FailureLabel["label"], [string, string]> = {
   introduced: ["this change's", "text-destructive"],
@@ -35,7 +36,7 @@ function Part({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-medium text-muted-foreground">
+        <span className="text-2xs font-medium text-muted-foreground">
           {title}
         </span>
         {right}
@@ -73,11 +74,11 @@ function Problems({
     <Pressable
       onClick={check}
       disabled={running}
-      className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-60"
+      className="flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground disabled:opacity-60"
       title="Run the project's type checkers and linters on this checkout's change"
     >
       {running ? (
-        <Loader2Icon className="size-3 animate-spin" />
+        <Spinner className="size-3" />
       ) : (
         <RefreshCwIcon className="size-3" />
       )}
@@ -112,7 +113,7 @@ function Problems({
               <Link
                 to={fileHref(d.path, d.line)}
                 className={cn(
-                  "shrink-0 font-mono text-[11px] hover:underline",
+                  "shrink-0 font-mono text-2xs hover:underline",
                   d.severity === "error" ? "text-destructive" : "text-warning"
                 )}
               >
@@ -254,7 +255,7 @@ function Reaches() {
           {r.shortlist.tests.length > 0 && (
             <ul className="flex flex-col gap-0.5">
               {r.shortlist.tests.map((t) => (
-                <li key={t.path} className="flex min-w-0 gap-2 text-[12px]">
+                <li key={t.path} className="flex min-w-0 gap-2 text-xs">
                   <Link
                     to={fileHref(t.path)}
                     className="shrink-0 font-mono hover:underline"
@@ -262,7 +263,7 @@ function Reaches() {
                     {t.path}
                   </Link>
                   <span
-                    className="min-w-0 truncate font-mono text-[11px] text-muted-foreground"
+                    className="min-w-0 truncate font-mono text-2xs text-muted-foreground"
                     title={r.reasons[t.path]}
                   >
                     {r.reasons[t.path]}
@@ -274,28 +275,28 @@ function Reaches() {
           {r.shortlist.commands.map((c) => (
             <code
               key={c}
-              className="w-fit rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]"
+              className="w-fit rounded bg-muted px-1.5 py-0.5 font-mono text-2xs"
             >
               {c}
             </code>
           ))}
           {deploys && deploys.length > 0 && (
             <div className="flex flex-col gap-0.5">
-              <span className="text-[11px] font-medium text-muted-foreground">
+              <span className="text-2xs font-medium text-muted-foreground">
                 Ships in
               </span>
               <ul className="flex flex-col gap-0.5">
                 {deploys.map((d) => (
                   <li
                     key={d.id}
-                    className="flex min-w-0 items-baseline gap-2 text-[12px]"
+                    className="flex min-w-0 items-baseline gap-2 text-xs"
                     title={d.files.join("\n")}
                   >
                     <span className="shrink-0 font-medium">{d.name}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-2xs text-muted-foreground">
                       {[d.kind, ...d.deploy].join(" · ")}
                     </span>
-                    <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+                    <span className="min-w-0 truncate text-2xs text-muted-foreground">
                       {d.why === "changed"
                         ? "changed"
                         : `uses the change: ${d.files[0] ?? ""}`}

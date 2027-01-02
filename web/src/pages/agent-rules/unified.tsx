@@ -19,7 +19,7 @@ export function Unified({ rules }: { rules: RulesReport }) {
       <PreviewOnly>
         <div className="flex flex-wrap items-start gap-4 rounded-xl border border-dashed p-4">
           <WandSparklesIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 text-[13px]">
+          <div className="min-w-0 flex-1 text-ui">
             <div className="flex items-center gap-2 font-medium">
               One source for every agent <PreviewBadge />
             </div>
@@ -38,7 +38,7 @@ export function Unified({ rules }: { rules: RulesReport }) {
           </SoonButton>
         </div>
       </PreviewOnly>
-      <div className="gm-scroll overflow-x-auto rounded-xl border bg-card">
+      <div className="gm-scroll overflow-x-auto gm-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -63,12 +63,12 @@ export function Unified({ rules }: { rules: RulesReport }) {
                 <TableRow key={i}>
                   <TableCell className="max-w-[36rem] whitespace-normal">
                     <div className="flex items-start gap-2">
-                      <span className="text-[13px] break-words">{r.text}</span>
+                      <span className="text-ui break-words">{r.text}</span>
                       <EnforcedBadge ids={r.enforced_by ?? []} />
                     </div>
                     {r.missing_for.length > 0 && (
                       <div className="mt-1 flex flex-wrap items-center gap-1">
-                        <span className="mr-0.5 text-[11px] text-muted-foreground">
+                        <span className="mr-0.5 text-2xs text-muted-foreground">
                           missing for
                         </span>
                         {r.missing_for.map((a) => (
@@ -77,7 +77,7 @@ export function Unified({ rules }: { rules: RulesReport }) {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="align-top font-mono text-[11px] text-muted-foreground">
+                  <TableCell className="align-top font-mono text-2xs text-muted-foreground">
                     {r.scope && (
                       <div className="text-foreground/70">{r.scope}/</div>
                     )}

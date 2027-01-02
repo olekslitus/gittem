@@ -3,7 +3,6 @@ import {
   BotIcon,
   CircleAlertIcon,
   ContainerIcon,
-  Loader2Icon,
   PlayIcon,
   PowerIcon,
   SquareIcon,
@@ -27,6 +26,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -49,6 +49,8 @@ import {
 import { errorText } from "@/lib/errors"
 import { duration, num, timeAgo } from "@/lib/format"
 import { useNow } from "@/lib/use-now"
+import { List } from "@/components/ui/list"
+import { Spinner } from "@/components/ui/spinner"
 
 const EXAMPLE = `# ~/.config/gittem/gittem.toml
 [resources]
@@ -71,16 +73,11 @@ function State({ r }: { r: Resource }) {
   if (r.starting_since)
     return (
       <Badge variant="outline" className="gap-1">
-        <Loader2Icon className="size-3 animate-spin" />
+        <Spinner className="size-3" />
         starting
       </Badge>
     )
-  if (r.running === true)
-    return (
-      <Badge variant="outline" className="border-success/40 text-success">
-        running
-      </Badge>
-    )
+  if (r.running === true) return <Badge variant="success">running</Badge>
   if (r.running === false) return <Badge variant="secondary">stopped</Badge>
   return <Badge variant="outline">not checked</Badge>
 }
@@ -139,7 +136,7 @@ function StopButton({ r, onDone }: { r: Resource; onDone: () => void }) {
               Cancel
             </Button>
             <Button variant="destructive" disabled={busy} onClick={stop}>
-              {busy && <Loader2Icon className="animate-spin" />}
+              {busy && <Spinner />}
               Stop it
             </Button>
           </DialogFooter>
@@ -191,11 +188,7 @@ function ResourceCard({ r, onDone }: { r: Resource; onDone: () => void }) {
               onClick={start}
               disabled={starting}
             >
-              {starting ? (
-                <Loader2Icon className="animate-spin" />
-              ) : (
-                <PlayIcon />
-              )}
+              {starting ? <Spinner /> : <PlayIcon />}
               Start
             </Button>
           )}
@@ -222,7 +215,7 @@ function ResourceCard({ r, onDone }: { r: Resource; onDone: () => void }) {
           {r.leases.length === 0 ? (
             <p className="text-muted-foreground">No session uses it now.</p>
           ) : (
-            <ul className="flex flex-col divide-y rounded-lg border">
+            <List>
               {r.leases.map((l) => (
                 <li
                   key={l.owner}
@@ -244,7 +237,7 @@ function ResourceCard({ r, onDone }: { r: Resource; onDone: () => void }) {
                   </span>
                 </li>
               ))}
-            </ul>
+            </List>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -295,7 +288,7 @@ export function ResourcesPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Running"
           icon={PowerIcon}
@@ -318,7 +311,7 @@ export function ResourcesPage() {
           value={v ? (ran ? duration(ran) : "none") : "—"}
           hint="instead of all day"
         />
-      </div>
+      </Stats>
 
       {res.error && !v && (
         <EmptyState icon={CircleAlertIcon} title="Couldn't load resources">

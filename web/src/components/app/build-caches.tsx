@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { errorText } from "@/lib/errors"
 import { disk, duration, num } from "@/lib/format"
+import { List } from "@/components/ui/list"
 
 const STATE = {
   on: "shared",
@@ -123,11 +124,11 @@ export function BuildCachesSection({ version }: { version: number }) {
           </AlertDescription>
         </Alert>
       )}
-      <ul className="flex flex-col divide-y rounded-lg border text-sm">
+      <List>
         {v.caches.map((c) => (
           <Row key={c.tool} c={c} onDone={res.reload} />
         ))}
-      </ul>
+      </List>
     </section>
   )
 }

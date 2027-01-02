@@ -65,9 +65,7 @@ export function ObservabilityPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
-            <div className="mb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Stack, mapped to the code graph
-            </div>
+            <div className="mb-1 gm-label">Stack, mapped to the code graph</div>
             {e.frames.map((f) => (
               <div
                 key={f.fn}
@@ -76,16 +74,14 @@ export function ObservabilityPage() {
                   !f.inApp && "opacity-55"
                 )}
               >
-                <Mono className="min-w-0 flex-1 truncate text-[13px]">
-                  {f.fn}
-                </Mono>
+                <Mono className="min-w-0 flex-1 truncate text-ui">{f.fn}</Mono>
                 <Mono className="truncate text-xs text-muted-foreground">
                   {f.path}
                 </Mono>
                 {f.symbol ? (
                   <Link
                     to={`/code?tab=symbols&q=${encodeURIComponent(f.fn.split("::").pop() ?? "")}`}
-                    className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary"
+                    className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-2xs text-primary"
                   >
                     <Code2Icon className="size-3" /> symbol
                   </Link>
@@ -94,10 +90,8 @@ export function ObservabilityPage() {
                 )}
               </div>
             ))}
-            <div className="mt-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Correlated logs
-            </div>
-            <div className="rounded-xl border border-term-border bg-term p-3 font-mono text-[12px] leading-relaxed text-neutral-300">
+            <div className="mt-3 gm-label">Correlated logs</div>
+            <div className="rounded-xl border border-term-border bg-term p-3 font-mono text-xs leading-relaxed text-neutral-300">
               {OBS_LOGS.map((l, i) => (
                 <div key={i} className="flex gap-3">
                   <span className="text-neutral-600">{l.t}</span>

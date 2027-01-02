@@ -1,17 +1,25 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { Loader2Icon, SkullIcon } from "lucide-react"
+import { SkullIcon } from "lucide-react"
 
 import { api } from "@/api/client"
 import { currentProjectId, useHub } from "@/api/store"
 import { useApi } from "@/api/use-api"
-import { EmptyState, Mono, Stat } from "@/components/app/page"
+import {
+  EmptyState,
+  Mono,
+  Stat,
+  LoadingState,
+  Stats,
+} from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { num } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { fileHref } from "./shared"
+import { List } from "@/components/ui/list"
+import { Segmented } from "@/components/ui/segmented"
 
 const PAGE = 100
 
@@ -59,16 +67,13 @@ export function DeadTab({ active }: { active: boolean }) {
         {res.error}
       </EmptyState>
     ) : (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" /> Looking for code nothing
-        uses…
-      </div>
+      <LoadingState>Looking for code nothing uses…</LoadingState>
     )
 
   const high = r.symbols.filter((s) => s.confidence === "high").length
   return (
     <div className="flex min-h-0 flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Unused symbols"
           icon={SkullIcon}
@@ -90,26 +95,22 @@ export function DeadTab({ active }: { active: boolean }) {
           value={num(r.checked_symbols)}
           hint={`symbols in ${num(r.duration_ms)} ms`}
         />
-      </div>
+      </Stats>
 
       <div className="flex flex-wrap items-center gap-2">
-        {(["symbols", "files", "folders"] satisfies View[]).map((v) => (
-          <Button
-            key={v}
-            size="sm"
-            variant={view === v ? "default" : "outline"}
-            onClick={() => {
-              setView(v)
-              setN(PAGE)
-            }}
-          >
-            {v === "symbols"
-              ? "Symbols"
-              : v === "files"
-                ? "Files"
-                : "By folder"}
-          </Button>
-        ))}
+        <Segmented
+          aria-label="Show"
+          value={view}
+          options={[
+            { value: "symbols", label: "Symbols" },
+            { value: "files", label: "Files" },
+            { value: "folders", label: "By folder" },
+          ]}
+          onChange={(v) => {
+            setView(v)
+            setN(PAGE)
+          }}
+        />
         {view === "symbols" && (
           <Button
             size="sm"
@@ -126,21 +127,21 @@ export function DeadTab({ active }: { active: boolean }) {
             setN(PAGE)
           }}
           placeholder="Filter by name or path"
-          className="h-8 max-w-xs text-[13px]"
+          className="h-8 max-w-xs text-ui"
         />
       </div>
 
       {view === "symbols" &&
         (symbols.length ? (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {symbols.slice(0, n).map((s) => (
               <li
                 key={`${s.path}:${s.line}:${s.name}`}
-                className="flex items-baseline gap-3 px-4 py-1.5 text-[13px]"
+                className="flex items-baseline gap-3 px-4 py-1.5 text-ui"
               >
                 <Badge
                   variant={s.confidence === "high" ? "default" : "outline"}
-                  className="w-16 shrink-0 justify-center text-[10px]"
+                  className="w-16 shrink-0 justify-center text-2xs"
                   title={
                     s.confidence === "high"
                       ? "Private, or nothing could reach it by name"
@@ -159,14 +160,14 @@ export function DeadTab({ active }: { active: boolean }) {
                 </span>
                 <Link
                   to={fileHref(s.path, s.line)}
-                  className="max-w-[45%] min-w-0 shrink-0 truncate font-mono text-[11px] text-muted-foreground [direction:rtl] hover:text-foreground"
+                  className="max-w-[45%] min-w-0 shrink-0 truncate font-mono text-2xs text-muted-foreground [direction:rtl] hover:text-foreground"
                   title={`${s.path}:${s.line}`}
                 >
                   {s.path}:{s.line}
                 </Link>
               </li>
             ))}
-          </ul>
+          </List>
         ) : (
           <EmptyState icon={SkullIcon} title="Nothing unused">
             Every function, class and method is referenced somewhere
@@ -176,11 +177,11 @@ export function DeadTab({ active }: { active: boolean }) {
 
       {view === "files" &&
         (files.length ? (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {files.slice(0, n).map((f) => (
               <li
                 key={f.path}
-                className="flex items-baseline gap-3 px-4 py-1.5 text-[13px]"
+                className="flex items-baseline gap-3 px-4 py-1.5 text-ui"
               >
                 <Link
                   to={fileHref(f.path, 1)}
@@ -193,7 +194,7 @@ export function DeadTab({ active }: { active: boolean }) {
                 </span>
               </li>
             ))}
-          </ul>
+          </List>
         ) : (
           <EmptyState icon={SkullIcon} title="No orphan files">
             Every source file is imported or is an entry point.
@@ -201,8 +202,8 @@ export function DeadTab({ active }: { active: boolean }) {
         ))}
 
       {view === "folders" && (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full text-[13px]">
+        <div className="overflow-x-auto gm-card">
+          <table className="w-full text-ui">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b">
                 <th className="px-4 py-2 font-normal">Folder</th>

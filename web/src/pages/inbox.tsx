@@ -373,7 +373,7 @@ export function InboxPage() {
       <div ref={list} className="flex flex-col gap-6">
         {state === "done"
           ? here.length > 0 && (
-              <ul className="rounded-xl border bg-card">
+              <ul className="gm-card">
                 {here
                   .toSorted(
                     (a, b) =>
@@ -393,7 +393,7 @@ export function InboxPage() {
                   <SectionTitle>
                     <span className={g.tone}>{g.label}</span>
                   </SectionTitle>
-                  <ul className="rounded-xl border bg-card">
+                  <ul className="gm-card">
                     {some.map((i) => (
                       <Row key={i.id} item={i} now={now} />
                     ))}

@@ -206,7 +206,7 @@ export function HealthPage() {
                 <Avatar
                   name={h.owner}
                   agent={h.owner.includes("-")}
-                  className="size-5 text-[9px]"
+                  className="size-5 text-2xs"
                 />
               </Link>
             ))}
@@ -228,7 +228,7 @@ export function HealthPage() {
                 <Avatar
                   name={c.who}
                   agent={c.kind === "agent"}
-                  className="size-5 text-[9px]"
+                  className="size-5 text-2xs"
                 />
                 <span className="min-w-0 flex-1">
                   <Mono className="text-xs">{c.who}</Mono>{" "}

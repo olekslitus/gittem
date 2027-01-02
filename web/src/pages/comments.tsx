@@ -6,7 +6,6 @@ import {
   CodeXmlIcon,
   EyeOffIcon,
   ListTodoIcon,
-  Loader2Icon,
   MessageSquareTextIcon,
 } from "lucide-react"
 
@@ -22,6 +21,8 @@ import {
   RelatedLink,
   SectionTitle,
   Stat,
+  LoadingState,
+  Stats,
 } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,7 @@ import { usePrefs } from "@/lib/prefs"
 import { cn } from "@/lib/utils"
 import { oneOf } from "@/lib/params"
 import { fileHref } from "@/pages/code/shared"
+import { List } from "@/components/ui/list"
 
 const TABS = [
   "markers",
@@ -58,7 +60,7 @@ function Where({ path, line }: { path: string; line: number }) {
   return (
     <Link
       to={fileHref(path, line)}
-      className="block min-w-0 truncate text-left font-mono text-[11px] text-muted-foreground [direction:rtl] hover:text-foreground"
+      className="block min-w-0 truncate text-left font-mono text-2xs text-muted-foreground [direction:rtl] hover:text-foreground"
       title={`${path}:${line}`}
     >
       {path}:{line}
@@ -79,9 +81,7 @@ function Rows({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <ul className="flex flex-col divide-y rounded-xl border bg-card">
-        {children}
-      </ul>
+      <List>{children}</List>
       {shown < total && (
         <Button
           variant="outline"
@@ -131,11 +131,11 @@ function Body({
           <li
             key={`${m.path}:${m.line}:${i}`}
             data-row="marker"
-            className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+            className="flex items-baseline gap-3 px-4 py-2 text-ui"
           >
             <Badge
               variant={m.kind === "TODO" ? "outline" : "default"}
-              className="w-20 shrink-0 justify-center font-mono text-[10px]"
+              className="w-20 shrink-0 justify-center font-mono text-2xs"
             >
               {m.kind}
             </Badge>
@@ -145,11 +145,11 @@ function Body({
               )}
             </span>
             {m.owner && (
-              <Badge variant="secondary" className="shrink-0 text-[10px]">
+              <Badge variant="secondary" className="shrink-0 text-2xs">
                 {m.owner}
               </Badge>
             )}
-            {m.issue && <Mono className="shrink-0 text-[11px]">{m.issue}</Mono>}
+            {m.issue && <Mono className="shrink-0 text-2xs">{m.issue}</Mono>}
             <span className="max-w-[40%] min-w-0 shrink-0">
               <Where path={m.path} line={m.line} />
             </span>
@@ -174,7 +174,7 @@ function Body({
         {items.slice(0, n).map((p, i) => (
           <li
             key={`${p.path}:${p.line}:${i}`}
-            className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+            className="flex items-baseline gap-3 px-4 py-2 text-ui"
           >
             <span className="min-w-0 flex-1 font-mono text-xs break-words">
               {p.text}
@@ -206,7 +206,7 @@ function Body({
                 {num(b.lines)} lines
               </span>
             </div>
-            <pre className="overflow-hidden rounded-md bg-muted/50 px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+            <pre className="overflow-hidden rounded-md bg-muted/50 px-3 py-2 font-mono text-2xs leading-relaxed text-muted-foreground">
               {b.preview.join("\n")}
               {b.lines > b.preview.length && "\n…"}
             </pre>
@@ -223,10 +223,7 @@ function Body({
       <div className="flex flex-col gap-6">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {r.suppression_counts.map((k) => (
-            <div
-              key={k.kind}
-              className="flex flex-col gap-2 rounded-xl border bg-card p-4"
-            >
+            <div key={k.kind} className="flex flex-col gap-2 gm-card p-4">
               <div className="flex items-baseline justify-between gap-2">
                 <Mono className="text-sm">{k.kind}</Mono>
                 <span className="font-mono text-lg">{num(k.count)}</span>
@@ -253,9 +250,9 @@ function Body({
             {items.slice(0, n).map((s, i) => (
               <li
                 key={`${s.path}:${s.line}:${i}`}
-                className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+                className="flex items-baseline gap-3 px-4 py-2 text-ui"
               >
-                <Mono className="w-40 shrink-0 truncate text-[11px]">
+                <Mono className="w-40 shrink-0 truncate text-2xs">
                   {s.kind}
                 </Mono>
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
@@ -292,7 +289,7 @@ function Body({
           return (
             <li
               key={`${s.path}:${s.line}:${i}`}
-              className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+              className="flex items-baseline gap-3 px-4 py-2 text-ui"
             >
               {name && <Mono className="shrink-0 text-xs">{name}</Mono>}
               <span className="min-w-0 flex-1 truncate text-muted-foreground">
@@ -317,7 +314,7 @@ function Body({
             {items.slice(0, n).map((u, i) => (
               <li
                 key={`${u.path}:${u.line}:${i}`}
-                className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+                className="flex items-baseline gap-3 px-4 py-2 text-ui"
               >
                 <Mono className="min-w-0 shrink-0 truncate">{u.name}</Mono>
                 <span className="text-xs text-muted-foreground">{u.kind}</span>
@@ -342,8 +339,8 @@ function Body({
   // folders
   const dirs = r.dirs.filter((d) => matches(q, d.dir))
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full text-[13px]">
+    <div className="overflow-x-auto gm-card">
+      <table className="w-full text-ui">
         <thead className="text-left text-xs text-muted-foreground">
           <tr className="border-b">
             <th className="px-4 py-2 font-normal">Folder</th>
@@ -463,7 +460,7 @@ export function CommentsPage() {
         </EmptyState>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <Stats className="lg:grid-cols-5">
         <Stat
           label="Comment density"
           icon={MessageSquareTextIcon}
@@ -509,7 +506,7 @@ export function CommentsPage() {
           value={t ? num(t.suppressions) : "—"}
           hint="eslint-disable, noqa, ts-ignore…"
         />
-      </div>
+      </Stats>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
@@ -527,7 +524,7 @@ export function CommentsPage() {
                 {x.count !== undefined && (
                   <span
                     className={cn(
-                      "ml-1 font-mono text-[11px]",
+                      "ml-1 font-mono text-2xs",
                       x.count ? "text-muted-foreground" : "opacity-40"
                     )}
                   >
@@ -549,11 +546,7 @@ export function CommentsPage() {
       {r ? (
         <Body r={r} tab={tab} q={q} hideTests={hideTests} />
       ) : (
-        !res.error && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Reading comments…
-          </div>
-        )
+        !res.error && <LoadingState>Reading comments…</LoadingState>
       )}
     </Page>
   )

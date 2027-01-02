@@ -3,7 +3,6 @@ import {
   BotIcon,
   CheckIcon,
   CopyIcon,
-  Loader2Icon,
   SendIcon,
   SquareIcon,
 } from "lucide-react"
@@ -29,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useCopy } from "@/lib/copy"
 import { showError } from "@/lib/errors"
 import { timeAgo } from "@/lib/format"
+import { Spinner } from "@/components/ui/spinner"
 
 const MODES: Record<AgentMode, string> = {
   edit: "May edit files",
@@ -271,7 +271,7 @@ export function WorktreeAgent({
               type="submit"
               disabled={busy || !form.task.trim()}
             >
-              {busy ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+              {busy ? <Spinner /> : <SendIcon />}
               {goOn && !asking ? "Send" : "Start"}
             </Button>
             {asking && (

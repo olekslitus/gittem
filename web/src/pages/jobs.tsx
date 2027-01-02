@@ -64,6 +64,7 @@ import { oneOf } from "@/lib/params"
 import { LogView } from "@/components/app/log-view"
 import { errorText, showError } from "@/lib/errors"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 const PRESETS = [
   "cargo test",
@@ -284,7 +285,7 @@ const JobRow = memo(function JobRow({
     >
       <JobStatusIcon status={j.status} />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-mono text-[13px]">
+        <div className="truncate font-mono text-ui">
           <JobCommand command={j.command} />
         </div>
         <div className="truncate text-xs text-muted-foreground">
@@ -631,23 +632,13 @@ export function JobsPage() {
           History
         </PanelHeader>
         <div className="flex flex-col gap-2 px-3 pb-2">
-          <div className="flex gap-1 rounded-lg bg-muted/60 p-0.5 text-xs">
-            {SOURCES.map((x) => (
-              <Pressable
-                key={x.id}
-                aria-pressed={source === x.id}
-                onClick={() => setSource(x.id)}
-                className={cn(
-                  "flex-1 rounded-md px-2 py-1 transition-colors",
-                  source === x.id
-                    ? "bg-background font-medium text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {x.label}
-              </Pressable>
-            ))}
-          </div>
+          <Segmented
+            aria-label="Where it ran"
+            className="w-full"
+            value={source}
+            options={SOURCES.map((x) => ({ value: x.id, label: x.label }))}
+            onChange={setSource}
+          />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}

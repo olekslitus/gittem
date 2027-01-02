@@ -40,14 +40,14 @@ export function SearchScopeResults({
                     {r.path}:{r.line}
                   </span>
                 </span>
-                <span className="ml-auto text-[11px] text-muted-foreground">
+                <span className="ml-auto text-2xs text-muted-foreground">
                   {r.rank}
                 </span>
               </div>
-              <Mono className="truncate text-[12.5px]">{r.snippet}</Mono>
+              <Mono className="truncate text-xs">{r.snippet}</Mono>
             </div>
           ))}
-          <div className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="border-t px-4 py-2 text-2xs text-muted-foreground">
             4 of 37 matches in 5 repos · ranked for relevance, so agents get a
             few good hits rather than 500 grep lines
           </div>
@@ -72,7 +72,7 @@ export function SearchScopeResults({
                 {h.commit}
               </Mono>
               <Pill className="w-20 justify-center">{h.event}</Pill>
-              <Mono className="shrink-0 text-[13px]">{h.symbol}</Mono>
+              <Mono className="shrink-0 text-ui">{h.symbol}</Mono>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                 {h.note}
               </span>

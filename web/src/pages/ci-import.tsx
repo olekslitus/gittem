@@ -12,13 +12,14 @@ import {
 } from "lucide-react"
 
 import { CodeView } from "@/components/app/code-view"
-import { Pill, Segmented } from "@/components/app/mock-ui"
+import { Pill } from "@/components/app/mock-ui"
 import {
   Mono,
   Page,
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import {
   PreviewBadge,
@@ -52,6 +53,7 @@ import {
   type ParityStep,
 } from "@/mock/ci-import"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 const COMPAT_META: Record<
   Compat,
@@ -79,7 +81,7 @@ function CompatCounts({
   attention: number
 }) {
   return (
-    <span className="flex items-center gap-2.5 font-mono text-[11px] tabular-nums">
+    <span className="flex items-center gap-2.5 font-mono text-2xs tabular-nums">
       <span className="text-success">✓ {native}</span>
       <span className="text-foreground">≈ {adapted}</span>
       <span className={attention ? "text-warning" : "text-muted-foreground"}>
@@ -95,27 +97,24 @@ function Mapping({ source }: { source: CiSource }) {
     <Card className="gap-0 overflow-hidden py-0">
       <div className="grid lg:grid-cols-2 lg:divide-x">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 border-b px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2 border-b px-4 py-2 text-2xs text-muted-foreground">
             <FileCode2Icon className="size-3.5" />
             <span className="font-medium text-foreground">{source}</span>
             <Mono className="truncate">{imp.original.file}</Mono>
           </div>
           <CodeView
             content={imp.original.code}
-            className="h-[420px] py-2 text-[11.5px]"
+            className="h-[420px] py-2 text-2xs"
           />
         </div>
         <div className="min-w-0 border-t lg:border-t-0">
-          <div className="flex items-center gap-2 border-b px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2 border-b px-4 py-2 text-2xs text-muted-foreground">
             <ArrowRightIcon className="size-3.5" />
             <span className="font-medium text-foreground">gittem</span>
             <Mono>.gittem/env.yaml</Mono>
             <Pill className="ml-auto">generated · editable</Pill>
           </div>
-          <CodeView
-            content={imp.mapped}
-            className="h-[420px] py-2 text-[11.5px]"
-          />
+          <CodeView content={imp.mapped} className="h-[420px] py-2 text-2xs" />
         </div>
       </div>
     </Card>
@@ -202,7 +201,7 @@ function Parity({ source }: { source: CiSource }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-success/30 bg-success/[0.06] px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-success/30 bg-success/5 px-3 py-2.5 text-ui">
           <CheckCircle2Icon className="size-4 text-success" />
           <span className="font-medium">
             {matched}/{steps.length} steps match
@@ -245,7 +244,7 @@ function Parity({ source }: { source: CiSource }) {
                           style={{ width: `${(s.oldMs / max) * 100}%` }}
                         />
                       </div>
-                      <span className="w-14 text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <span className="w-14 text-right font-mono text-2xs text-muted-foreground tabular-nums">
                         {secs(s.oldMs)}
                       </span>
                     </div>
@@ -256,7 +255,7 @@ function Parity({ source }: { source: CiSource }) {
                           style={{ width: `${(s.newMs / max) * 100}%` }}
                         />
                       </div>
-                      <span className="w-14 text-right font-mono text-[11px] tabular-nums">
+                      <span className="w-14 text-right font-mono text-2xs tabular-nums">
                         {secs(s.newMs)}
                       </span>
                     </div>
@@ -290,7 +289,7 @@ function Parity({ source }: { source: CiSource }) {
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   {s.artifact ? (
-                    <Mono className="text-[11px] text-muted-foreground">
+                    <Mono className="text-2xs text-muted-foreground">
                       {s.artifact} ✓
                     </Mono>
                   ) : (
@@ -301,7 +300,7 @@ function Parity({ source }: { source: CiSource }) {
             ))}
           </TableBody>
         </Table>
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-2xs text-muted-foreground">
           “equivalent” means the same tests passed with different ordering or
           timestamps in the log. Logs are normalized (paths, timings, run ids)
           before comparing.
@@ -339,7 +338,7 @@ function Cutover() {
             )}
             <span
               className={cn(
-                "z-10 flex size-5 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-[10px]",
+                "z-10 flex size-5 shrink-0 items-center justify-center rounded-full border bg-card font-mono text-2xs",
                 c.state === "active" &&
                   "border-foreground bg-foreground text-background"
               )}
@@ -350,14 +349,12 @@ function Cutover() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">{c.stage}</span>
                 {c.state === "active" && (
-                  <Pill className="border-success/30 bg-success/10 text-success">
-                    active
-                  </Pill>
+                  <Pill className="bg-success/10 text-success">active</Pill>
                 )}
                 {c.state === "next" && <Pill>next</Pill>}
               </div>
               <div className="text-xs text-muted-foreground">{c.detail}</div>
-              <div className="mt-0.5 font-mono text-[11px] text-foreground/70">
+              <div className="mt-0.5 font-mono text-2xs text-foreground/70">
                 {c.meta}
               </div>
             </div>
@@ -416,7 +413,7 @@ export function CiImportPage() {
         <span className="text-xs text-muted-foreground">{imp.found}</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Pipelines detected"
           value={imp.pipelines.length}
@@ -441,7 +438,7 @@ export function CiImportPage() {
           value={totals.attention}
           hint="an agent proposes a fix for each"
         />
-      </div>
+      </Stats>
 
       <div className="grid gap-6 xl:grid-cols-[340px_1fr]">
         <div className="flex flex-col gap-3">
@@ -464,10 +461,10 @@ export function CiImportPage() {
                     attention={p.attention}
                   />
                 </div>
-                <Mono className="truncate text-[11px] text-muted-foreground">
+                <Mono className="truncate text-2xs text-muted-foreground">
                   {p.file}
                 </Mono>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-2xs text-muted-foreground">
                   {p.jobs} jobs · {p.triggers} · {p.runs30d} runs/30d
                 </div>
               </Pressable>

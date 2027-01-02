@@ -4,7 +4,6 @@ import {
   BellRingIcon,
   CircleAlertIcon,
   ExternalLinkIcon,
-  Loader2Icon,
   TrashIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -28,6 +27,8 @@ import { timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { errorText } from "@/lib/errors"
 import { Pressable } from "@/components/ui/pressable"
+import { List } from "@/components/ui/list"
+import { Spinner } from "@/components/ui/spinner"
 
 const KIND: Record<
   WatchEventKind,
@@ -77,7 +78,7 @@ function KindBadge({ kind }: { kind: WatchEventKind }) {
   return (
     <span
       className={cn(
-        "inline-flex w-32 shrink-0 items-center justify-center rounded-md border px-1.5 py-0.5 text-[10px]",
+        "inline-flex w-32 shrink-0 items-center justify-center rounded-md border px-1.5 py-0.5 text-2xs",
         k.tone === "bad" && "border-destructive/40 text-destructive",
         k.tone === "good" && "border-success/40 text-success",
         k.tone === "info" && "text-muted-foreground"
@@ -90,18 +91,18 @@ function KindBadge({ kind }: { kind: WatchEventKind }) {
 
 function EventRow({ e }: { e: WatchEvent }) {
   return (
-    <li className="flex items-baseline gap-3 px-4 py-2 text-[13px]">
+    <li className="flex items-baseline gap-3 px-4 py-2 text-ui">
       <KindBadge kind={e.kind} />
       <span className="min-w-0 flex-1">
         <span className="block truncate">{e.title}</span>
         {e.detail && (
-          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+          <span className="block truncate font-mono text-2xs text-muted-foreground">
             {e.detail}
           </span>
         )}
       </span>
       {e.watches.length > 0 && (
-        <Badge variant="secondary" className="shrink-0 text-[10px]">
+        <Badge variant="secondary" className="shrink-0 text-2xs">
           woke {e.watches.length}
         </Badge>
       )}
@@ -109,7 +110,7 @@ function EventRow({ e }: { e: WatchEvent }) {
         <Link
           key={j}
           to={`/jobs/${j}`}
-          className="shrink-0 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+          className="shrink-0 font-mono text-2xs text-muted-foreground hover:text-foreground"
         >
           {j}
         </Link>
@@ -160,22 +161,22 @@ function NewWatch({ onAdded }: { onAdded: () => void }) {
     }
   }
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+    <div className="flex flex-col gap-3 gm-card p-4">
       <div className="flex flex-wrap gap-2">
         <Input
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           placeholder="PR number or branch (empty: whole project)"
-          className="h-8 max-w-xs text-[13px]"
+          className="h-8 max-w-xs text-ui"
         />
         <Input
           value={wake}
           onChange={(e) => setWake(e.target.value)}
           placeholder="Wake command (optional), runs as a job"
-          className="h-8 min-w-64 flex-1 font-mono text-[12px]"
+          className="h-8 min-w-64 flex-1 font-mono text-xs"
         />
         <Button size="sm" onClick={submit} disabled={busy || !events.length}>
-          {busy && <Loader2Icon className="size-3.5 animate-spin" />}
+          {busy && <Spinner className="size-3.5" />}
           Watch
         </Button>
       </div>
@@ -185,7 +186,7 @@ function NewWatch({ onAdded }: { onAdded: () => void }) {
             key={k}
             onClick={() => toggle(k)}
             className={cn(
-              "rounded-md border px-2 py-0.5 text-[11px]",
+              "rounded-md border px-2 py-0.5 text-2xs",
               events.includes(k)
                 ? "border-foreground bg-foreground text-background"
                 : "text-muted-foreground hover:text-foreground"
@@ -238,11 +239,11 @@ export function WatchesPage() {
         <>
           <SectionTitle>Watching ({v.watches.length})</SectionTitle>
           {v.watches.length ? (
-            <ul className="flex flex-col divide-y rounded-xl border bg-card">
+            <List>
               {v.watches.map((w) => (
                 <li
                   key={w.id}
-                  className="flex items-center gap-3 px-4 py-2 text-[13px]"
+                  className="flex items-center gap-3 px-4 py-2 text-ui"
                 >
                   <Mono className="w-40 shrink-0 truncate">
                     {w.pr
@@ -261,7 +262,7 @@ export function WatchesPage() {
                     )}
                   </span>
                   {w.label && (
-                    <Badge variant="secondary" className="shrink-0 text-[10px]">
+                    <Badge variant="secondary" className="shrink-0 text-2xs">
                       {w.label}
                     </Badge>
                   )}
@@ -283,7 +284,7 @@ export function WatchesPage() {
                   </Button>
                 </li>
               ))}
-            </ul>
+            </List>
           ) : (
             <p className="text-xs text-muted-foreground">
               Nothing is being watched. Agents add watches with the MCP tools{" "}
@@ -294,11 +295,11 @@ export function WatchesPage() {
 
           <SectionTitle>Events</SectionTitle>
           {v.events.length ? (
-            <ul className="flex flex-col divide-y rounded-xl border bg-card">
+            <List>
               {v.events.map((e) => (
                 <EventRow key={e.seq} e={e} />
               ))}
-            </ul>
+            </List>
           ) : (
             <EmptyState icon={BellRingIcon} title="No events yet">
               Merges, CI results, reviews, new conflicts and finished jobs show

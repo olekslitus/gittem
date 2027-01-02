@@ -4,7 +4,6 @@ import {
   CheckCircle2Icon,
   CpuIcon,
   GitCompareIcon,
-  Loader2Icon,
   OctagonAlertIcon,
   PinIcon,
   PlayIcon,
@@ -20,6 +19,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import {
   PreviewBadge,
@@ -50,6 +50,7 @@ import {
   PERF_FIXES,
   type BenchResult,
 } from "@/mock/benchmarks"
+import { Spinner } from "@/components/ui/spinner"
 
 /** Percent change of head vs main. Positive = slower (all metrics here are lower-is-better). */
 function delta(r: BenchResult) {
@@ -177,7 +178,7 @@ export function BenchmarksPage() {
       </PreviewBanner>
 
       {top && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-ui">
           <OctagonAlertIcon className="size-4 shrink-0 text-destructive" />
           <span className="font-medium">
             +{delta(top).toFixed(1)}% {top.metric} on <Mono>{top.name}</Mono>
@@ -203,7 +204,7 @@ export function BenchmarksPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Suites"
           icon={TimerIcon}
@@ -231,7 +232,7 @@ export function BenchmarksPage() {
           value="1.3%"
           hint="pinned cores, turbo off, 5 runs"
         />
-      </div>
+      </Stats>
 
       <SectionTitle>Results vs main</SectionTitle>
       <Card className="py-0">
@@ -255,7 +256,7 @@ export function BenchmarksPage() {
                 <TableRow key={r.name}>
                   <TableCell className="pl-4">
                     <Mono className="text-xs">{r.name}</Mono>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-2xs text-muted-foreground">
                       {r.metric}
                       {r.intent && (
                         <>
@@ -328,7 +329,7 @@ export function BenchmarksPage() {
                   <div className="flex items-center gap-2 text-sm">
                     <span
                       className={cn(
-                        "flex size-5 items-center justify-center rounded font-mono text-[11px] font-semibold",
+                        "flex size-5 items-center justify-center rounded font-mono text-2xs font-semibold",
                         best
                           ? "bg-success/15 text-success"
                           : "bg-muted text-muted-foreground"
@@ -336,11 +337,7 @@ export function BenchmarksPage() {
                     >
                       {v.variant}
                     </span>
-                    <Avatar
-                      name={v.author}
-                      agent
-                      className="size-5 text-[9px]"
-                    />
+                    <Avatar name={v.author} agent className="size-5 text-2xs" />
                     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                       {v.note}
                     </span>
@@ -368,13 +365,13 @@ export function BenchmarksPage() {
                       title="main"
                     />
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-2xs text-muted-foreground">
                     allocs {v.alloc}
                   </div>
                 </div>
               )
             })}
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <span className="h-3 w-px bg-foreground/60" /> main{" "}
               {BENCH_VARIANTS.baseline}µs
             </div>
@@ -395,7 +392,7 @@ export function BenchmarksPage() {
             {PERF_FIXES.map((f) => (
               <div key={f.id} className="rounded-lg border p-3">
                 <div className="flex items-center gap-2">
-                  <Avatar name={f.agent} agent className="size-5 text-[9px]" />
+                  <Avatar name={f.agent} agent className="size-5 text-2xs" />
                   <span className="text-sm font-medium">{f.target}</span>
                   <Mono className="ml-auto text-xs text-muted-foreground">
                     {f.id}
@@ -408,7 +405,7 @@ export function BenchmarksPage() {
                   <span className="text-success">Fix:</span> {f.fix}
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     {f.evidence}
                   </span>
                   <SoonButton size="sm" feature="Applying agent perf fixes">
@@ -436,7 +433,7 @@ export function BenchmarksPage() {
                       <OctagonAlertIcon className="size-4 text-destructive" />
                     )}
                     {s.status === "running" && (
-                      <Loader2Icon className="size-4 animate-spin text-info" />
+                      <Spinner className="text-info" />
                     )}
                     <span className="font-medium">{s.name}</span>
                     <Pill className="ml-auto">{s.tool}</Pill>
@@ -444,7 +441,7 @@ export function BenchmarksPage() {
                   <Mono className="truncate text-xs text-muted-foreground">
                     {s.command}
                   </Mono>
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between text-2xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <PinIcon className="size-3" /> {s.pinnedTo}
                     </span>
@@ -466,7 +463,7 @@ export function BenchmarksPage() {
                   <div className="flex items-center gap-2">
                     <PinIcon className="size-3.5 text-primary" />
                     <Mono className="font-medium">{h.node}</Mono>
-                    <span className="ml-auto text-[11px] text-muted-foreground">
+                    <span className="ml-auto text-2xs text-muted-foreground">
                       {h.use}
                     </span>
                   </div>

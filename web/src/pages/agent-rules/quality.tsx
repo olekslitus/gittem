@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router"
-import { GaugeIcon, Loader2Icon } from "lucide-react"
+import { GaugeIcon } from "lucide-react"
 
 import { api } from "@/api/client"
 import { useApi } from "@/api/use-api"
 import type { ContextQuality } from "@/api/types"
-import { EmptyState, Mono, SectionTitle, Stat } from "@/components/app/page"
+import {
+  EmptyState,
+  Mono,
+  SectionTitle,
+  Stat,
+  LoadingState,
+  Stats,
+} from "@/components/app/page"
 import { num } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { fileHref } from "@/pages/code/shared"
+import { List } from "@/components/ui/list"
 
 function kb(b: number) {
   return b >= 1024 * 1024
@@ -65,15 +73,15 @@ function Trend({
   }, [points])
   if (!geo)
     return (
-      <div className="rounded-xl border bg-card p-4 text-xs text-muted-foreground">
+      <div className="gm-card p-4 text-xs text-muted-foreground">
         {title}: not enough history yet.
       </div>
     )
   const h = hover !== null ? points[hover] : points[points.length - 1]
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4">
+    <div className="flex min-w-0 flex-col gap-2 gm-card p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] font-medium">{title}</span>
+        <span className="text-ui font-medium">{title}</span>
         <span className="font-mono text-sm">{format(h.value)}</span>
       </div>
       <div className="relative">
@@ -133,7 +141,7 @@ function Trend({
         </svg>
         {hover !== null && (
           <div
-            className="pointer-events-none absolute top-0 z-10 max-w-64 -translate-x-1/2 rounded-md border bg-popover px-2.5 py-1.5 text-[11px] shadow-sm"
+            className="pointer-events-none absolute top-0 z-10 max-w-64 -translate-x-1/2 rounded-md border bg-popover px-2.5 py-1.5 text-2xs shadow-sm"
             style={{ left: `${(geo.xy[hover][0] / W) * 100}%` }}
           >
             <div className="font-mono">{format(points[hover].value)}</div>
@@ -147,11 +155,11 @@ function Trend({
             )}
           </div>
         )}
-        <span className="absolute top-0 left-0 text-[10px] text-muted-foreground">
+        <span className="absolute top-0 left-0 text-2xs text-muted-foreground">
           {format(geo.max)}
         </span>
       </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground">
+      <div className="flex justify-between text-2xs text-muted-foreground">
         <span>{date(points[0].at)}</span>
         <span>{date(points[points.length - 1].at)}</span>
       </div>
@@ -161,12 +169,9 @@ function Trend({
 
 function Parts({ q }: { q: ContextQuality }) {
   return (
-    <ul className="flex flex-col divide-y rounded-xl border bg-card">
+    <List>
       {q.parts.map((p) => (
-        <li
-          key={p.key}
-          className="flex items-center gap-4 px-4 py-2.5 text-[13px]"
-        >
+        <li key={p.key} className="flex items-center gap-4 px-4 py-2.5 text-ui">
           <span className="w-28 shrink-0 font-medium">{p.label}</span>
           <div className="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-muted">
             <div
@@ -192,7 +197,7 @@ function Parts({ q }: { q: ContextQuality }) {
           </span>
         </li>
       ))}
-    </ul>
+    </List>
   )
 }
 
@@ -213,9 +218,7 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
         {res.error}
       </EmptyState>
     ) : (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" /> Measuring…
-      </div>
+      <LoadingState>Measuring…</LoadingState>
     )
 
   const top = q.agents[0]
@@ -223,7 +226,7 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
   const prev = q.history.length > 1 ? q.history[q.history.length - 2] : null
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Context quality"
           icon={GaugeIcon}
@@ -260,7 +263,7 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
           value={`${num(q.now.enforced)} / ${num(q.now.rules)}`}
           hint={`${num(q.now.violations)} broken in the code now`}
         />
-      </div>
+      </Stats>
 
       <div className="flex flex-col gap-3">
         <SectionTitle>Score</SectionTitle>
@@ -270,10 +273,7 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
       <div className="flex flex-col gap-3">
         <SectionTitle>Size over time</SectionTitle>
         {q.size_history_pending ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Reading instruction
-            history from git…
-          </div>
+          <LoadingState>Reading instruction history from git…</LoadingState>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <Trend
@@ -307,8 +307,8 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
 
       <div className="flex flex-col gap-3">
         <SectionTitle>Per agent</SectionTitle>
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full text-[13px]">
+        <div className="overflow-x-auto gm-card">
+          <table className="w-full text-ui">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b">
                 <th className="px-4 py-2 font-normal">Agent</th>
@@ -361,11 +361,11 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
       {q.detail.duplicates.length > 0 && (
         <div className="flex flex-col gap-3">
           <SectionTitle>Repeated rules</SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {q.detail.duplicates.map((d, i) => (
               <li
                 key={i}
-                className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+                className="flex items-baseline gap-3 px-4 py-2 text-ui"
               >
                 <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
                   {d.copies}×
@@ -376,7 +376,7 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
                     <Link
                       key={`${s.path}:${s.line}`}
                       to={fileHref(s.path, s.line)}
-                      className="truncate font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                      className="truncate font-mono text-2xs text-muted-foreground hover:text-foreground"
                     >
                       {s.path}:{s.line}
                     </Link>
@@ -384,39 +384,39 @@ export function QualityTab({ projectId }: { projectId: string | null }) {
                 </span>
               </li>
             ))}
-          </ul>
+          </List>
         </div>
       )}
 
       {q.detail.vague.length > 0 && (
         <div className="flex flex-col gap-3">
           <SectionTitle>Vague rules</SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {q.detail.vague.map((v, i) => (
               <li
                 key={i}
-                className="flex items-baseline gap-3 px-4 py-2 text-[13px]"
+                className="flex items-baseline gap-3 px-4 py-2 text-ui"
               >
                 <span className="min-w-0 flex-1">{v.text}</span>
                 {v.sources[0] && (
                   <Link
                     to={fileHref(v.sources[0].path, v.sources[0].line)}
-                    className="max-w-[40%] shrink-0 truncate font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                    className="max-w-[40%] shrink-0 truncate font-mono text-2xs text-muted-foreground hover:text-foreground"
                   >
                     {v.sources[0].path}:{v.sources[0].line}
                   </Link>
                 )}
               </li>
             ))}
-          </ul>
+          </List>
         </div>
       )}
 
       {q.history.length > 0 && (
         <div className="flex flex-col gap-3">
           <SectionTitle>Daily snapshots</SectionTitle>
-          <div className="overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full text-[13px]">
+          <div className="overflow-x-auto gm-card">
+            <table className="w-full text-ui">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr className="border-b">
                   <th className="px-4 py-2 font-normal">Day</th>

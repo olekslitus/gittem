@@ -22,13 +22,13 @@ export function CopyBlock({
   return (
     <div className={cn("rounded-lg border bg-muted/40", className)}>
       {label && (
-        <div className="border-b px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+        <div className="border-b px-3 py-1.5 text-2xs font-medium text-muted-foreground">
           {label}
         </div>
       )}
       {/* The buttons sit beside the text, not over it: a long line scrolls under neither. */}
       <div className="flex items-end">
-        <pre className="gm-scroll min-w-0 flex-1 overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre">
+        <pre className="gm-scroll min-w-0 flex-1 overflow-x-auto px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre">
           {secret && !shown ? text.replaceAll(secret, "••••••••") : text}
         </pre>
         <div className="flex shrink-0 gap-0.5 p-2">

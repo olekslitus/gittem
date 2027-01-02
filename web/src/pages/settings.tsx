@@ -40,6 +40,7 @@ import { SOURCE_URL, VISION_URL } from "@/nav"
 import { cn } from "@/lib/utils"
 import { CONFIG_FILES } from "@/mock/platform"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 /** Off until turned on, and the browser asks too. */
 function NotifySetting() {
@@ -103,7 +104,7 @@ export function SettingsPage() {
           ].map(([k, v]) => (
             <div key={k} className="rounded-lg border bg-muted/30 px-3 py-2">
               <div className="text-xs text-muted-foreground">{k}</div>
-              <div className="truncate font-mono text-[13px]">{v}</div>
+              <div className="truncate font-mono text-ui">{v}</div>
             </div>
           ))}
         </CardContent>
@@ -116,23 +117,16 @@ export function SettingsPage() {
           <CardContent className="flex flex-col gap-4 text-sm">
             <div className="flex items-center justify-between gap-4">
               <span>Theme</span>
-              <div className="flex gap-1 rounded-lg border p-0.5">
-                {(["light", "dark", "system"] as const).map((t) => (
-                  <Pressable
-                    key={t}
-                    aria-pressed={theme === t}
-                    onClick={() => setTheme(t)}
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-xs capitalize",
-                      theme === t
-                        ? "bg-muted font-medium text-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {t}
-                  </Pressable>
-                ))}
-              </div>
+              <Segmented
+                aria-label="Theme"
+                value={theme}
+                options={[
+                  { value: "light", label: "Light" },
+                  { value: "dark", label: "Dark" },
+                  { value: "system", label: "System" },
+                ]}
+                onChange={setTheme}
+              />
             </div>
             <Label className="flex cursor-pointer items-start justify-between gap-4 font-normal">
               <span className="flex flex-col gap-0.5">

@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { Pill, Segmented } from "@/components/app/mock-ui"
+import { Pill } from "@/components/app/mock-ui"
 import { Mono, Page, PageHeader, SectionTitle } from "@/components/app/page"
 import {
   PreviewBadge,
@@ -30,6 +30,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { BACKUPS, EVENTS, type EventKind } from "@/mock/review"
+import { Segmented } from "@/components/ui/segmented"
 
 const KIND_ICON: Record<EventKind, LucideIcon> = {
   push: GitCommitHorizontalIcon,
@@ -97,17 +98,17 @@ export function EventLogPage() {
                   key={e.seq}
                   className="flex items-center gap-3 border-b px-4 py-2.5 text-sm last:border-0"
                 >
-                  <Mono className="w-14 shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                  <Mono className="w-14 shrink-0 text-2xs text-muted-foreground tabular-nums">
                     #{e.seq}
                   </Mono>
-                  <Mono className="hidden w-16 shrink-0 text-[11px] text-muted-foreground tabular-nums sm:inline">
+                  <Mono className="hidden w-16 shrink-0 text-2xs text-muted-foreground tabular-nums sm:inline">
                     {e.at}
                   </Mono>
                   <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                   <Mono className="w-32 shrink-0 truncate text-xs">
                     {e.actor}
                   </Mono>
-                  <span className="min-w-0 flex-1 truncate text-[13px]">
+                  <span className="min-w-0 flex-1 truncate text-ui">
                     {e.text}
                   </span>
                   <Link
@@ -117,7 +118,7 @@ export function EventLogPage() {
                     {e.ref}
                   </Link>
                   <span
-                    className="hidden items-center gap-1 font-mono text-[11px] text-muted-foreground lg:flex"
+                    className="hidden items-center gap-1 font-mono text-2xs text-muted-foreground lg:flex"
                     title="hash of previous event + this event, signed by the hub"
                   >
                     <LinkIcon className="size-3" />
@@ -148,7 +149,7 @@ export function EventLogPage() {
                 <span className="text-right tabular-nums">{v}</span>
               </div>
             ))}
-            <div className="flex items-start gap-2 rounded-lg border border-success/30 bg-success/[0.06] px-3 py-2">
+            <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success/5 px-3 py-2.5 text-ui">
               <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-success" />
               <div>
                 <div className="font-medium">Last tested restore</div>
@@ -165,7 +166,7 @@ export function EventLogPage() {
             <SoonButton feature="Point-in-time recovery" stage={2}>
               <HistoryIcon /> Restore to point in time…
             </SoonButton>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-2xs text-muted-foreground">
               Restore a repo, branch, intent or the whole hub. A backup that has
               never been restored doesn't count, so restores are tested on a
               schedule.

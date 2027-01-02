@@ -18,6 +18,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import {
   PreviewBadge,
@@ -157,13 +158,13 @@ function MergeRow({
         >
           {m.summary}
         </span>
-        <span className="w-24 text-right text-[11px] text-muted-foreground">
+        <span className="w-24 text-right text-2xs text-muted-foreground">
           {m.at}
         </span>
       </Pressable>
       {open && (
         <div className="mx-4 mb-3 overflow-hidden rounded-lg border">
-          <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_70px_110px_60px] items-center gap-3 border-b bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+          <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_70px_110px_60px] items-center gap-3 border-b bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">
             <span>Interaction</span>
             <span>before → after</span>
             <span className="text-right">delta</span>
@@ -198,7 +199,7 @@ function MergeRow({
                   {Math.abs(d)}
                 </span>
                 <Trend m={x} />
-                <span className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-right font-mono text-2xs text-muted-foreground tabular-nums">
                   {x.budget}
                   {x.unit === "KB" ? "KB" : ""}
                 </span>
@@ -301,7 +302,7 @@ function GeneratedTests() {
                 INT-142
               </Link>
             </span>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-2xs text-muted-foreground">
               written by test-writer · run on mac-mini, cloud-1
             </span>
           </div>
@@ -317,7 +318,7 @@ function GeneratedTests() {
               <div className="flex items-center gap-2 text-sm">
                 <span
                   className={cn(
-                    "w-12 shrink-0 text-[11px] font-medium",
+                    "w-12 shrink-0 text-2xs font-medium",
                     STATUS_META[x.status].cls
                   )}
                 >
@@ -328,7 +329,7 @@ function GeneratedTests() {
                 </span>
                 <span
                   className={cn(
-                    "font-mono text-[11px] tabular-nums",
+                    "font-mono text-2xs tabular-nums",
                     x.status === "flaky"
                       ? "text-warning"
                       : "text-muted-foreground"
@@ -336,11 +337,11 @@ function GeneratedTests() {
                 >
                   {x.runs}
                 </span>
-                <span className="w-12 text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+                <span className="w-12 text-right font-mono text-2xs text-muted-foreground tabular-nums">
                   {(x.ms / 1000).toFixed(1)}s
                 </span>
               </div>
-              <div className="truncate pl-14 text-[11px] text-muted-foreground">
+              <div className="truncate pl-14 text-2xs text-muted-foreground">
                 {x.criterion}
               </div>
             </Pressable>
@@ -358,13 +359,13 @@ function GeneratedTests() {
           </div>
         )}
         <Card className="gap-0 overflow-hidden py-0">
-          <div className="border-b px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="border-b px-4 py-2 text-2xs text-muted-foreground">
             <Mono>e2e/int-142/refund-line-items.spec.ts</Mono> · generated,
             reviewed like any code
           </div>
           <CodeView
             content={TEST_CODE}
-            className="max-h-[320px] py-2 text-[11.5px]"
+            className="max-h-[320px] py-2 text-2xs"
           />
         </Card>
       </div>
@@ -389,7 +390,7 @@ function GeneratedTests() {
                   <StepShot shot={s.shot} active={i === step} />
                   <span
                     className={cn(
-                      "font-mono text-[10px]",
+                      "font-mono text-2xs",
                       i === step ? "text-foreground" : "text-muted-foreground"
                     )}
                   >
@@ -398,7 +399,7 @@ function GeneratedTests() {
                 </Pressable>
               ))}
             </div>
-            <div className="flex flex-col divide-y rounded-lg border">
+            <div className="flex flex-col divide-y overflow-hidden gm-card">
               {TRACE.map((s, i) => (
                 <Pressable
                   key={s.action}
@@ -410,7 +411,7 @@ function GeneratedTests() {
                 >
                   <CheckIcon status="pass" className="size-3.5" />
                   <Mono className="min-w-0 flex-1 truncate">{s.action}</Mono>
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="font-mono text-2xs text-muted-foreground tabular-nums">
                     {s.ms}ms
                   </span>
                 </Pressable>
@@ -432,7 +433,7 @@ function GeneratedTests() {
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {v.check}
                 </span>
-                <Mono className="text-[11px] text-muted-foreground">
+                <Mono className="text-2xs text-muted-foreground">
                   {v.tests}
                 </Mono>
               </div>
@@ -471,7 +472,7 @@ export function UiTestsPage() {
         are cached by the affected routes from the code graph.
       </PreviewBanner>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Merges measured"
           value="212"
@@ -495,7 +496,7 @@ export function UiTestsPage() {
           value="1.6%"
           hint="quarantined automatically"
         />
-      </div>
+      </Stats>
 
       <SectionTitle>Performance per merge</SectionTitle>
       <Card className="gap-0 py-0">

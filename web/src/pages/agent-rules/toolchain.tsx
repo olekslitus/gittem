@@ -26,8 +26,8 @@ export function ToolchainTab({ projectId }: { projectId: string | null }) {
           project and on this machine.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full text-[13px]">
+        <div className="overflow-x-auto gm-card">
+          <table className="w-full text-ui">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b">
                 <th className="px-4 py-2 font-normal">Tool</th>
@@ -40,7 +40,7 @@ export function ToolchainTab({ projectId }: { projectId: string | null }) {
             <tbody className="divide-y">
               {t.tools.map((x) => (
                 <tr key={`${x.tool}-${x.job}-${x.lang}`}>
-                  <td className="px-4 py-2 font-mono text-[12px]">{x.tool}</td>
+                  <td className="px-4 py-2 font-mono text-xs">{x.tool}</td>
                   <td className="px-3 py-2 text-muted-foreground">{x.job}</td>
                   <td className="px-3 py-2 text-muted-foreground">{x.lang}</td>
                   <td className="px-3 py-2 text-muted-foreground">
@@ -48,7 +48,7 @@ export function ToolchainTab({ projectId }: { projectId: string | null }) {
                   </td>
                   <td
                     className={cn(
-                      "max-w-96 truncate px-4 py-2 font-mono text-[11px]",
+                      "max-w-96 truncate px-4 py-2 font-mono text-2xs",
                       x.path ? "text-muted-foreground" : "text-warning"
                     )}
                     title={x.path ?? x.install}

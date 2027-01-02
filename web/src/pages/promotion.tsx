@@ -68,7 +68,7 @@ function EnvChain() {
                   {e.health}
                 </span>
               </div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-2xs text-muted-foreground">
                 {e.target} · {e.data}
               </div>
               <div className="flex flex-1 flex-col gap-1 border-t pt-2">
@@ -85,7 +85,7 @@ function EnvChain() {
                   </Link>
                 ))}
               </div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-2xs text-muted-foreground">
                 {i < ENV_CHAIN.length - 1
                   ? `${e.intents.length} ${e.intents.length === 1 ? "intent" : "intents"} not yet in ${ENV_CHAIN[i + 1].name}`
                   : "last promoted Mon 16:02 · verified"}
@@ -121,7 +121,7 @@ function Waiting() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-col divide-y rounded-lg border">
+        <div className="flex flex-col divide-y overflow-hidden gm-card">
           {WAITING.map((w) => {
             const blocked = "blocked" in w && w.blocked
             return (
@@ -228,11 +228,9 @@ function Flags() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <FlagIcon className="size-3.5 text-muted-foreground" />
-                  <Mono className="truncate text-[13px] font-medium">
-                    {f.key}
-                  </Mono>
+                  <Mono className="truncate text-ui font-medium">{f.key}</Mono>
                 </div>
-                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 flex items-center gap-2 text-2xs text-muted-foreground">
                   <Link
                     to={`/intents/${f.intent}`}
                     className="font-mono hover:text-foreground"
@@ -244,7 +242,7 @@ function Flags() {
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between text-2xs text-muted-foreground">
                   <span className="truncate">{f.stage}</span>
                   <span className="font-mono text-foreground tabular-nums">
                     {f.rollout}%
@@ -295,7 +293,7 @@ function Flags() {
           </div>
         ))}
       </div>
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-2xs text-muted-foreground">
         Providers: LaunchDarkly, Statsig, Unleash, Flagsmith, PostHog, Vercel
         Flags and OpenFeature through the integration SDK, or gittem's own
         simple provider. Guarded rollouts use the same error-rate and SLO
@@ -398,7 +396,7 @@ export function PromotionPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <div className="rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2 text-sm">
+            <div className="rounded-xl border border-warning/30 bg-warning/5 px-3 py-2.5 text-ui">
               <div className="font-medium">
                 {RESET.lost.length} changes would be lost:{" "}
                 {RESET.lost.map((l) => l.id).join(", ")}. Keep?

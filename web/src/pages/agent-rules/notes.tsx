@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import { Loader2Icon, StickyNoteIcon } from "lucide-react"
+import { StickyNoteIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { api } from "@/api/client"
@@ -16,7 +16,9 @@ import { num } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { fileHref } from "@/pages/code/shared"
 import { Textarea } from "@/components/ui/textarea"
-import { Pressable } from "@/components/ui/pressable"
+import { List } from "@/components/ui/list"
+import { Spinner } from "@/components/ui/spinner"
+import { Segmented } from "@/components/ui/segmented"
 
 const plural = (n: number, w: string) => `${num(n)} ${w}${n === 1 ? "" : "s"}`
 
@@ -38,7 +40,7 @@ function PlacesList({ places }: { places: NotePlaces }) {
       <span className="text-muted-foreground">
         {plural(places.total, "place")} in {plural(places.files, "file")}
       </span>
-      <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px]">
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-2xs">
         {places.at.map((p) => (
           <Link
             key={`${p.path}:${p.line}`}
@@ -85,7 +87,7 @@ function MakeCheck({ id }: { id: string }) {
     )
   return (
     <div data-slot="note-check" className="flex flex-col gap-2 text-xs">
-      <pre className="overflow-x-auto rounded-lg border bg-muted/20 px-3 py-2 font-mono text-[11.5px]">
+      <pre className="overflow-x-auto rounded-lg border bg-muted/20 px-3 py-2 font-mono text-2xs">
         {check.toml}
       </pre>
       <span className="text-muted-foreground">
@@ -147,7 +149,7 @@ function AddNote({ onAdded }: { onAdded: () => void }) {
     }
   }
   return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+    <div className="flex flex-col gap-2 gm-card p-4">
       <div className="flex flex-wrap gap-2">
         <Input
           value={anchor}
@@ -156,32 +158,21 @@ function AddNote({ onAdded }: { onAdded: () => void }) {
             setPreview(null)
           }}
           placeholder="Anchor: a file, folder, symbol (session.ts#refresh), pattern (code: fetch($URL) in src/**) or table:orders"
-          className="h-8 min-w-80 flex-1 font-mono text-[12px]"
+          className="h-8 min-w-80 flex-1 font-mono text-xs"
         />
-        <div className="flex gap-1">
-          {KINDS.map((k) => (
-            <Pressable
-              key={k}
-              aria-pressed={kind === k}
-              onClick={() => setKind(k)}
-              className={cn(
-                "rounded-md border px-2 text-[11px]",
-                kind === k
-                  ? "border-foreground bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {k}
-            </Pressable>
-          ))}
-        </div>
+        <Segmented
+          aria-label="Kind"
+          value={kind}
+          options={KINDS}
+          onChange={setKind}
+        />
       </div>
       <Textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="What an agent editing this code should know"
         rows={3}
-        className="text-[13px]"
+        className="text-ui"
       />
       {preview &&
         (preview.places ? (
@@ -205,7 +196,7 @@ function AddNote({ onAdded }: { onAdded: () => void }) {
           onClick={add}
           disabled={busy || !anchor.trim() || !text.trim()}
         >
-          {busy && <Loader2Icon className="size-3.5 animate-spin" />}
+          {busy && <Spinner className="size-3.5" />}
           Add note
         </Button>
       </div>
@@ -226,11 +217,11 @@ function Repeated({
   return (
     <div data-slot="repeated-lessons" className="flex flex-col gap-2">
       <SectionTitle>The same cause again · {num(items.length)}</SectionTitle>
-      <ul className="flex flex-col divide-y rounded-xl border bg-card">
+      <List>
         {items.map((r) => (
           <li
             key={r.lessons.join()}
-            className="flex flex-col gap-1.5 px-4 py-3 text-[13px]"
+            className="flex flex-col gap-1.5 px-4 py-3 text-ui"
           >
             <span>
               {plural(r.lessons.length, "lesson")} with one cause:{" "}
@@ -245,14 +236,14 @@ function Repeated({
                   A machine can check it. Under <Mono>checks:</Mono> in{" "}
                   <Mono>gittem.toml</Mono>:
                 </span>
-                <pre className="overflow-x-auto rounded-lg border bg-muted/20 px-3 py-2 font-mono text-[11.5px]">
+                <pre className="overflow-x-auto rounded-lg border bg-muted/20 px-3 py-2 font-mono text-2xs">
                   {r.check}
                 </pre>
               </>
             )}
           </li>
         ))}
-      </ul>
+      </List>
     </div>
   )
 }
@@ -288,33 +279,30 @@ export function NotesTab({ projectId }: { projectId: string | null }) {
             {look === 1 ? "1 needs a look" : `${num(look)} need a look`} ·{" "}
             {num(proposed)} proposed by agents
           </SectionTitle>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {rows.map((r) => {
               const [label, cls] = STATE[r.state.state] ?? [r.state.state, ""]
               const where = r.state.path
               return (
                 <li key={r.note.id} className="flex flex-col gap-1 px-4 py-3">
-                  <div className="flex min-w-0 items-center gap-2 text-[13px]">
-                    <Badge variant="outline" className="shrink-0 text-[10px]">
+                  <div className="flex min-w-0 items-center gap-2 text-ui">
+                    <Badge variant="outline" className="shrink-0 text-2xs">
                       {r.note.kind}
                     </Badge>
                     {where ? (
                       <Link
                         to={fileHref(where, r.state.line ?? 1)}
-                        className="min-w-0 truncate font-mono text-[12px] hover:underline"
+                        className="min-w-0 truncate font-mono text-xs hover:underline"
                       >
                         {r.note.anchor}
                       </Link>
                     ) : (
-                      <Mono className="min-w-0 truncate text-[12px]">
+                      <Mono className="min-w-0 truncate text-xs">
                         {r.note.anchor}
                       </Mono>
                     )}
                     {r.note.status === "proposed" && (
-                      <Badge
-                        variant="secondary"
-                        className="shrink-0 text-[10px]"
-                      >
+                      <Badge variant="secondary" className="shrink-0 text-2xs">
                         proposed
                       </Badge>
                     )}
@@ -336,12 +324,12 @@ export function NotesTab({ projectId }: { projectId: string | null }) {
                     <MakeCheck id={r.note.id} />
                   )}
                   {!!r.note.also?.length && (
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">
+                    <span className="truncate font-mono text-2xs text-muted-foreground">
                       also on {r.note.also.join(", ")}
                     </span>
                   )}
                   {(r.note.author || r.note.created) && (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-2xs text-muted-foreground">
                       {[r.note.author, r.note.created]
                         .filter(Boolean)
                         .join(" · ")}
@@ -350,7 +338,7 @@ export function NotesTab({ projectId }: { projectId: string | null }) {
                 </li>
               )
             })}
-          </ul>
+          </List>
         </>
       )}
       {res.data?.errors.map((e) => (

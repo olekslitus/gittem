@@ -9,7 +9,7 @@ import {
   SendIcon,
 } from "lucide-react"
 
-import { Avatar, Pill, Segmented } from "@/components/app/mock-ui"
+import { Avatar, Pill } from "@/components/app/mock-ui"
 import { Mono, Page, PageHeader, SectionTitle } from "@/components/app/page"
 import {
   PreviewBadge,
@@ -37,6 +37,7 @@ import {
   type Level,
 } from "@/mock/telemetry"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 const LEVELS = ["all", "info", "warn", "error"] as const
 const RELEASES = ["all", "2.4.0", "2.3.4", "1.38.2"] as const
@@ -104,7 +105,7 @@ function Sources() {
       <CardContent className="flex flex-col gap-3">
         {groups.map((g) => (
           <div key={g} className="flex flex-col gap-1">
-            <div className="text-[11px] font-medium text-muted-foreground">
+            <div className="text-2xs font-medium text-muted-foreground">
               {g}
             </div>
             {TELEMETRY_SOURCES.filter((s) => s.group === g).map((s) => (
@@ -120,11 +121,11 @@ function Sources() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="truncate font-medium">{s.name}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-2xs text-muted-foreground">
                       {s.status}
                     </span>
                   </div>
-                  <div className="truncate text-[11px] text-muted-foreground">
+                  <div className="truncate text-2xs text-muted-foreground">
                     {s.via} · {s.detail}
                   </div>
                 </div>
@@ -174,7 +175,7 @@ function LogStream({
             key={d}
             onClick={() => setDevice(d)}
             className={cn(
-              "rounded-md border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              "rounded-md border px-2 py-0.5 font-mono text-2xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
               d === device && "border-foreground/25 bg-muted text-foreground"
             )}
           >
@@ -184,13 +185,13 @@ function LogStream({
         {cited.size > 0 && (
           <Pressable
             onClick={onClear}
-            className="ml-auto rounded-md border border-dashed px-2 py-0.5 text-[11px] text-foreground hover:bg-muted"
+            className="ml-auto rounded-md border border-dashed px-2 py-0.5 text-2xs text-foreground hover:bg-muted"
           >
             showing {cited.size} cited lines · clear
           </Pressable>
         )}
       </div>
-      <div className="gm-scroll max-h-[360px] overflow-auto py-1 font-mono text-[11.5px] leading-6">
+      <div className="gm-scroll max-h-[360px] overflow-auto py-1 font-mono text-2xs leading-6">
         {rows.length === 0 && (
           <div className="px-4 py-6 text-center font-sans text-xs text-muted-foreground">
             No lines match these filters.
@@ -221,7 +222,7 @@ function LogStream({
           </div>
         ))}
       </div>
-      <div className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+      <div className="border-t px-4 py-2 text-2xs text-muted-foreground">
         Live tail from the fleet agent, Kubernetes and Datadog, merged by
         timestamp. Secrets and PII are redacted at the source.
       </div>
@@ -265,7 +266,7 @@ function AgentQuery({ onCite }: { onCite: (ids: string[]) => void }) {
               </Mono>{" "}
               · scanned {AGENT_QUERY.scanned}
             </div>
-            <div className="mt-1.5 flex flex-col gap-2 text-[13px] leading-relaxed">
+            <div className="mt-1.5 flex flex-col gap-2 text-ui leading-relaxed">
               {AGENT_QUERY.answer.map((p) => (
                 <p key={p}>{p}</p>
               ))}
@@ -273,7 +274,7 @@ function AgentQuery({ onCite }: { onCite: (ids: string[]) => void }) {
           </div>
         </div>
         <div className="overflow-hidden rounded-lg border">
-          <div className="flex items-center justify-between border-b bg-muted/40 px-3 py-1 text-[11px] text-muted-foreground">
+          <div className="flex items-center justify-between border-b bg-muted/40 px-3 py-1 text-2xs text-muted-foreground">
             <span>Cited lines · {lines.length}</span>
             <Pressable
               className="hover:text-foreground"
@@ -285,7 +286,7 @@ function AgentQuery({ onCite }: { onCite: (ids: string[]) => void }) {
           {lines.map((l, i) => (
             <div
               key={l.id}
-              className="flex gap-2 px-3 font-mono text-[11px] leading-6 whitespace-nowrap"
+              className="flex gap-2 px-3 font-mono text-2xs leading-6 whitespace-nowrap"
             >
               <span className="text-muted-foreground/70">[{i + 1}]</span>
               <span className="w-16 shrink-0 truncate">{l.device}</span>
@@ -328,14 +329,14 @@ function AgentAccess() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-col divide-y rounded-lg border">
+        <div className="flex flex-col divide-y overflow-hidden gm-card">
           {AGENT_GRANTS.map((g) => (
             <div key={g.agent} className="flex items-start gap-2.5 px-3 py-2">
               <Avatar name={g.agent} agent className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <Mono className="text-xs font-medium">{g.agent}</Mono>
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="font-mono text-2xs text-muted-foreground tabular-nums">
                     {g.reads} reads/7d
                   </span>
                 </div>
@@ -349,7 +350,7 @@ function AgentAccess() {
           ))}
         </div>
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <div className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
             <EyeOffIcon className="size-3.5" /> Redaction & audit
           </div>
           {REDACTION.map((r) => (
@@ -379,10 +380,7 @@ export function TelemetryPage() {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {METRICS.map((m) => (
-          <div
-            key={m.name}
-            className="flex flex-col gap-1.5 rounded-xl border bg-card p-4"
-          >
+          <div key={m.name} className="flex flex-col gap-1.5 gm-card p-4">
             <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
               {m.name}
               <span className="font-normal">last 15 min</span>

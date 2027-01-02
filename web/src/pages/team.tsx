@@ -38,6 +38,7 @@ import {
   PageHeader,
   SectionTitle,
   Stat,
+  Stats,
 } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -59,6 +60,7 @@ import { oneOf } from "@/lib/params"
 import { docsUrl } from "@/nav"
 import { errorText, showError } from "@/lib/errors"
 import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 const TABS = ["people", "board", "messages", "cache"] as const
 
@@ -184,7 +186,7 @@ function Count({
   return (
     <span
       className={cn(
-        "ml-1 font-mono text-[11px] text-muted-foreground tabular-nums",
+        "ml-1 font-mono text-2xs text-muted-foreground tabular-nums",
         tone === "warn" && n > 0 && "font-semibold text-warning"
       )}
     >
@@ -222,7 +224,7 @@ function Setup({ t, first }: { t: TeamOverview; first: boolean }) {
     <div className="grid gap-4 lg:grid-cols-2">
       {first && (
         <div className="flex flex-col gap-2 lg:col-span-2">
-          <div className="text-[15px] font-medium">Work with teammates</div>
+          <div className="text-sm font-medium">Work with teammates</div>
           <p className="max-w-3xl text-sm text-muted-foreground">
             Each person runs their own hub. Paired hubs see each other's
             in-flight work and agents, share a task board and messages, and
@@ -231,7 +233,7 @@ function Setup({ t, first }: { t: TeamOverview; first: boolean }) {
           </p>
         </div>
       )}
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+      <div className="flex flex-col gap-3 gm-card p-4">
         <div className="font-medium">Invite a teammate</div>
         {t.me.url ? (
           <>
@@ -257,7 +259,7 @@ function Setup({ t, first }: { t: TeamOverview; first: boolean }) {
           </div>
         )}
       </div>
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+      <div className="flex flex-col gap-3 gm-card p-4">
         <div className="font-medium">Join with an invite</div>
         <div className="flex gap-2">
           <Input
@@ -376,10 +378,7 @@ function People({ t, reload }: { t: TeamOverview; reload: () => void }) {
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 xl:grid-cols-2">
         {people.map((p) => (
-          <div
-            key={p.key}
-            className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4"
-          >
+          <div key={p.key} className="flex min-w-0 flex-col gap-3 gm-card p-4">
             <div className="flex items-center gap-2">
               <span
                 className={cn(
@@ -453,11 +452,11 @@ function WorkList({ work, now }: { work: TeamWork[]; now: number }) {
       <div className="text-sm text-muted-foreground">Nothing in flight.</div>
     )
   return (
-    <div className="flex flex-col divide-y rounded-lg border">
+    <div className="flex flex-col divide-y overflow-hidden gm-card">
       {work.slice(0, 12).map((w) => {
         const k = `${w.repo}:${w.branch}`
         return (
-          <div key={k} className="flex flex-col gap-1 px-3 py-2 text-[13px]">
+          <div key={k} className="flex flex-col gap-1 px-3 py-2 text-ui">
             <Pressable
               className="flex min-w-0 items-center gap-2 text-left"
               aria-expanded={open === k}
@@ -475,10 +474,7 @@ function WorkList({ work, now }: { work: TeamWork[]; now: number }) {
                 )}
               </span>
               {w.agent && (
-                <Badge
-                  variant="secondary"
-                  className="shrink-0 gap-1 text-[10px]"
-                >
+                <Badge variant="secondary" className="shrink-0 gap-1 text-2xs">
                   <BotIcon className="size-3" />
                   {w.agent}
                 </Badge>
@@ -495,7 +491,7 @@ function WorkList({ work, now }: { work: TeamWork[]; now: number }) {
               </span>
             </Pressable>
             {open === k && w.paths.length > 0 && (
-              <div className="flex flex-col gap-0.5 pl-5 font-mono text-[11.5px] text-muted-foreground">
+              <div className="flex flex-col gap-0.5 pl-5 font-mono text-2xs text-muted-foreground">
                 {w.paths.slice(0, 30).map((p) => (
                   <span key={p} className="truncate">
                     {p}
@@ -605,7 +601,7 @@ function Board({
                 <div
                   key={x.id}
                   className={cn(
-                    "flex flex-col gap-2 rounded-lg border bg-card p-3 text-[13px]",
+                    "flex flex-col gap-2 rounded-lg border bg-card p-3 text-ui",
                     x.mine && "border-primary/40"
                   )}
                 >
@@ -616,7 +612,7 @@ function Board({
                     </div>
                   )}
                   {x.paths.length > 0 && (
-                    <div className="truncate font-mono text-[11px] text-muted-foreground">
+                    <div className="truncate font-mono text-2xs text-muted-foreground">
                       {x.paths.join(", ")}
                     </div>
                   )}
@@ -640,7 +636,7 @@ function Board({
                     )}
                   </div>
                   {x.lost_claims.length > 0 && (
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-2xs text-muted-foreground">
                       Also claimed, later:{" "}
                       {x.lost_claims.map((a) => who(a)).join(", ")}
                     </div>
@@ -690,11 +686,11 @@ function Board({
           <Mono>conflicts</Mono>.
         </div>
       ) : (
-        <div className="flex flex-col divide-y rounded-xl border bg-card">
+        <div className="flex flex-col divide-y overflow-hidden gm-card">
           {leases.map((l) => (
             <div
               key={l.id}
-              className="flex items-center gap-3 px-4 py-2 text-[13px]"
+              className="flex items-center gap-3 px-4 py-2 text-ui"
             >
               <LockIcon className="size-3.5 shrink-0 text-muted-foreground" />
               <Mono className="min-w-0 truncate">{l.paths.join(", ")}</Mono>
@@ -776,7 +772,7 @@ function Messages({
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex max-h-[560px] flex-col gap-1 overflow-auto rounded-xl border bg-card p-2">
+      <div className="flex max-h-[560px] flex-col gap-1 overflow-auto gm-card p-2">
         {msgs.length === 0 && (
           <EmptyState icon={MessageSquareIcon} title="No messages yet">
             People and agents write here; agents use the{" "}
@@ -805,29 +801,18 @@ function Messages({
               <span>→ {toLabel(m.to)}</span>
               <span className="ml-auto">{timeAgo(m.at, now)}</span>
             </div>
-            <div className="text-[13.5px] whitespace-pre-wrap">{m.text}</div>
+            <div className="text-ui whitespace-pre-wrap">{m.text}</div>
           </div>
         ))}
         <div ref={end} />
       </div>
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-1.5">
-          {targets.map((x) => (
-            <Pressable
-              key={x.v}
-              aria-pressed={to === x.v}
-              onClick={() => setTo(x.v)}
-              className={cn(
-                "rounded-md border px-2 py-1 text-xs",
-                to === x.v
-                  ? "border-foreground/30 bg-muted font-medium"
-                  : "text-muted-foreground hover:bg-muted/50"
-              )}
-            >
-              {x.label}
-            </Pressable>
-          ))}
-        </div>
+        <Segmented
+          aria-label="To"
+          value={to}
+          options={targets.map((x) => ({ value: x.v, label: x.label }))}
+          onChange={setTo}
+        />
         <div className="flex gap-2">
           <Textarea
             value={text}
@@ -862,7 +847,7 @@ function Cache({ t }: { t: TeamOverview }) {
   const lookups = c.local_hits + c.peer_hits + c.misses
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Hits from your cache"
           value={c.local_hits}
@@ -888,15 +873,15 @@ function Cache({ t }: { t: TeamOverview }) {
           hint="Untrusted signer or bad hash"
           tone={c.refused ? "warning" : "default"}
         />
-      </div>
+      </Stats>
       {c.by_peer.length > 0 && (
         <>
           <SectionTitle>From teammates</SectionTitle>
-          <div className="flex flex-col divide-y rounded-xl border bg-card">
+          <div className="flex flex-col divide-y overflow-hidden gm-card">
             {c.by_peer.map((p) => (
               <div
                 key={p.user}
-                className="flex items-center gap-3 px-4 py-2 text-[13px]"
+                className="flex items-center gap-3 px-4 py-2 text-ui"
               >
                 <span className="font-medium">{p.user}</span>
                 <span className="ml-auto text-muted-foreground tabular-nums">
@@ -910,11 +895,11 @@ function Cache({ t }: { t: TeamOverview }) {
       {c.parse_packs.length > 0 && (
         <>
           <SectionTitle>Code index</SectionTitle>
-          <div className="flex flex-col divide-y rounded-xl border bg-card">
+          <div className="flex flex-col divide-y overflow-hidden gm-card">
             {c.parse_packs.map((p) => (
               <div
                 key={p.repo + p.at}
-                className="flex items-center gap-3 px-4 py-2 text-[13px]"
+                className="flex items-center gap-3 px-4 py-2 text-ui"
               >
                 <Mono>{p.repo}</Mono>
                 <span className="text-muted-foreground">
@@ -962,7 +947,7 @@ function SourceTag({ s }: { s?: TeamSource }) {
         ? `From a demo hub${at ? ` (${at})` : ""}: made up, not a colleague`
         : "From a hub this one doesn't know"
   return (
-    <Badge variant="outline" className="text-warning" title={title}>
+    <Badge variant="warning" title={title}>
       {label}
     </Badge>
   )

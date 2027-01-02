@@ -46,12 +46,12 @@ export function IntegrationsPage() {
                       {i.stage1 ? (
                         <Badge
                           variant="outline"
-                          className="mt-0.5 h-4 px-1.5 text-[10px] text-muted-foreground"
+                          className="mt-0.5 h-4 px-1.5 text-2xs text-muted-foreground"
                         >
                           stage 1
                         </Badge>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-2xs text-muted-foreground">
                           planned
                         </span>
                       )}

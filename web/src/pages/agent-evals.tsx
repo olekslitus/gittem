@@ -79,7 +79,7 @@ export function AgentEvalsPage() {
         Prompts, skills and agents tested like code: a score for each suite and
         model, and a drop stops the rollout.
       </PreviewBanner>
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-ui">
         <OctagonAlertIcon className="size-4 shrink-0 text-destructive" />
         <span className="font-medium">
           <Mono>{r.suite}</Mono> dropped {pct(r.from)} → {pct(r.to)}
@@ -144,8 +144,8 @@ export function AgentEvalsPage() {
                 return (
                   <TableRow key={s.name}>
                     <TableCell className="pl-4">
-                      <Mono className="text-[13px] font-medium">{s.name}</Mono>
-                      <div className="text-[11px] text-muted-foreground">
+                      <Mono className="text-ui font-medium">{s.name}</Mono>
+                      <div className="text-2xs text-muted-foreground">
                         {s.target}
                       </div>
                     </TableCell>
@@ -164,7 +164,7 @@ export function AgentEvalsPage() {
                       </span>
                       <span
                         className={cn(
-                          "ml-1.5 font-mono text-[11px] tabular-nums",
+                          "ml-1.5 font-mono text-2xs tabular-nums",
                           d > 0.005
                             ? "text-success"
                             : d < -0.005
@@ -223,7 +223,7 @@ export function AgentEvalsPage() {
                   {pct(m.score)}
                 </span>
               </div>
-              <div className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+              <div className="text-right font-mono text-2xs text-muted-foreground tabular-nums">
                 {m.tokens} tok · {m.cost}
               </div>
             </div>

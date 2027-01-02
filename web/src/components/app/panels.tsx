@@ -129,7 +129,7 @@ export function PanelHeader({
   return (
     <div
       className={cn(
-        "flex h-11 shrink-0 items-center justify-between gap-2 px-4 text-[13px] font-medium",
+        "flex h-11 shrink-0 items-center justify-between gap-2 px-4 text-ui font-medium",
         className
       )}
     >

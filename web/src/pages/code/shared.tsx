@@ -26,7 +26,7 @@ export function KindBadge({
   return (
     <Badge
       variant="outline"
-      className={cn("font-mono text-[10px]", KIND_CLS[kind], className)}
+      className={cn("font-mono text-2xs", KIND_CLS[kind], className)}
     >
       {kind}
     </Badge>

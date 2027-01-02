@@ -85,7 +85,7 @@ export function EnvironmentsPage() {
                   {e.intent}
                 </Link>
               </div>
-              <div className="text-[11px] text-muted-foreground">{e.ttl}</div>
+              <div className="text-2xs text-muted-foreground">{e.ttl}</div>
             </CardContent>
           </Card>
         ))}

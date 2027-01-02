@@ -25,32 +25,32 @@ function FileRow({ f }: { f: RuleFile }) {
         <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-mono text-[13px]">{f.path}</span>
+            <span className="truncate font-mono text-ui">{f.path}</span>
             <span className="text-xs text-muted-foreground">
               {f.kind_label}
             </span>
             {f.symlink_to && (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-2xs">
                 symlink → {f.symlink_to}
               </Badge>
             )}
             {f.is_pointer && !f.symlink_to && (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-2xs">
                 pointer
               </Badge>
             )}
             {f.personal && (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-2xs">
                 personal
               </Badge>
             )}
             {f.on_demand && (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-2xs">
                 on demand
               </Badge>
             )}
             {f.applies_to && (
-              <Badge variant="outline" className="font-mono text-[10px]">
+              <Badge variant="outline" className="font-mono text-2xs">
                 {f.applies_to}
               </Badge>
             )}
@@ -76,10 +76,10 @@ function FileRow({ f }: { f: RuleFile }) {
                 No rule-like lines.
               </div>
             )}
-            <ul className="flex flex-col gap-1 text-[13px]">
+            <ul className="flex flex-col gap-1 text-ui">
               {f.rules.map((r) => (
                 <li key={r.line} className="flex items-start gap-2">
-                  <span className="w-8 shrink-0 text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="w-8 shrink-0 text-right font-mono text-2xs text-muted-foreground tabular-nums">
                     {r.line}
                   </span>
                   <span className="min-w-0 break-words">{r.text}</span>
@@ -92,7 +92,7 @@ function FileRow({ f }: { f: RuleFile }) {
             <div className="text-xs font-medium text-muted-foreground">
               File
             </div>
-            <pre className="gm-scroll max-h-80 overflow-auto rounded-lg border bg-background p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">
+            <pre className="gm-scroll max-h-80 overflow-auto rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
               {f.content ?? "(too large to show)"}
             </pre>
           </div>
@@ -126,7 +126,7 @@ export function FilesByAgent({ rules }: { rules: RulesReport }) {
           >
             {a.name} · {a.files.length} file{a.files.length === 1 ? "" : "s"}
           </SectionTitle>
-          <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
+          <div className="flex flex-col divide-y overflow-hidden gm-card">
             {a.files.map((p) => {
               const f = byPath.get(p)
               return f ? <FileRow key={p} f={f} /> : null

@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { MEMORY, type MemoryType } from "@/mock/work"
+import { Segmented } from "@/components/ui/segmented"
+import { badgeVariants } from "@/components/ui/badge"
 
 const TYPE_CLS: Record<MemoryType, string> = {
   decision: "border-primary/30 bg-primary/10 text-primary",
@@ -42,21 +44,13 @@ export function MemoryPage() {
         Agents get relevant records automatically when they touch an anchored
         symbol.
       </PreviewBanner>
-      <div className="flex flex-wrap gap-1.5">
-        {(
-          ["all", "decision", "fact", "handoff", "finding", "lesson"] as const
-        ).map((t) => (
-          <Button
-            key={t}
-            size="sm"
-            variant={filter === t ? "default" : "outline"}
-            onClick={() => setFilter(t)}
-            className="capitalize"
-          >
-            {t}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        aria-label="Filter"
+        className="capitalize"
+        value={filter}
+        options={["all", "decision", "fact", "handoff", "finding", "lesson"]}
+        onChange={setFilter}
+      />
       <div className="grid gap-3 lg:grid-cols-2">
         {items.map((m) => (
           <Card key={m.id} size="sm">
@@ -64,7 +58,8 @@ export function MemoryPage() {
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "rounded-full border px-2 py-px text-[11px] font-medium capitalize",
+                    badgeVariants({ variant: "outline" }),
+                    "capitalize",
                     TYPE_CLS[m.type]
                   )}
                 >
@@ -89,7 +84,7 @@ export function MemoryPage() {
                   <Link
                     key={a}
                     to={`/code?tab=symbols&q=${encodeURIComponent(a.split("::").pop() ?? a)}`}
-                    className="flex items-center gap-1 rounded-md border bg-muted/30 px-1.5 py-0.5 font-mono text-[11px] hover:border-primary/40 hover:text-primary"
+                    className="flex items-center gap-1 rounded-md border bg-muted/30 px-1.5 py-0.5 font-mono text-2xs hover:border-primary/40 hover:text-primary"
                   >
                     <AnchorIcon className="size-3" />
                     {a}
@@ -100,7 +95,7 @@ export function MemoryPage() {
                 <Avatar
                   name={m.author}
                   agent={m.author.includes("-")}
-                  className="size-5 text-[9px]"
+                  className="size-5 text-2xs"
                 />
                 {m.author}
                 {m.intent && (

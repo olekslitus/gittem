@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
-import {
-  AlertTriangleIcon,
-  Loader2Icon,
-  PlayIcon,
-  ShieldCheckIcon,
-} from "lucide-react"
+import { AlertTriangleIcon, PlayIcon, ShieldCheckIcon } from "lucide-react"
 
 import { api } from "@/api/client"
 import { currentProjectId, useHub } from "@/api/store"
@@ -18,6 +13,8 @@ import {
   Page,
   PageHeader,
   Stat,
+  LoadingState,
+  Stats,
 } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,6 +31,7 @@ import { duration, num, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { fileHref } from "./code/shared"
 import { errorText, showError } from "@/lib/errors"
+import { Spinner } from "@/components/ui/spinner"
 
 const pct = (covered: number, lines: number) =>
   lines ? (100 * covered) / lines : 0
@@ -68,11 +66,7 @@ export function CoveragePage() {
           <>
             <DocsLink path="reference/cli.md#gm-coverage">Docs</DocsLink>
             <Button size="sm" onClick={run} disabled={running || !v}>
-              {running ? (
-                <Loader2Icon className="size-4 animate-spin" />
-              ) : (
-                <PlayIcon className="size-4" />
-              )}
+              {running ? <Spinner /> : <PlayIcon className="size-4" />}
               {running ? "Running the suite…" : "Run the full suite"}
             </Button>
           </>
@@ -84,9 +78,7 @@ export function CoveragePage() {
             {res.error}
           </EmptyState>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" /> Loading coverage…
-          </div>
+          <LoadingState>Loading coverage…</LoadingState>
         )
       ) : (
         <CoverageBody v={v} running={running} />
@@ -106,7 +98,7 @@ function CoverageBody({ v, running }: { v: CoverageView; running: boolean }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stats className="lg:grid-cols-4">
         <Stat
           label="Coverage"
           tone="primary"
@@ -146,18 +138,18 @@ function CoverageBody({ v, running }: { v: CoverageView; running: boolean }) {
               : 'coverage = "track" in gittem.toml'
           }
         />
-      </div>
+      </Stats>
 
       {running && (
         <div className="flex items-center gap-2 rounded-lg border bg-card px-4 py-3 text-sm">
-          <Loader2Icon className="size-4 animate-spin" />
+          <Spinner />
           Running the whole suite under coverage. This page updates when it
           finishes.
         </div>
       )}
 
       {problems.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 text-sm">
+        <div className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2.5 text-ui">
           {problems.map((r) => (
             <div key={r.tool + r.unit} className="flex gap-2">
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
@@ -243,7 +235,7 @@ function TrendChart({ points }: { points: CoveragePoint[] }) {
   const hp = hover === null ? null : points[hover]
 
   return (
-    <div ref={box} className="relative rounded-xl border bg-card">
+    <div ref={box} className="relative gm-card">
       <svg
         viewBox={`0 0 ${w} ${h}`}
         width={w}
@@ -276,20 +268,20 @@ function TrendChart({ points }: { points: CoveragePoint[] }) {
               x={pad.l - 6}
               y={y(t) + 4}
               textAnchor="end"
-              className="fill-muted-foreground text-[11px]"
+              className="fill-muted-foreground text-2xs"
             >
               {t.toFixed(0)}%
             </text>
           </g>
         ))}
-        <text x={pad.l} y={h - 6} className="fill-muted-foreground text-[11px]">
+        <text x={pad.l} y={h - 6} className="fill-muted-foreground text-2xs">
           {new Date(points[0].at).toLocaleDateString()}
         </text>
         <text
           x={w - pad.r}
           y={h - 6}
           textAnchor="end"
-          className="fill-muted-foreground text-[11px]"
+          className="fill-muted-foreground text-2xs"
         >
           {new Date(points[points.length - 1].at).toLocaleDateString()}
         </text>
@@ -356,7 +348,7 @@ function Changes() {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-medium">Changes in progress</h2>
-      <div className="flex flex-col divide-y rounded-xl border bg-card">
+      <div className="flex flex-col divide-y overflow-hidden gm-card">
         {changed.map((w) => (
           <ChangeRow
             key={w.path}
@@ -413,7 +405,7 @@ function ChangeRow({
           </Badge>
         )}
         <Button size="sm" variant="outline" onClick={check} disabled={busy}>
-          {busy && <Loader2Icon className="size-4 animate-spin" />}
+          {busy && <Spinner />}
           {busy ? "Running affected tests…" : state ? "Check again" : "Check"}
         </Button>
       </div>
@@ -490,7 +482,7 @@ function Files({ latest }: { latest: NonNullable<CoverageView["latest"]> }) {
           className="ml-auto h-8 w-56"
         />
       </div>
-      <div className="rounded-xl border bg-card">
+      <div className="gm-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -555,7 +547,7 @@ function Runs({ points }: { points: CoveragePoint[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-medium">Runs</h2>
-      <div className="rounded-xl border bg-card">
+      <div className="gm-card">
         <Table>
           <TableHeader>
             <TableRow>

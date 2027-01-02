@@ -5,6 +5,7 @@ import type { Generator } from "@/api/types"
 import { useApi } from "@/api/use-api"
 import { Mono, SectionTitle } from "@/components/app/page"
 import { Badge } from "@/components/ui/badge"
+import { List } from "@/components/ui/list"
 
 const STATE = {
   current: { label: "up to date", variant: "outline" },
@@ -28,13 +29,13 @@ function Row({ g }: { g: Generator }) {
     <li className="flex min-w-0 flex-col gap-1 px-4 py-2.5">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-sm font-medium">{g.name}</span>
-        <Mono className="min-w-0 text-[12px] break-all">{brief(g.run)}</Mono>
+        <Mono className="min-w-0 text-xs break-all">{brief(g.run)}</Mono>
         <Badge variant={state.variant} className="ml-auto">
           {state.label}
         </Badge>
       </div>
       {g.outputs.length > 0 && (
-        <p className="font-mono text-[11px] break-all text-muted-foreground">
+        <p className="font-mono text-2xs break-all text-muted-foreground">
           {files(g.inputs)} → {files(g.outputs)}
         </p>
       )}
@@ -73,11 +74,11 @@ export function Generators({
       </p>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {generators.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card">
+        <List>
           {generators.map((g) => (
             <Row key={g.name} g={g} />
           ))}
-        </ul>
+        </List>
       )}
     </div>
   )

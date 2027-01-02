@@ -6,6 +6,7 @@ import { useApi } from "@/api/use-api"
 import { EmptyState, Mono, SectionTitle } from "@/components/app/page"
 import { num } from "@/lib/format"
 import { fileHref } from "@/pages/code/shared"
+import { List } from "@/components/ui/list"
 
 const KIND: Record<string, string> = {
   path: "file or folder",
@@ -50,25 +51,25 @@ export function DocsTab({ projectId }: { projectId: string | null }) {
             and name the docs mention exists.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          <List>
             {r.broken.map((b) => (
               <li
                 key={`${b.doc}:${b.line}:${b.text}`}
-                className="flex min-w-0 items-baseline gap-3 px-4 py-2 text-[13px]"
+                className="flex min-w-0 items-baseline gap-3 px-4 py-2 text-ui"
               >
                 <Link
                   to={fileHref(b.doc, b.line)}
-                  className="shrink-0 font-mono text-[12px] hover:underline"
+                  className="shrink-0 font-mono text-xs hover:underline"
                 >
                   {b.doc}:{b.line}
                 </Link>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {KIND[b.kind] ?? b.kind}
                 </span>
-                <Mono className="min-w-0 truncate text-[12px]">{b.text}</Mono>
+                <Mono className="min-w-0 truncate text-xs">{b.text}</Mono>
               </li>
             ))}
-          </ul>
+          </List>
         )}
       </section>
       {r.undocumented.length > 0 && (
@@ -80,7 +81,7 @@ export function DocsTab({ projectId }: { projectId: string | null }) {
             {r.undocumented.map((u) => (
               <li
                 key={`${u.root}:${u.name}`}
-                className="rounded-md border bg-card px-2 py-1 text-[12px]"
+                className="rounded-md border bg-card px-2 py-1 text-xs"
                 title={`${u.root} · ${u.files} files`}
               >
                 <span className="text-muted-foreground">{u.kind}</span>{" "}

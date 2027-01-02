@@ -30,7 +30,14 @@ import {
   useWorktreeAgents,
   WorktreeAgent,
 } from "@/components/app/worktree-agent"
-import { EmptyState, Mono, Page, PageHeader, Stat } from "@/components/app/page"
+import {
+  EmptyState,
+  Mono,
+  Page,
+  PageHeader,
+  Stat,
+  Stats,
+} from "@/components/app/page"
 import { LoadError } from "@/components/app/load-error"
 import { StatusDot } from "@/components/app/status"
 import { Badge } from "@/components/ui/badge"
@@ -41,7 +48,7 @@ import { cn } from "@/lib/utils"
 import { WorktreeSnapshots } from "@/components/app/worktree-snapshots"
 import { WorktreeHealth } from "@/components/app/worktree-health"
 import { oneOf } from "@/lib/params"
-import { Pressable } from "@/components/ui/pressable"
+import { Segmented } from "@/components/ui/segmented"
 
 type Filter = "all" | "active" | "changed" | "merged"
 
@@ -204,7 +211,7 @@ export function WorktreesPage() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stats className="lg:grid-cols-4">
             <Stat
               label="Worktrees"
               value={num(list.length)}
@@ -226,33 +233,27 @@ export function WorktreesPage() {
               value={num(count("merged"))}
               hint="done: safe to remove once you've checked them"
             />
-          </div>
+          </Stats>
           <div className="flex flex-wrap items-center gap-2">
-            {FILTERS.map((f) => (
-              <Pressable
-                key={f.id}
-                aria-pressed={filter === f.id}
-                onClick={() =>
-                  setParams(
-                    (p) => {
-                      if (f.id === "all") p.delete("filter")
-                      else p.set("filter", f.id)
-                      return p
-                    },
-                    { replace: true }
-                  )
-                }
-                className={cn(
-                  "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
-                  filter === f.id
-                    ? "border-foreground bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                {f.label}{" "}
-                <span className="tabular-nums opacity-70">{count(f.id)}</span>
-              </Pressable>
-            ))}
+            <Segmented
+              aria-label="Filter"
+              value={filter}
+              options={FILTERS.map((f) => ({
+                value: f.id,
+                label: f.label,
+                count: count(f.id),
+              }))}
+              onChange={(id) =>
+                setParams(
+                  (p) => {
+                    if (id === "all") p.delete("filter")
+                    else p.set("filter", id)
+                    return p
+                  },
+                  { replace: true }
+                )
+              }
+            />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -296,7 +297,7 @@ function PrBadge({ pr }: { pr: NonNullable<Worktree["pr"]> }) {
       onClick={(e) => e.stopPropagation()}
       title={pr.title}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums hover:bg-muted",
+        "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs tabular-nums hover:bg-muted",
         pr.state === "merged" && "text-merged",
         pr.state === "open" && "text-success",
         (pr.state === "closed" || pr.state === "draft") &&
@@ -361,7 +362,7 @@ function WorktreeRow({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2 max-md:flex-wrap">
-            <Mono className="truncate text-[13px] font-medium">
+            <Mono className="truncate text-ui font-medium">
               {w.branch ?? `detached at ${w.head.slice(0, 8)}`}
             </Mono>
             {w.main && <Badge variant="outline">main checkout</Badge>}

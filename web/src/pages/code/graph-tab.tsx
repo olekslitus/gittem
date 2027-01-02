@@ -111,7 +111,7 @@ export function GraphTab({ active = true }: { active?: boolean }) {
               <Pressable
                 onClick={() => open(crumbs.slice(0, i + 1).join("/"))}
                 className={cn(
-                  "rounded px-1.5 py-0.5 font-mono text-[13px] hover:bg-muted",
+                  "rounded px-1.5 py-0.5 font-mono text-ui hover:bg-muted",
                   i === crumbs.length - 1 && "font-semibold"
                 )}
               >
@@ -144,7 +144,7 @@ export function GraphTab({ active = true }: { active?: boolean }) {
             Nothing indexed in this folder.
           </div>
         )}
-        <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[60%] flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-popover/90 px-3 py-2 text-[11px] text-muted-foreground backdrop-blur">
+        <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[60%] flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-popover/90 px-3 py-2 text-2xs text-muted-foreground backdrop-blur">
           <span className="flex items-center gap-1.5">
             <span className="size-3 rounded-full border-2 border-muted-foreground/70 bg-muted-foreground/20" />
             folder
@@ -537,9 +537,7 @@ function LevelSummary({
       </div>
       {top.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Strongest dependencies here
-          </div>
+          <div className="gm-label">Strongest dependencies here</div>
           {top.map((e) => (
             <Pressable
               key={`${e.source}>${e.target}`}
@@ -554,7 +552,7 @@ function LevelSummary({
               </span>
             </Pressable>
           ))}
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             Numbers are file-to-file imports.
           </p>
         </div>
@@ -659,7 +657,7 @@ function Neighbors({
   const sorted = [...items].sort((a, b) => b.w - a.w)
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+      <div className="flex items-center gap-1.5 gm-label">
         <Icon className="size-3.5" /> {title}{" "}
         <span className="font-mono font-normal">{items.length}</span>
       </div>

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronRightIcon, HistoryIcon, Loader2Icon } from "lucide-react"
+import { ChevronRightIcon, HistoryIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { api } from "@/api/client"
@@ -12,6 +12,7 @@ import { Pressable } from "@/components/ui/pressable"
 import { showError } from "@/lib/errors"
 import { num, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { Spinner } from "@/components/ui/spinner"
 
 const FIRST = 5
 
@@ -149,7 +150,7 @@ function SnapshotRow({
           disabled={disabled || same}
           onClick={() => onBack()}
         >
-          {busy ? <Loader2Icon className="animate-spin" /> : <HistoryIcon />}
+          {busy ? <Spinner /> : <HistoryIcon />}
           Go back
         </Button>
       </div>
