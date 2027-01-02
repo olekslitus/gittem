@@ -312,7 +312,8 @@ test("two apps that start at once share one hub", async (t) => {
   const m = await machine(t);
   const [a, b] = [m.app(), m.app()];
   await Promise.all([a.connect({ repo: m.repo }), b.connect({ repo: m.repo })]);
-  assert.equal(a.state.info?.pid, b.state.info?.pid);
+  assert.ok(a.state.url && b.state.url, `both show a hub: ${JSON.stringify([a.state.page, b.state.page])}`);
+  assert.equal(a.state.info.pid, b.state.info.pid);
   assert.equal([a, b].filter((c) => c.own.hub).length, 1);
 });
 
