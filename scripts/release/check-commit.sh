@@ -13,7 +13,8 @@ end=$(($(date +%s) + minutes * 60))
 while :; do
   # The newest run counts: one that failed may have been run again.
   run=$(gh run list --workflow ci.yml --branch main --event push --commit "$sha" --limit 1 \
-    --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"') || run="GitHub didn't say"
+    --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"') ||
+    { run="" && echo "couldn't ask GitHub for CI's result" >&2; }
   case "$run" in
     "completed success "*) echo "CI passed for $sha: ${run##* }"; exit 0 ;;
     "completed "*) fail "CI didn't pass for $sha: ${run##* }" ;;

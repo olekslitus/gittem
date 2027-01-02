@@ -184,8 +184,11 @@ jobs:
           cat dist/*.sha256 > dist/SHA256SUMS
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
+          # Drafts show only to a token that may write, so the first job may have missed one.
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          [ "$draft" != true ] || { echo "::error::$TAG has a draft release, as a run that was interrupted leaves. Delete the draft, then run this job again."; exit 1; }
           # Without `replace`, creating one that exists fails.
-          if [ "$REPLACE" = true ] && gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "$REPLACE" = true ] && [ "$draft" = false ]; then
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
