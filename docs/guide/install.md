@@ -61,14 +61,25 @@ A hub can serve several projects (repositories). Add them in any of these ways:
 
 `gm init` on a folder that already has code onboards it instead. Projects are remembered in `~/.gittem/hub-projects.json`. Switch between them in the GUI's top bar.
 
-## Desktop app (macOS)
+## Desktop app
+
+A window of its own for the GUI, with `gm` inside. Releases don't have it yet; build it from a clone:
 
 ```sh
 cd desktop && pnpm install && pnpm start   # dev: uses ../target/release/gm
 cd desktop && pnpm dist                    # builds dist/mac-arm64/gittem.app with gm bundled (unsigned)
 ```
 
-The app connects to a hub already running on `127.0.0.1:7420`, such as one started by `scripts/demo.sh`. If there isn't one, it asks for a repository, starts `gm hub` for it, and joins this machine as a node. It stays in the menu bar while windows are closed, so the machine keeps working as a node. It only stops processes it started itself. Logs are in `~/Library/Logs/gittem/`.
+The app uses the hub that already runs on `127.0.0.1:7420`, whatever its version, and leaves it running when you quit. If there is none, it asks for a repository the first time, starts `gm hub`, and joins this machine as a node. What the app started stops when you quit it. To keep a hub for your agents whether the app is open or not, run [`gm hub install`](#start-the-hub-at-login) once: the app then uses that one.
+
+- **Closing the window.** On macOS the app stays in the menu bar, and the hub and the node keep running. On Linux closing the window quits the app, because many desktops have no tray to find it in again.
+- **More repositories.** **Hub → Choose repository…** adds one to the hub that runs. On Linux, Alt shows the menu.
+- **Tools.** An app opened from Finder or a launcher doesn't get your shell's `PATH`. The app asks your login shell for it, so that the hub finds git, language tools and agents where you do. After changing your shell's `PATH`, quit the app and open it again.
+- **Commands.** The `gm` in the app is for the app. For `gm` in a terminal, and for your agents, [install a release](#install-a-release) too.
+- **Logs.** **Hub → Open logs folder**: `~/Library/Logs/gittem/` on macOS, `~/.config/gittem-desktop/logs/` on Linux.
+- **Port taken.** If another program has port 7420, the app says so and starts nothing.
+
+To remove it, quit it and delete the app. Its own settings are in `~/Library/Application Support/gittem/` on macOS and `~/.config/gittem-desktop/` on Linux. The hub's data in `~/.gittem` is shared with the commands; see [Remove](#remove).
 
 ## What the GUI has
 

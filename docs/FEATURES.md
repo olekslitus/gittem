@@ -16,7 +16,7 @@ The full plan is in [VISION.md](VISION.md#roadmap-at-a-glance) and [spec/09-road
 - [x] **Multiple projects**: one hub serves several repositories, switched in the GUI or with `project` in the API and MCP ([getting started](guide/install.md#add-a-project)).
 - [x] **`gm` and `gittem`**: `cargo install --path crates/gm` installs the command under both names ([cli](reference/cli.md)).
 - [x] **Release builds**: each release has `gm` and `gittem` for Linux and macOS (x86_64 and arm64) with SHA-256 sums, and `scripts/install.sh` installs the latest one after checking its sum ([getting started](guide/install.md#install-a-release)). Windows builds: not yet.
-- [x] **Desktop app**: a macOS app that bundles `gm` and opens the hub GUI ([getting started](guide/install.md#desktop-app-macos)).
+- [x] **Desktop app**: a macOS app that bundles `gm` and opens the hub GUI ([getting started](guide/install.md#desktop-app)).
 
 ## Code intelligence
 

@@ -81,8 +81,9 @@ gittem reads these and leaves them to their owners.
 | `GITTEM_RELEASES` | `scripts/install.sh` | the GitHub releases page | Where releases are downloaded from |
 | `GITTEM_GM` | the agent plugins' `gm` wrapper, the desktop app | the first `gm` found | The `gm` to run |
 | `GITTEM_PORT` | the desktop app | `7420` | The port of the hub it starts and opens |
-| `GITTEM_TOKEN` | the desktop app | `~/.gittem/hub.token` | The token it uses for that hub |
-| `GITTEM_USER_DATA` | the desktop app | the app's own folder | Development only: where the app keeps its settings. The performance tests use it |
+| `GITTEM_TOKEN` | the desktop app | `$GITTEM_HOME/hub.token` | The token it uses for that hub |
+| `GITTEM_HOME` | the desktop app | `~/.gittem` | Where it finds the hub's token and projects; the hub it starts uses it too |
+| `GITTEM_USER_DATA` | the desktop app | the app's own folder | Development only: where the app keeps its settings and logs. Its tests use it |
 
 `GITTEM_REFILL_DELAY_MS` is internal: `gm` sets it for its own background process that refills the worktree spare.
 
