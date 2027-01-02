@@ -233,7 +233,9 @@ pub(crate) fn coverage(
         for d in p.files.iter().filter(|d| d.before.is_some()) {
             println!("  {}: {:.1}% → {:.1}%", d.path, d.before.unwrap_or(0.0), d.now);
         }
-    } else if let Some(prev) = crate::coverage::history(&root).iter().rev().filter(|p| p.scope == "full").nth(1) {
+    } else if !r.files.is_empty()
+        && let Some(prev) = crate::coverage::history(&root).iter().rev().filter(|p| p.scope == "full").nth(1)
+    {
         println!(
             "previous full run ({}): {:.1}% → now {:.1}% ({:+.1})",
             prev.commit.get(..9).unwrap_or(""),
