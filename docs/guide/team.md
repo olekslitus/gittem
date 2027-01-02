@@ -173,7 +173,7 @@ sccache (WebDAV backend), Bazel's and Gradle's HTTP caches can use the same endp
 **The code index is shared too.**
 - Every hub keeps tree-sitter parse results in a pack per repository (`~/.gittem/cache/parse/`), keyed by file content.
 - The pack is named after the repo's origin, not its path, so all your worktrees use one pack and a teammate's clone matches yours.
-- A hub that starts with no pack for a repo first takes a teammate's.
+- A hub that starts with no pack for a repo first takes a teammate's. A hub gives out the packs of the projects it has, not those of [private repositories](#security).
 - Parse results are data, not code, so packs need no trust: a stale entry only mislabels symbols until the file changes.
 
 **Measured on a production monorepo (22,497 files):**
@@ -196,7 +196,8 @@ sccache (WebDAV backend), Bazel's and Gradle's HTTP caches can use the same endp
 ## Security
 
 - **What peers can reach.** Teammates only reach `/team/*` on the team listener, and every route there except pairing requires a pinned teammate's signature. Your hub's API, GUI and jobs stay on localhost behind your token.
-- **What is shared.** Branch names, PR numbers, agent names and changed paths of in-flight work, only in repos with an origin remote. Never file contents, diffs, job output or secrets. Turn paths off in People. `private_repos` in `~/.gittem/team/settings.json` shares nothing from a repo.
+- **What is shared.** Only from projects your hub has now, whose repository has an origin remote: branch names, PR numbers, agent names and changed paths of in-flight work, and the [parse results](#shared-cache) of the code, which hold the names of its symbols, their signatures (with default values) and their doc comments. Signatures and doc comments go as they are written, with anything sensitive in them. Whole files, diffs, job output and your hub's stored secrets are never sent. Turn paths off in People.
+- **Private repositories.** A repository in `private_repos` in `~/.gittem/team/settings.json` shares none of this. Write its address as git has it or as `github.com/acme/app`, and restart the hub after editing the file. It counts from then on: what a teammate's hub already fetched stays there.
 - **Messages carry no authority.** They are signed, so you know who sent one, but they never run a job or approve anything, and agents are told to treat them as requests from other people.
 - **Build outputs need trust.** A forged build entry would be code you run, so entries are only used from hubs you switched on. Blobs and parse packs are checked by hash, or carry no code.
 - **Removing someone.** Remove on their card in Team → People, or `gm team remove <name>` (`DELETE /api/team/peers/<id>`), takes them out of your hub's list, and your hub refuses them until you pair again with a new invite: neither an introduction from another teammate nor an invite you made earlier brings them back. Each teammate removes them on their own hub.
