@@ -237,6 +237,16 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
                         return Err(e);
                     }
                 }
+                // The branch's own .gitignore files are there only now.
+                if choices.as_ref().is_some_and(Choices::hold_back)
+                    && let Err(e) = super::entire::ensure_ignored(&path)
+                {
+                    undo(&img);
+                    if checkout.len() > 1 {
+                        let _ = git::run(&repo.main, &["branch", "-q", "-D", &branch]);
+                    }
+                    return Err(not_made(e));
+                }
                 mark("checkout", &mut phases);
                 let st = steps::steps(&path, &cfg);
                 let moved = steps::relocate_venvs(&path, Path::new(&t.root), &st);
