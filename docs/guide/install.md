@@ -137,8 +137,21 @@ Logs go to `target/demo/*.log`. The token is kept in `~/.gittem/hub.token` (crea
 
 ```sh
 gm down             # in each repository
-gm down --purge     # also delete gittem's own files there, after asking
+gm down --purge     # in the last one: also delete gittem's own files, after asking
 gm hub uninstall    # if you had it start at login
 ```
 
-`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, such as the hub's data in `~/.gittem`, with the command that removes each. A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`.
+`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, with the command that removes each.
+
+`gm down --purge` also deletes:
+
+- `.gittem/` and `gittem.toml` in the repository: your settings, checks, notes, extensions and changelog entries. Commit first what you want to keep;
+- when no other project uses the hub, `~/.gittem`: the token, the secrets store, caches, history, and the trash of worktrees you removed.
+
+It lists them and asks first. It deletes by name, so a file of yours with another name stays, and is listed. **Don't delete `~/.gittem` by hand** while you have worktrees. On macOS, a worktree of a large repository (10,000 files or more, unless you set it otherwise) has its folder beside your checkout, but its files are on [a disk image](worktrees.md) in `~/.gittem`.
+
+`gm down --purge` changes nothing when it finds a worktree there, or something it can't look at. It says what in it isn't committed or pushed, and what to do. Keep what you need, run `gm worktree rm` on it, and try again. With `--yes`, it also stops for removed worktrees whose uncommitted changes are only in the trash: `gm worktree restore` brings them back. Without `--yes`, it asks whether to delete them.
+
+Without `--purge` those worktrees stay. After a restart, `gm worktree mount` in the repository mounts them again, which the hub did before.
+
+A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`.

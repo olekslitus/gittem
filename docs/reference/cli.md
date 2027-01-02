@@ -121,13 +121,15 @@ gm down [PATH] [--purge [--yes]] [--hub <URL>]
 
 1. The hub forgets the project. If it has no other one, it stops, and no longer starts at login.
 2. gittem's entries come out of `.mcp.json` and the repository's agent settings (`.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json`). Other tools' entries stay, and a file with nothing else in it is removed. In the last project, so do the settings `gm up` added to Claude Code and Codex for secrets.
-3. What holds your settings or data stays, and is listed with the command that removes each: `.gittem/`, hooks installed for every repository, the hub's data folder, and `gm` itself.
+3. What holds your settings or data stays, and is listed with the command that removes each: `.gittem/`, hooks installed for every repository, the hub's data folder, and `gm` itself. For the data folder that is `gm down --purge`, and when no other project uses the hub and the folder holds worktrees' files or uncommitted work, `gm down` names them.
 
 | Flag | Meaning |
 |---|---|
-| `--purge` | Also delete `.gittem/` and, when no other project uses the hub, its data folder (token, secrets store, caches, history). Lists them and asks first. |
-| `--yes` | Don't ask before `--purge` deletes |
+| `--purge` | Also delete `.gittem/`, `gittem.toml` and, when no other project uses the hub, its data folder (token, secrets store, caches, history, the trash of removed worktrees). Your own notes, extensions and changelog entries in `.gittem/` go too: commit what you want to keep. Lists them and asks first. |
+| `--yes` | Don't ask before `--purge` deletes. It doesn't cover removed worktrees in the trash that have uncommitted changes, or may have (removed by gittem 0.1, or git couldn't say): then it stops, and without `--yes` it asks |
 | `--hub <URL>` | The hub to leave (default `GITTEM_HUB`, else `http://127.0.0.1:7420`) |
+
+`--purge` deletes only what gittem made, by name. Something else in those folders stays, and is listed. It changes nothing and exits with an error while the files of a worktree are in a folder it would delete. On macOS that is so for worktrees [on a disk image](../guide/worktrees.md): their folder is beside your checkout, and their files are in `~/.gittem`. It names each one, in any repository, with its uncommitted changes, its unpushed commits and what to do. A disk image that isn't mounted, or a record gm can't read, stops it too.
 
 ## `gm init`
 
