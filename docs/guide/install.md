@@ -8,7 +8,7 @@ The [quick start](getting-started.md) is enough for most people. This page has t
 curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
-It puts `gm` and `gittem` (one program, two names) in `~/.local/bin`, after checking the archive's SHA-256. There are builds for Linux and macOS, on x86_64 and arm64. `GITTEM_VERSION=0.1.1` picks a release, and `GITTEM_INSTALL_DIR` another folder.
+It puts `gm` and `gittem` (one program, two names) in `~/.local/bin`, after checking the archive's SHA-256. There are builds for Linux and macOS, on x86_64 and arm64. On Linux they need glibc 2.34 or newer, as in Ubuntu 22.04, Debian 12 and RHEL 9; not musl (Alpine). `GITTEM_VERSION=0.1.1` picks a release, and `GITTEM_INSTALL_DIR` another folder.
 
 If your shell then doesn't find `gm`, add `~/.local/bin` to your `PATH`.
 
@@ -43,7 +43,9 @@ Install the new version the way you installed the old one, then:
 gm hub restart
 ```
 
-The hub becomes the new version with its ports open: agents' requests wait a moment, and none fails. Agents pick up new tools in their next session.
+The hub becomes the new version with its ports open, so agents' requests wait a moment instead of failing. Only on macOS, a hub you installed with `gm hub install` closes its ports for that moment.
+
+Services you started run again. Agents you started on the Worktrees page end, and so do services that agents started: start them again. Agents pick up new tools in their next session.
 
 **From 0.1.1, once:** that hub can't hand over, so stop it and start it again: `gm hub stop`, then `gm up` in a repository. `gm hub status` shows the new version. Your projects, notes, watches and secrets stay. If `gm hub stop` finds no hub although the old one answers, install `lsof`, which it needs for a hub this old, or stop the hub the way you started it.
 
