@@ -1,6 +1,6 @@
 # Set up gittem: instructions for a coding agent
 
-You are a coding agent (Claude Code, Codex, Gemini CLI, Cursor or another) and a person asked you to set up gittem in the repository you're working in. gittem is an open-source (MIT) platform for coding agents. A local hub indexes the repository and watches its worktrees and pull requests, and tells you what matters as you work: what your change is measured against, who else is changing a file, which tests your change reaches, when CI finishes. Source: https://github.com/olekslitus/gittem.
+You are a coding agent (Claude Code, Codex, Gemini CLI, Cursor or another) and a person asked you to set up gittem in the repository you're working in. gittem warns people and their coding agents about likely merge conflicts, before anyone merges. A local hub watches the repository's worktrees and pull requests and indexes its code, and tells you what matters as you work: who else is changing the same lines, which tests your change reaches, why CI failed. It is open source (MIT) and an early proof of concept. Source: https://github.com/olekslitus/gittem.
 
 Follow the steps in order. Each says what it changes. Ask the person before any step marked **ask**, and before anything this page doesn't describe. Don't print the hub token (`~/.gittem/hub.token`) or paste it anywhere.
 
@@ -10,7 +10,7 @@ Run `git rev-parse --show-toplevel`. Set gittem up there, not in a subfolder. If
 
 ## 2. Install `gm`
 
-Check first: `gm --version`. If it prints a version, go to step 3.
+Check first: `gm --version`. If it prints 0.2.0 or later, go to step 3. These steps need 0.2.0: for an older one, **ask** before you update it with the command below, then run `gm hub restart` if a hub was running.
 
 On Linux or macOS (x86_64 or arm64), **ask**, then run:
 
@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/inst
 
 It downloads the latest release from GitHub, checks the archive's SHA-256, and puts `gm` and `gittem` (the same program) in `~/.local/bin`. Nothing else changes. If `~/.local/bin` isn't on `PATH`, run it as `~/.local/bin/gm` for the rest of this page and tell the person to add it.
 
-Elsewhere, with Rust installed: `cargo install --git https://github.com/olekslitus/gittem gm`. On Windows, tell the person there is no release build yet and stop.
+Elsewhere, tell the person there is no release for their system, and that they can [build from a clone](https://gittem.com/docs/guide/install/#build-from-source). Stop there.
 
 ## 3. Set the repository up
 
@@ -51,7 +51,7 @@ gm context install codex --project    # Codex: .codex/hooks.json
 gm context install gemini --project   # Gemini CLI: .gemini/settings.json
 ```
 
-Leave out `--project` for the account-wide settings. If the person already uses the gittem plugin (`/plugin install gittem@gittem` in Claude Code), skip the hooks: the plugin has them, and installing both runs each hook twice.
+Leave out `--project` for the account-wide settings. The hooks are tested in Claude Code. Those for Codex and Gemini CLI follow their documentation but haven't been tried in the agents themselves: say so when you ask. If the person already uses the gittem plugin (`/plugin install gittem@gittem` in Claude Code), skip the hooks: the plugin has them, and installing both runs each hook twice.
 
 ## 5. Check that it works
 
@@ -107,7 +107,8 @@ Say, briefly:
 - That the hub runs in the background, logging to `~/.gittem/hub.log`, and that its web GUI is at http://127.0.0.1:7420 (the first visit asks for the token in `~/.gittem/hub.token`).
 - That a new agent session picks up the MCP server and hooks. In Claude Code, they may need to approve the server in `/mcp`.
 - That a restart of the machine ends the hub, and `gm hub install` starts it at every login: **ask** whether they want that.
-- How to undo it: `gm down` in each repository. It lists what it leaves, with the command that removes each.
+- What leaves the machine: requests to GitHub with the person's own sign-in, `git fetch` from their remote, and lookups of the packages in the lockfiles by name and version on deps.dev, OSV, npm and PyPI (`GITTEM_OFFLINE=1` where the hub starts turns those off). What gittem tells you, code included, goes to your model provider like the rest of your context.
+- How to undo it: `gm down` in each repository. It takes gittem out, and lists what is left with the command that removes each. Don't delete `~/.gittem` yourself: it can hold worktrees with uncommitted work. [All the steps](https://gittem.com/docs/guide/install.md).
 
 ## Using gittem from now on
 
