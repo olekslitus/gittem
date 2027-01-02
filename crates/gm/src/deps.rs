@@ -3,8 +3,9 @@
 //! locally installed metadata, and optionally enriched from public registries: release dates,
 //! latest versions, deprecation and known vulnerabilities (deps.dev and OSV).
 //!
-//! Privacy: only packages that come from the public registries are ever looked up. Workspace,
-//! path, git and private-registry packages (your own code) never leave the machine.
+//! Privacy: each lockfile reader decides which packages are looked up online. Private names can be
+//! among them, notably in Go, NuGet, pinned Python requirements and pnpm entries with an integrity
+//! but no tarball address. GITTEM_OFFLINE=1 turns the lookups off.
 //!
 //! The same inventory feeds the license check (`licenses`) and the SBOM (CycloneDX / SPDX).
 
@@ -50,7 +51,7 @@ pub struct Component {
     pub direct: bool,
     /// Only needed for development (dev/test groups, devDependencies).
     pub dev: bool,
-    /// From a public registry (looked up online); false for private or unknown sources.
+    /// Looked up online, by at least one lockfile. No proof that it is public.
     pub public: bool,
     /// Lockfiles that pin it.
     pub lockfiles: Vec<String>,
@@ -215,7 +216,7 @@ pub struct Summary {
     pub vulns_by_severity: BTreeMap<String, usize>,
     pub outdated: usize,
     pub deprecated: usize,
-    /// Public packages that could be looked up. Private ones never are.
+    /// Packages that are looked up online, which can include private ones.
     pub public: usize,
     /// Of those, how many no advisory lookup has answered for: `vulnerable` leaves them out.
     pub advisories_unchecked: usize,

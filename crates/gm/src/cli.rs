@@ -584,7 +584,9 @@ pub(super) enum Cmd {
     ///
     /// Dependencies: every package the lockfiles pin, with licenses, the license check against
     /// the project license and `gittem.toml`, and (online) release dates, latest
-    /// versions and known vulnerabilities. Only public-registry packages are looked up.
+    /// versions and known vulnerabilities. The lookups send package names
+    /// and versions, which can include private packages. --offline or GITTEM_OFFLINE=1 turns
+    /// them off.
     Deps {
         #[arg(long, default_value = ".", value_parser = folder)]
         repo: PathBuf,
