@@ -248,6 +248,12 @@ pub(super) fn of_file(m: &Mapping) -> Vec<Problem> {
     let mut out = Vec::new();
     for (k, v) in m {
         let k = k.as_str().unwrap_or_default();
+        // The policy is read without it, in either file.
+        let secrets = v
+            .as_mapping()
+            .filter(|_| k == "secrets")
+            .map(|m| Value::Mapping(m.clone().into_iter().filter(|(k, v)| !super::is_first_version(k, v)).collect()));
+        let v = secrets.as_ref().unwrap_or(v);
         match REPO.iter().find(|(n, _)| *n == k) {
             Some((n, is)) => out.extend(of_section(n, v, is)),
             None => {
@@ -272,7 +278,11 @@ pub(super) fn of_old(section: &str, m: &Mapping) -> Vec<Problem> {
     let is = |k: &str| REPO.iter().find(|(n, _)| *n == k).map(|(_, is)| is);
     let v = Value::Mapping(
         m.iter()
-            .filter(|(k, _)| k.as_str() != Some("version"))
+            // In a secrets policy, another version keeps secrets from agents.
+            .filter(|(k, v)| match section {
+                "secrets" => !super::is_first_version(k, v),
+                _ => k.as_str() != Some("version"),
+            })
             // Its key had another name.
             .map(|(k, v)| {
                 (if section == "docs" && k.as_str() == Some("docs") { "files".into() } else { k.clone() }, v.clone())
