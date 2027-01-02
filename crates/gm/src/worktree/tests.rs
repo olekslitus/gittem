@@ -691,9 +691,15 @@ fn entires_settings_come_with_every_worktree() {
     let (link, away) = (add("link"), base.join("away"));
     std::fs::create_dir_all(&away).unwrap();
     std::os::unix::fs::symlink(&away, link.join(".entire")).unwrap();
-    let c = setup_in(&repo, &link.canonicalize().unwrap(), None, false, &nolog).unwrap();
+    let e = setup_in(&repo, &link.canonicalize().unwrap(), None, false, &nolog).unwrap_err().to_string();
     assert!(!away.join("settings.local.json").exists());
-    assert!(c.notes.iter().any(|n| n.contains("couldn't be copied")), "{:?}", c.notes);
+    assert!(e.contains(".entire is a link") && e.contains("can publish agents' sessions"), "{e}");
+    // Nor where git would offer the file for a commit.
+    let open = add("open");
+    std::fs::create_dir_all(open.join(".entire")).unwrap();
+    std::fs::write(open.join(".entire/.gitignore"), "!settings.local.json\n").unwrap();
+    let e = setup_in(&repo, &open.canonicalize().unwrap(), None, false, &nolog).unwrap_err().to_string();
+    assert!(e.contains("git doesn't ignore") && !open.join(FILE).exists(), "{e}");
 
     // With no local files copied: a list of the project's own, and secrets kept in gittem.
     std::fs::write(repo.main.join("gittem.toml"), "[worktrees]\ncopy = []\n").unwrap();
@@ -704,5 +710,12 @@ fn entires_settings_come_with_every_worktree() {
     // One that git tracks, which Entire ignores, is the repository's.
     sh(&repo.main, &["add", "-f", FILE]);
     assert!(!Path::new(&make("tracked", true).path).join(FILE).exists());
+    sh(&repo.main, &["rm", "-q", "-f", "--cached", FILE]);
+
+    // Rules of the person's own that are files, without settings: nothing goes out unfiltered.
+    std::fs::remove_file(repo.main.join(FILE)).unwrap();
+    std::fs::create_dir_all(repo.main.join(".entire/redactors/local")).unwrap();
+    std::fs::write(repo.main.join(".entire/redactors/local/names.yaml"), "rules: []\n").unwrap();
+    off(Path::new(&make("rules", true).path));
     let _ = std::fs::remove_dir_all(&base);
 }

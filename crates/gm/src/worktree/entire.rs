@@ -11,58 +11,69 @@
 //! c27c66674e4a814111f38ba00d74462b2935f0b9. Entire refuses a file with a key or type it doesn't
 //! know, and then pushes as if there were none, so nothing unknown is ever written.
 
-use std::io::Write;
 use std::path::Path;
 
+use anyhow::{Result, ensure};
 use serde_json::{Map, Value, json};
 
 use super::{Repo, image};
 use crate::git;
 
 const FILE: &str = ".entire/settings.local.json";
-/// Redaction rules of the person's own can be files here.
+/// Redaction rules can be files here; a person's own aren't tracked.
 const RULES: &str = ".entire/redactors";
 
 enum Key {
-    /// Holds publishing back.
+    /// Holds publishing back, or the committed settings aren't valid without it.
     Keep,
     /// Allows more than without it, or has nothing to do with it.
     Leave,
-    /// Holds publishing back in a way that can't be carried on.
+    /// Holds publishing back in a way that can't be carried over.
     Stop,
 }
 
-fn judge(key: &str, v: &Value) -> Key {
+fn judge(path: &[&str], v: &Value, remotes: &[&str]) -> Key {
     let flag = |keep: bool| if keep { Key::Keep } else { Key::Leave };
-    let pattern = ["redaction.custom_redactions.", "redaction.pii.custom_patterns."].iter().any(|p| key.starts_with(p));
-    match (key, v) {
-        ("enabled" | "telemetry" | "overlap_check" | "strategy_options.push_sessions", Value::Bool(b)) => flag(!b),
-        ("disable_session_intent" | "redaction.drop_images" | "redaction.pii.enabled", Value::Bool(b)) => flag(*b),
-        (
-            "redaction.pii.email" | "redaction.pii.phone" | "redaction.pii.address" | "redaction.pii.ip",
-            Value::Bool(b),
-        ) => flag(*b),
-        ("redaction.externalize_images", Value::Bool(_)) => Key::Leave,
-        ("redaction.images", Value::String(s)) if s == "drop" => Key::Keep,
-        ("redaction.images", Value::String(s)) if s == "inline" || s == "externalize" => Key::Leave,
-        // An empty pattern turns off a committed one.
-        (_, Value::String(s)) if pattern => flag(!s.is_empty()),
-        ("strategy_options.checkpoint_remote", v) if is_store(v) => Key::Keep,
-        ("strategy_options.checkpoint_push_remote", Value::String(s)) if is_remote_name(s) => Key::Keep,
+    match (path, v) {
+        (["enabled" | "telemetry" | "overlap_check"], Value::Bool(b)) => flag(!b),
+        (["disable_session_intent"], Value::Bool(b)) => flag(*b),
+        (["commit_linking"], Value::String(s)) => flag(s == "prompt"),
+        (["strategy_options", "push_sessions"] | ["strategy_options", "summarize", "enabled"], Value::Bool(b)) => {
+            flag(!b)
+        }
+        (["strategy_options", "checkpoint_remote"], v) if is_store(v) => Key::Keep,
+        (["strategy_options", "checkpoint_push_remote"], Value::String(s)) if remotes.contains(&s.as_str()) => {
+            Key::Keep
+        }
+        // A committed model without the provider that is set here makes Entire refuse all settings.
+        (["summary_generation", "provider" | "model"], Value::String(s)) if is_name(s) => Key::Keep,
+        (["redaction", "drop_images"], Value::Bool(b)) => flag(*b),
+        (["redaction", "externalize_images"], Value::Bool(_)) => Key::Leave,
+        (["redaction", "images"], Value::String(s)) if s == "drop" => Key::Keep,
+        (["redaction", "images"], Value::String(s)) if s == "inline" || s == "externalize" => Key::Leave,
         // Entire reads these two from the committed file only.
-        ("redaction.betterleaks" | "redaction.goredact", _) => Key::Leave,
-        ("enabled" | "strategy_options" | "redaction", _) => Key::Stop,
-        (
-            "strategy_options.push_sessions"
-            | "strategy_options.checkpoint_remote"
-            | "strategy_options.checkpoint_push_remote",
-            _,
-        ) => Key::Stop,
+        (["redaction", "betterleaks" | "goredact"], _) => Key::Leave,
+        (["redaction", "pii", "enabled" | "email" | "phone" | "address" | "ip"], Value::Bool(b)) => flag(*b),
+        // An empty pattern turns off a committed one.
+        (["redaction", "custom_redactions", _] | ["redaction", "pii", "custom_patterns", _], Value::String(s)) => {
+            flag(!s.is_empty())
+        }
+        (["enabled" | "telemetry" | "overlap_check" | "disable_session_intent" | "commit_linking"], _)
+        | (["strategy_options" | "summary_generation" | "redaction", ..], _)
+            if !is_option(path) =>
+        {
+            Key::Stop
+        }
         // Another way to store sessions, with options of its own: they may go somewhere else.
-        ("checkpoints", _) => Key::Stop,
-        (k, _) if k.starts_with("redaction.") => Key::Stop,
+        (["checkpoints"], _) => Key::Stop,
         _ => Key::Leave,
     }
+}
+
+/// An option under `strategy_options` that says nothing about what is published, such as a timeout.
+fn is_option(path: &[&str]) -> bool {
+    let known = ["push_sessions", "checkpoint_remote", "checkpoint_push_remote"];
+    matches!(path, ["strategy_options", k, ..] if !known.contains(k) && path != ["strategy_options", "summarize", "enabled"])
 }
 
 /// `{"provider": "github", "repo": "owner/name"}`, and no address, which could hold a password.
@@ -70,131 +81,146 @@ fn is_store(v: &Value) -> bool {
     let plain = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
     let Some(o) = v.as_object().filter(|o| o.len() == 2) else { return false };
     let repo = o.get("repo").and_then(Value::as_str).unwrap_or("");
-    o.get("provider").and_then(Value::as_str).is_some_and(plain)
+    let provider = o.get("provider").and_then(Value::as_str).unwrap_or("");
+    !provider.is_empty()
+        && provider.chars().all(|c| c.is_ascii_lowercase())
         && repo.contains('/')
         && repo.split('/').all(|s| plain(s) && s != "." && s != "..")
 }
 
-/// A name from `git remote`, not an address.
-fn is_remote_name(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-/".contains(c)) && !s.starts_with(['-', '/'])
+/// An agent's or a model's name.
+fn is_name(s: &str) -> bool {
+    s.len() <= 100 && !s.contains("://") && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-/:[]".contains(c))
 }
 
-/// What of the person's settings a worktree gets, and what the person should know.
-fn reduced(text: &str, own_rules: bool) -> (Map<String, Value>, Vec<String>) {
-    fn walk(at: &str, from: &Map<String, Value>, left: &mut Vec<String>, stop: &mut Vec<String>) -> Map<String, Value> {
+struct Walk<'a> {
+    remotes: &'a [&'a str],
+    left: Vec<String>,
+    stop: Vec<String>,
+}
+
+impl Walk<'_> {
+    fn object(&mut self, at: &[&str], from: &Map<String, Value>) -> Map<String, Value> {
         let mut to = Map::new();
         for (k, v) in from {
-            let key = format!("{at}{k}");
+            // Entire takes these two in any letter case.
+            let lower = k.to_ascii_lowercase();
+            let any_case = at.is_empty() && ["disable_session_intent", "overlap_check"].contains(&lower.as_str());
+            let k = if any_case { &lower } else { k };
+            let path = [at, &[k.as_str()]].concat();
             let group = matches!(
-                key.as_str(),
-                "strategy_options"
-                    | "redaction"
-                    | "redaction.pii"
-                    | "redaction.custom_redactions"
-                    | "redaction.pii.custom_patterns"
+                path[..],
+                ["strategy_options" | "summary_generation" | "redaction"]
+                    | ["strategy_options", "summarize"]
+                    | ["redaction", "pii" | "custom_redactions"]
+                    | ["redaction", "pii", "custom_patterns"]
             );
             match v {
                 Value::Object(o) if group => {
-                    let inner = walk(&format!("{key}."), o, left, stop);
+                    let inner = self.object(&path, o);
                     if !inner.is_empty() {
                         to.insert(k.clone(), inner.into());
                     }
                 }
-                v => match judge(&key, v) {
+                v => match judge(&path, v, self.remotes) {
                     Key::Keep => _ = to.insert(k.clone(), v.clone()),
-                    Key::Leave => left.push(key),
-                    Key::Stop => stop.push(key),
+                    Key::Leave => self.left.push(path.join(".")),
+                    Key::Stop => self.stop.push(path.join(".")),
                 },
             }
         }
         to
     }
-    let (mut left, mut stop) = (Vec::new(), Vec::new());
-    let mut to = match serde_json::from_str(text) {
-        Ok(Value::Object(from)) => walk("", &from, &mut left, &mut stop),
-        _ => {
-            stop.push(format!("anything of {FILE}, which isn't valid JSON"));
+}
+
+/// What of the person's settings (or why they can't be read) a worktree gets, and what the person
+/// should know. `remotes` are the repository's.
+fn reduced(from: Result<&str, &str>, own_rules: bool, remotes: &[&str]) -> (Map<String, Value>, Vec<String>) {
+    let mut w = Walk { remotes, left: vec![], stop: vec![] };
+    let mut to = match from.map(serde_json::from_str) {
+        Ok(Ok(Value::Object(from))) => w.object(&[], &from),
+        bad => {
+            let why = bad.err().unwrap_or("isn't valid JSON");
+            w.stop.push(format!("anything of your {FILE}, which {why}"));
             Map::new()
         }
     };
     if own_rules {
-        stop.push(format!("your own rules in {RULES}"));
+        w.stop.push(format!("your own rules in {RULES}"));
     }
     let mut notes = Vec::new();
     if !to.is_empty() {
         notes.push("your settings for Entire that hold publishing back apply here too".to_string());
     }
-    if !left.is_empty() {
-        notes.push(format!("your other settings for Entire stay in the main checkout: {}", left.join(", ")));
+    if !w.left.is_empty() {
+        notes.push(format!("your other settings for Entire stay in the main checkout: {}", w.left.join(", ")));
     }
-    if !stop.is_empty() {
+    if !w.stop.is_empty() {
         let o = to.entry("strategy_options").or_insert_with(|| json!({}));
         o["push_sessions"] = false.into();
         notes.push(format!(
             "Entire doesn't push sessions from this worktree, because it doesn't have {}. To push them anyway, remove `push_sessions` from its {FILE}",
-            stop.join(", ")
+            w.stop.join(", ")
         ));
     }
     (to, notes)
 }
 
-/// Whether the main checkout has redaction rules the worktree doesn't.
-fn has_own_rules(main: &Path, path: &Path) -> bool {
-    let mut dirs = vec![main.join(RULES)];
-    while let Some(d) = dirs.pop() {
-        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-            let p = e.path();
-            if p.is_dir() && !p.is_symlink() {
-                dirs.push(p);
-            } else if p.strip_prefix(main).is_ok_and(|rel| !path.join(rel).exists()) {
-                return true;
-            }
+/// The person's file in the main checkout: `None` without one, and why when it can't be read.
+/// Entire follows no link here either.
+fn read(file: &Path) -> Option<Result<String, &'static str>> {
+    match file.symlink_metadata() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Ok(m) if m.is_file() => {
+            let text = std::fs::read(file).map_err(|_| "can't be read");
+            Some(text.and_then(|t| String::from_utf8(t).map_err(|_| "isn't UTF-8 text")))
         }
+        _ => Some(Err("isn't a file that can be read")),
     }
-    false
 }
 
-/// Give the worktree at `path` the person's choices, if it has none of its own. Returns notes.
-pub(super) fn carry(repo: &Repo, path: &Path) -> Vec<String> {
-    let (from, to) = (repo.main.join(FILE), path.join(FILE));
+/// Give the worktree at `path` the person's choices, if it has none of its own. Returns notes. An
+/// error when it couldn't: what is pushed from there then follows the committed settings.
+pub(super) fn carry(repo: &Repo, path: &Path) -> Result<Vec<String>> {
+    let to = path.join(FILE);
     if to.symlink_metadata().is_ok() {
-        return vec![];
+        return Ok(vec![]);
     }
-    let text = match std::fs::read(&from) {
-        Ok(t) => String::from_utf8_lossy(&t).into_owned(),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return vec![],
-        Err(_) => String::new(),
+    let listed = |args: &[&str]| git::read(&repo.main, args).is_some_and(|f| !f.trim().is_empty());
+    // Rules git doesn't track, or that the person changed.
+    let own_rules = repo.main.join(RULES).symlink_metadata().is_ok() && listed(&["ls-files", "-o", "-m", "--", RULES]);
+    let text = match read(&repo.main.join(FILE)) {
+        None if !own_rules => return Ok(vec![]),
+        None => Ok("{}".to_string()),
+        // Entire ignores a file that git tracks.
+        Some(_) if listed(&["ls-files", "--", FILE]) => Ok("{}".to_string()),
+        Some(t) => t,
     };
-    // Entire ignores a file that git tracks.
-    if git::read_trimmed(&repo.main, &["ls-files", "--", FILE]).is_some_and(|f| !f.is_empty()) {
-        return vec![];
+    let remotes = git::read(&repo.main, &["remote"]).unwrap_or_default();
+    let remotes: Vec<&str> = remotes.lines().collect();
+    let (settings, notes) = reduced(text.as_deref().map_err(|e| *e), own_rules, &remotes);
+    if !settings.is_empty() {
+        write(repo, path, &settings).map_err(|e| {
+            anyhow::anyhow!(
+                "the worktree at {} doesn't have your settings for Entire ({e}), so a push from it can publish agents' sessions. Before you push, run `entire configure --local --skip-push-sessions` there, or fix this and run `gm worktree setup`",
+                path.display()
+            )
+        })?;
     }
-    let (settings, mut notes) = reduced(&text, has_own_rules(&repo.main, path));
-    if settings.is_empty() {
-        return notes;
-    }
-    if let Err(e) = write(repo, path, &to, &settings) {
-        notes = vec![format!(
-            "your settings for Entire couldn't be copied ({e}): run `entire configure --local --skip-push-sessions` here before you push, or it publishes sessions as the committed settings say"
-        )];
-    }
-    notes
+    Ok(notes)
 }
 
-fn write(repo: &Repo, path: &Path, to: &Path, settings: &Map<String, Value>) -> std::io::Result<()> {
+fn write(repo: &Repo, path: &Path, settings: &Map<String, Value>) -> Result<()> {
     let dir = path.join(".entire");
-    std::fs::create_dir_all(&dir)?;
-    if dir.symlink_metadata()?.is_symlink() {
-        return Err(std::io::Error::other(".entire is a link"));
-    }
+    ensure!(!dir.is_symlink(), ".entire is a link");
     // So that nobody commits it: Entire's own .gitignore usually names it.
-    if git::read(path, &["check-ignore", "-q", "--", FILE]).is_none() {
+    let ignored = || git::run(path, &["check-ignore", "-q", "--", FILE]).is_ok();
+    if !ignored() {
         image::exclude(&repo.common, "# gittem: a person's settings for Entire", &[FILE]);
+        ensure!(ignored(), "git doesn't ignore {FILE}");
     }
-    let mut f = std::fs::File::options().write(true).create_new(true).open(to)?;
-    f.write_all(serde_json::to_string_pretty(settings)?.as_bytes())?;
-    f.write_all(b"\n")
+    let text = serde_json::to_string_pretty(settings)? + "\n";
+    Ok(crate::files::write_private(&path.join(FILE), text.as_bytes())?)
 }
 
 #[cfg(test)]
@@ -248,6 +274,30 @@ mod tests {
                 off,
                 &["doesn't have strategy_options.checkpoint_remote"],
             ),
+            // A remote this repository doesn't have: another name, or something that isn't one.
+            (
+                r#"{"strategy_options": {"checkpoint_push_remote": "k-123"}}"#,
+                off,
+                &["doesn't have strategy_options.checkpoint_push_remote"],
+            ),
+            // No summary by a model either, and the provider a committed model needs.
+            (
+                r#"{"strategy_options": {"push_sessions": false, "summarize": {"enabled": false, "model": "m"}},
+                    "summary_generation": {"provider": "codex"}, "commit_linking": "prompt"}"#,
+                r#"{"strategy_options": {"push_sessions": false, "summarize": {"enabled": false}},
+                    "summary_generation": {"provider": "codex"}, "commit_linking": "prompt"}"#,
+                &["apply here too", "main checkout: strategy_options.summarize.model"],
+            ),
+            // Entire takes these in any letter case, and refuses a whole file for a key it doesn't know.
+            (r#"{"Overlap_Check": false}"#, r#"{"overlap_check": false}"#, &["apply here too"]),
+            (
+                r#"{"redaction.pii.enabled": true, "strategy_options.push_sessions": false, "redaction": {"pii.enabled": true}}"#,
+                off,
+                &[
+                    "main checkout: redaction.pii.enabled, strategy_options.push_sessions",
+                    "doesn't have redaction.pii.enabled",
+                ],
+            ),
             (r#"{"checkpoints": {"primary": {"type": "other"}}}"#, off, &["doesn't have checkpoints"]),
             // Redaction: what hides more is kept, and nothing goes out when a filter isn't.
             (
@@ -269,7 +319,7 @@ mod tests {
             ("{}", "{}", &[]),
         ];
         for (from, want, said) in cases {
-            let (to, notes) = reduced(from, false);
+            let (to, notes) = reduced(Ok(from), false, &["origin", "private"]);
             assert_eq!(Value::Object(to), serde_json::from_str::<Value>(want).unwrap(), "{from}");
             assert_eq!(notes.len(), said.len(), "{from}: {notes:?}");
             for (n, w) in notes.iter().zip(*said) {
@@ -277,8 +327,12 @@ mod tests {
                 assert!(!n.contains("k-123") && !n.contains("ACME"), "a value in a note: {n}");
             }
         }
-        let (to, notes) = reduced("{}", true);
-        assert_eq!(Value::Object(to), serde_json::from_str::<Value>(off).unwrap());
-        assert!(notes[0].contains("your own rules"), "{notes:?}");
+        for (from, rules, said) in
+            [(Ok("{}"), true, "your own rules"), (Err("can't be read"), false, "which can't be read")]
+        {
+            let (to, notes) = reduced(from, rules, &[]);
+            assert_eq!(Value::Object(to), serde_json::from_str::<Value>(off).unwrap());
+            assert!(notes[0].contains(said), "{notes:?}");
+        }
     }
 }
