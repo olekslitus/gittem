@@ -44,6 +44,23 @@ python3 scripts/site/build.py /tmp/site && python3 -m http.server -d /tmp/site 8
 
 Links between pages are relative `.md` links, so they work on GitHub too. Pages outside the sidebar (`spec/`, `demo/`, `VISION.md`) link to GitHub from the site.
 
+### Desktop app
+
+[`desktop/`](desktop) is an Electron window around the GUI, with `gm` in it:
+
+```sh
+cd desktop && pnpm install
+pnpm start                        # the app, with ../target/release/gm
+pnpm test                         # its logic, without Electron
+pnpm dist                         # an installer for this machine, in dist/
+pnpm smoke --open dist/mac-arm64/gittem.app      # macOS: start it as Finder does, and check what it shows
+pnpm smoke -- dist/linux-unpacked/gittem-desktop # the same on Linux
+```
+
+`pnpm smoke` uses a data folder, a repository and a port of its own, so it leaves your hub alone; it opens windows for about a minute. All icons come from `brand/icon.svg` and `brand/glyph.svg` (the menu bar): change those, run `pnpm icons` and commit the pictures it writes.
+
+A macOS app built this way is signed by nobody, and its file name says `UNSIGNED`. It runs on the Mac that built it; elsewhere macOS refuses to open it.
+
 ### Other repositories
 
 A feature that works on gittem's own repository may not work on others. [`bench/features/`](bench/features/README.md) runs the newer features on 17 pinned open-source repositories in 11 languages, without running their code. Add a check there with a new feature, and run it before calling the feature done:
@@ -125,7 +142,10 @@ Types are those of Keep a Changelog: `added`, `changed`, `deprecated`, `removed`
 |---|---|
 | Web GUI | `pnpm lint`, Prettier, `pnpm build` (which type-checks with `tsc -b`) |
 | gm (Linux, macOS) | `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` (Linux), `cargo test` |
+| Desktop app | the tests in `desktop/test/` |
 | gittem checks | `gm check` on the change (enforced rules and commit messages), the pull request title, the docs (`scripts/site/build.py --check`), `gm changelog check` |
+
+[`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) runs when a change touches `desktop/`. It builds `gm` and the [desktop app](#desktop-app)'s installers for each platform, then installs, starts and removes each one on its own system.
 
 The Rust toolchain is pinned in [rust-toolchain.toml](rust-toolchain.toml), which rustup reads here and in CI, so everyone builds with the same compiler and a new clippy release can't fail CI by surprise. Raise it in its own commit.
 

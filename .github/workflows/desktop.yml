@@ -1,0 +1,96 @@
+# The desktop app, when a change touches it: gm built for each platform, the installers made with
+# it, and each one installed, started and removed on its own system. Nothing here is signed or
+# published; the files are kept for some days for trying out.
+name: Desktop app
+
+on:
+  pull_request:
+    paths: &paths
+      - desktop/**
+      - LICENSE
+      - .github/workflows/desktop.yml
+      - .github/workflows/desktop-installers.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  web:
+    name: Web GUI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 3
+          if-no-files-found: error
+
+  gm:
+    name: gm for ${{ matrix.platform }}
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        # As in release.yml: the oldest Ubuntu, so that gm needs the oldest glibc.
+        include:
+          - { platform: linux-x86_64, target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { platform: linux-arm64, target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { platform: macos-arm64, target: aarch64-apple-darwin, os: macos-latest }
+          - { platform: macos-x86_64, target: x86_64-apple-darwin, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+      - name: Rust (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      - run: cargo build --release --locked --target "$TARGET" --bin gm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gm-${{ matrix.platform }}
+          path: target/${{ matrix.target }}/release/gm
+          retention-days: 3
+          if-no-files-found: error
+
+  installers:
+    name: Installers
+    needs: gm
+    uses: ./.github/workflows/desktop-installers.yml
