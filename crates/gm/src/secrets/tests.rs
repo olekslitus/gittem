@@ -460,11 +460,29 @@ fn a_command_is_shown_as_typed() {
 /// Agents are refused a policy with a key gm doesn't know; people keep it, with a warning.
 #[test]
 fn a_misspelt_section_stops_agents_only() {
-    let text = "stages: [development]\nagent:\n  deny: ['PAY_*']\nversion: 1\n";
+    let text = "stages: [development]\nagent:\n  deny: ['PAY_*']\nversion: 2\n";
     assert!(Policy::parse(text).is_ok());
     let why = Policy::parse_for_agents(text).unwrap_err().to_string();
     assert!(why.contains("`agent`, which gm doesn't know, did you mean `agents`?"), "{why}");
     assert!(why.contains("the key `version`, which gm doesn't know") && why.matches("did you mean").count() == 1);
+    // gm's other old files begin with this; with another unknown key beside it, agents are refused.
+    assert!(Policy::parse_for_agents("version: 1\nstages: [development]\n").is_ok());
+    let refused = [
+        "version: 1\nagent: {}\n",
+        "version: '1'\n",
+        "version: 1.0\n",
+        "version: !later 1\n",
+        "!later version: 1\n",
+        "Version: 1\n",
+        "versions: 1\n",
+        "version: 1\nversion: 1\n",
+        "agent: {}\nagent: {}\n",
+        "!later agents: {}\n",
+        "!later\nversion: 1\n",
+    ];
+    for refused in refused {
+        assert!(Policy::parse_for_agents(refused).is_err(), "{refused}");
+    }
     assert_eq!(Policy::unknown_keys("\"a\\u202e\": 1").len(), 1);
     assert!(!Policy::unknown_keys("\"a\\u202e\": 1")[0].contains('\u{202e}'));
     // Every key the reference lists is known.

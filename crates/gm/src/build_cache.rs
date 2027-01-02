@@ -288,10 +288,9 @@ fn wrapper(tool: Tool, bin: &Path, dir: &Path) -> std::io::Result<PathBuf> {
     let parent = at.parent().unwrap_or(dir);
     make_private(parent)?;
     // Written aside and renamed, for a build that is starting it now.
-    let tmp = parent.join(format!("{}.{}", tool.name(), std::process::id()));
-    std::fs::write(&tmp, text)?;
-    std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
-    std::fs::rename(&tmp, &at)?;
+    let tmp = parent.join(format!("{}.{}", tool.name(), uuid::Uuid::new_v4().simple()));
+    crate::files::write_program(&tmp, &text)?;
+    std::fs::rename(&tmp, &at).inspect_err(|_| drop(std::fs::remove_file(&tmp)))?;
     Ok(at)
 }
 

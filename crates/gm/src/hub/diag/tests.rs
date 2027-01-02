@@ -29,9 +29,8 @@ impl World {
         write("pyproject.toml", "[project]\nname = 'shop'\n");
         write(".gitignore", ".venv/\nslow\n");
         write("src/cart.py", "a = 1\n");
-        write(".venv/bin/mypy", &CHECKER.replace("LOG", &dir.join("log").to_string_lossy()));
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(wt.join(".venv/bin/mypy"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let checker = CHECKER.replace("LOG", &dir.join("log").to_string_lossy());
+        crate::files::write_program(&wt.join(".venv/bin/mypy"), &checker).unwrap();
         for args in [
             &["init", "-q", "-b", "main"][..],
             &["add", "-A"],
@@ -170,10 +169,8 @@ fn a_config_that_only_refers_to_others_has_them_checked() {
     w.write("tsconfig.app.json", "{}");
     w.write("tsconfig.node.json", "{}");
     w.write("src/cart.ts", "let a = 1\n");
-    w.write("node_modules/.bin/tsc", &TSC.replace("LOG", &w.dir.join("tsc").to_string_lossy()));
-    use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::Permissions::from_mode(0o755);
-    std::fs::set_permissions(w.wt.join("node_modules/.bin/tsc"), mode).unwrap();
+    let tsc = TSC.replace("LOG", &w.dir.join("tsc").to_string_lossy());
+    crate::files::write_program(&w.wt.join("node_modules/.bin/tsc"), &tsc).unwrap();
     for args in [
         &["add", "-A"][..],
         &["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "ts"],

@@ -246,6 +246,13 @@ pub fn yaml<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
     })
 }
 
+/// Whether this is the `version: 1` with which gm's files of before gittem.toml begin. Any other
+/// value may be for a gm that knows more.
+pub fn is_first_version(k: &Value, v: &Value) -> bool {
+    // Without `as_str` and `as_u64`, which pass over a tag.
+    matches!(k, Value::String(k) if k == "version") && matches!(v, Value::Number(n) if n.as_u64() == Some(1))
+}
+
 fn made(m: &Mapping) -> String {
     format!("{MADE}{}", serde_yaml_ng::to_string(m).unwrap_or_default())
 }
