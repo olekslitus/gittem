@@ -902,7 +902,7 @@ Watches are kept in `hub-watches.json` and expire after `hours` (default 24, max
 - 2 if it was a failure (CI failed, changes requested, a conflict)
 - 124 on `--timeout`
 
-It survives hub restarts, and what happened while the hub was down fires once it is back. Run it as a background command and the agent is resumed when it exits. A pull request that already merged fires at once. GitHub's events come from polling, so they can arrive up to about 30 seconds late.
+It survives hub restarts, and what happened while the hub was down fires once it is back. Run it as a background command and the agent is resumed when it exits. For a pull request that already merged, it returns at once. The hub asks GitHub about every 30 seconds for watched projects, so an event can take longer than that to arrive.
 
 ## Inbox (`/api/inbox`)
 

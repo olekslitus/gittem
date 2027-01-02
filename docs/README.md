@@ -48,17 +48,18 @@ Everything is one binary, `gm` (also installed as `gittem`):
 | Nodes | [`gm node`](reference/cli.md#gm-node) | Machines that run jobs for the hub: your laptop, a desktop that's always on, cloud containers. |
 | GUI | `http://127.0.0.1:7420` | Pages for work in flight, the codebase, health and machines. The macOS desktop app opens the same GUI. |
 
-gittem has no account and no server of its own: the hub and its index stay on your machine. It calls out only to:
+gittem needs no account and has no server of its own. You run the hub, and it keeps its index on your machine. Depending on what you use, gittem contacts:
 
 - GitHub, with your own sign-in or a GitHub App you connect;
-- your git remote: while the hub runs, it fetches the main branches every 5 minutes, and `GITTEM_FETCH=off` stops that;
-- deps.dev, OSV, npm and PyPI, with the names and versions of the packages in your dependency files, to look up versions, licenses and vulnerabilities. Packages from a private registry are left out where the file says so; otherwise a private name can be among them. `GITTEM_OFFLINE=1` stops all of it;
+- your git remote: by default, the hub fetches the default branch, `main`, `master`, `develop`, `dev` and `staging` about every 5 minutes. `GITTEM_FETCH=off` stops that, and [`[branches]`](reference/config.md#branches) changes it;
+- deps.dev, OSV, npm and PyPI, with the names and versions of your dependencies, to look up versions, licenses and vulnerabilities. It leaves out packages it recognizes as private, but some private names can be among them, such as those in Go, NuGet and pinned Python requirements files. `GITTEM_OFFLINE=1` stops all of it;
 - toolchain installers and your project's package registries, when `gm up` installs something you're missing; `--no-install` stops that;
-- AWS Secrets Manager, when `gm secrets sync` or `gm up` runs in a project that keeps its secrets there;
-- the hubs of teammates you pair with: [what is shared](guide/team.md);
-- machines you connect to run jobs: a job gets [a copy of the project](guide/system.md#where-jobs-run), unless the machine has its own checkout.
+- AWS, in a project that keeps its secrets there: when you sync them, and when `gm up` runs without `--no-install`;
+- the services and databases that commands reach through gittem's [secrets proxies](guide/secrets.md);
+- the hubs of teammates you pair with, which can get names, signatures and doc comments from your code: [what is shared](guide/team.md#security);
+- machines you connect to run jobs: a job can get [a copy of the project](guide/system.md#where-jobs-run).
 
-What gittem tells your agent, code included, becomes part of what the agent sends to its own model provider.
+Commands, agents and [extensions](guide/extensions.md) that gittem starts make connections of their own. Your agent may send what gittem tells it, code included, to its model provider.
 
 ## For agents reading this
 
