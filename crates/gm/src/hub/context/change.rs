@@ -166,11 +166,14 @@ pub(super) fn verdict(c: &Checkout, wait: Duration) -> Vec<Item> {
 /// A checker the project uses that gave no answer on the change: without a word, that reads as
 /// no errors.
 fn unanswered(hub: &Hub, root: &Path, edited: &HashMap<PathBuf, u64>) -> Option<Item> {
-    if checkable(root, edited).is_empty() || !diag::auto_enabled(root) {
+    let last_edit = checkable(root, edited).iter().map(|x| x.1).max()?;
+    let st = hub.diag.get(root)?;
+    // A check from before the last edits says nothing about them.
+    if !diag::auto_enabled(root) || st.stale || st.error.is_some() || started(&st) < last_edit {
         return None;
     }
-    let report = hub.diag.get(root)?.report?;
-    let places: Vec<String> = report.runs.iter().filter(|r| r.unanswered()).map(|r| r.place()).collect();
+    let places: Vec<String> =
+        st.report.iter().flat_map(|r| &r.runs).filter(|r| r.unanswered()).map(|r| r.place()).collect();
     (!places.is_empty()).then(|| Item {
         key: format!("unanswered:{}", root.display()),
         kind: "diagnostics",
@@ -515,14 +518,16 @@ mod tests {
             detail: None,
             suggested,
         };
-        let said = |runs, file: &str| {
+        let ask = |runs, file: &str, edited_ago: u64| {
             let report = Some(crate::diagnostics::Report { runs, ..Default::default() });
-            hub.diag.set(&root, WtState { at: now_ms(), report, ..Default::default() }, None, Duration::ZERO);
-            unanswered(&hub, &root, &[(root.join(file), now_ms() - 1_000)].into()).map(|i| i.text)
+            hub.diag.set(&root, WtState { at: now_ms() - 500, report, ..Default::default() }, None, Duration::ZERO);
+            unanswered(&hub, &root, &[(root.join(file), now_ms() - edited_ago)].into()).map(|i| i.text)
         };
+        let said = |runs, file: &str| ask(runs, file, 1_000);
         let failed = || vec![run("ruff", "ran", false), run("ty", "failed", false)];
         assert!(said(failed(), "src/a.py").is_some_and(|t| t.contains(": ty in . failed")));
         assert!(said(failed(), "README.md").is_none(), "no checker reads it");
+        assert!(ask(failed(), "src/a.py", 100).is_none(), "that check is from before the edit");
         assert!(said(vec![run("ruff", "ran", false), run("ty", "missing", true)], "src/a.py").is_none());
     }
 }

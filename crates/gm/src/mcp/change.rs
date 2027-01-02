@@ -368,8 +368,10 @@ pub(super) fn add_types(v: &mut Value, d: &Value) {
     }
     let Some(new) = d["report"]["new"].as_array() else { return };
     let new = new.iter().filter(|x| x["severity"] == "error").count();
-    let runs: Vec<ToolRun> = serde_json::from_value(d["report"]["runs"].clone()).unwrap_or_default();
-    let unanswered: Vec<String> = runs
+    let runs = serde_json::from_value::<Vec<ToolRun>>(d["report"]["runs"].clone());
+    let unreadable = runs.is_err().then(|| "what the checkers answered can't be read".to_string());
+    let mut unanswered: Vec<String> = runs
+        .unwrap_or_default()
         .iter()
         .filter(|r| r.unanswered())
         .map(|r| {
@@ -377,6 +379,7 @@ pub(super) fn add_types(v: &mut Value, d: &Value) {
             format!("{} {}{}{}", r.place(), r.status, if why.is_empty() { "" } else { ": " }, short(why.trim(), 200))
         })
         .collect();
+    unanswered.extend(unreadable);
     if new > 0 || unanswered.is_empty() {
         v["type_and_lint_errors"] = json!(new);
     }
@@ -515,6 +518,10 @@ mod tests {
         let v = with(vec![run("oxlint", "ran"), run("tsc", "failed")], json!([{ "severity": "error" }]));
         assert_eq!((&v["ok"], &v["type_and_lint_errors"]), (&json!(false), &json!(1)));
         assert!(v["types_not_checked"].is_string(), "{v}");
+        // One answer that can't be read doesn't hide the others.
+        let v = with(vec![run("tsc", "failed"), json!({ "tool": "oxlint" })], json!([]));
+        assert!(v["ok"].is_null() && v["type_and_lint_errors"].is_null(), "{v}");
+        assert!(v["types_not_checked"].as_str().unwrap().contains("can't be read"), "{v}");
         // One that only gittem suggests isn't the project's.
         let mut suggested = run("ty", "missing");
         suggested["suggested"] = json!(true);
