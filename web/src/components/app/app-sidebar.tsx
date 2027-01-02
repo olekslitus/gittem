@@ -71,7 +71,7 @@ function SidebarTop() {
             className="flex min-w-0 items-center rounded-md outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             aria-label="gittem home"
           >
-            <Logo size={24} className="self-center" />
+            <Logo decorative className="self-center" />
           </Link>
           <Pressable
             onClick={toggleSidebar}

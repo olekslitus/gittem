@@ -25,6 +25,7 @@ Black, white and grey, a touch warm. There is no accent colour: emphasis comes f
 | `--lang-*` | A programming language, at low chroma |
 
 - Text has a contrast of at least 4.5 to 1 in both themes, `muted-foreground` included. Don't make text fainter with an opacity.
+- A state's tint is its colour at 10%, and 15% on hover. More than that, and its text no longer reaches the contrast.
 - No literal colours and no palette classes such as `text-red-600`: a token, or a new token. `gm check` refuses the rest.
 
 ## 3. Type
@@ -47,13 +48,14 @@ Corners get smaller from the outside in, so that a thing inside another follows 
 
 | | Radius |
 |---|---|
-| The panel a page sits in, dialogs | 16 px |
+| The panel a page sits in | 16 px |
+| Dialogs (`rounded-2xl`) | 18 px |
 | Cards and lists (`rounded-xl`) | 14 px |
 | Buttons, fields, tabs (`rounded-lg`) | 10 px, and 8 px for the small ones |
 | Rows in a menu (`rounded-md`), badges (`rounded-sm`) | 8 and 6 px |
 | Dots, avatars, switches | round |
 
-- **Lines** are 1 px in `--border`. A card has a line, and a shadow you hardly see. Nothing has a line, a fill and a shadow at once.
+- **Lines** are 1 px in `--border`. A card has a line, and a shadow you hardly see. What lies inside a card has neither: it gets a fill, or a line, not both.
 - **Height** has three steps: on the page (`shadow-card`), the panel (`shadow-panel`), and what opens over both (`shadow-pop`).
 - No box in a box. Inside a card, a line or a space separates.
 
@@ -83,19 +85,21 @@ Lucide, 16 px in rows and buttons, 12 px in badges, in the colour of the text be
 
 - 120 ms, ease-out, for colour and small moves. Dialogs and menus take 100 ms.
 - Nothing moves on its own, except what shows that something runs.
-- `prefers-reduced-motion` ends all of it.
+- `prefers-reduced-motion` ends all of it, except spinners: they turn slowly, because a still one looks stuck.
 
 ## 9. Focus and keys
 
 - Focus is a 3 px ring in `--ring`, on everything you can reach with Tab. In a list it is drawn inside the row.
 - Hover lightens or darkens the fill. Press goes one step further. Neither moves what is around it.
-- Lists take the arrow keys, or `j` and `k`. Escape closes what is on top and gives the focus back.
+- Tab reaches every row of a list. Where people work through a list, as in the inbox, `j` and `k` move too. Escape closes what is on top and gives the focus back.
 
 ## 10. The logo
 
 Two halves of work around one hub, with a gap that never closes: agents beside each other, and gittem in the middle. The files are listed in [README.md](README.md).
 
-**The space grows as the mark shrinks, and in white.** Small gaps fill in, and light shapes look larger than dark ones, so one drawing can't look the same everywhere. There are four sizes, each in black and in white:
+The name is set in Open Runde Bold. Use it for the logo only; everything else is Geist.
+
+**The space grows as the logo shrinks, and in white.** Small gaps fill in, and light shapes look larger than dark ones, so one drawing can't look the same everywhere. This goes for the gaps in the mark, the space between the letters, and the space between the two. There are four sizes, each in black and in white:
 
 | Drawing | The mark is |
 |---|---|

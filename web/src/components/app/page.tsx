@@ -80,7 +80,8 @@ export function SectionTitle({
   )
 }
 
-/** A page's numbers, as one strip. Its children are `Stat`s. */
+/** A page's numbers, as one strip. Its children are `Stat`s. Give it `lg:grid-cols-` with their number:
+ * below that width they stand in two columns. */
 export function Stats({
   children,
   className,

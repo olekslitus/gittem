@@ -165,7 +165,7 @@ function MobileBar({ onOpenPalette }: { onOpenPalette: () => void }) {
     <header className="flex h-11 shrink-0 items-center gap-2 pb-2 md:hidden">
       <SidebarTrigger aria-label="Open menu" className="size-9" />
       <Link to="/" aria-label="gittem home" className="flex items-center">
-        <Logo size={24} />
+        <Logo decorative />
       </Link>
       <Button
         size="icon"

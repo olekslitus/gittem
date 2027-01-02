@@ -12,7 +12,7 @@ function page({ title, text, details, actions = [] }) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <meta name="color-scheme" content="dark"><style>
 body{margin:0;height:100vh;display:grid;place-items:center;font:13px/1.55 -apple-system,system-ui,sans-serif;background:transparent;color:#f0f0ee;-webkit-app-region:drag;user-select:none;cursor:default}
-main{box-sizing:border-box;width:min(520px,90vw);padding:28px;border-radius:16px;background:#161615;border:1px solid #ffffff14}
+main{box-sizing:border-box;width:min(540px,90vw);padding:28px;border-radius:16px;background:#161615;border:1px solid #ffffff14}
 h1{font-size:16px;font-weight:600;letter-spacing:-.01em;margin:0 0 6px}p{margin:0;color:#b0b0ac;user-select:text;overflow-wrap:anywhere}
 pre{display:flex;flex-direction:column-reverse;margin:16px 0 0;padding:10px 12px;max-height:180px;overflow:auto;border-radius:10px;background:#0d0d0c;color:#b0b0ac;font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-app-region:no-drag}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
