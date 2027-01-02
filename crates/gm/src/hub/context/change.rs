@@ -157,8 +157,29 @@ pub(super) fn verdict(c: &Checkout, wait: Duration) -> Vec<Item> {
             text: "The type check of your last edits isn't finished, so errors in them aren't known yet. New ones are said at your next step; `check_changes` waits for them.".into(),
             reason: why,
         });
+    } else {
+        items.extend(unanswered(&c.hub, &c.root, &c.edited));
     }
     items
+}
+
+/// A checker the project uses that gave no answer on the change: without a word, that reads as
+/// no errors.
+fn unanswered(hub: &Hub, root: &Path, edited: &HashMap<PathBuf, u64>) -> Option<Item> {
+    if checkable(root, edited).is_empty() || !diag::auto_enabled(root) {
+        return None;
+    }
+    let report = hub.diag.get(root)?.report?;
+    let places: Vec<String> = report.runs.iter().filter(|r| r.unanswered()).map(|r| r.place()).collect();
+    (!places.is_empty()).then(|| Item {
+        key: format!("unanswered:{}", root.display()),
+        kind: "diagnostics",
+        text: format!(
+            "Your change isn't fully checked: {} failed or isn't installed, so type or lint errors can be missing. `gm diag` says why.",
+            places.join(", ")
+        ),
+        reason: "the project uses this checker, and it gave no answer on your change".into(),
+    })
 }
 
 /// Edits a checker would look at, as the checkout names them, with when they were made.
@@ -476,5 +497,32 @@ mod tests {
         hub.diag.set(&root, runs, Some(Duration::ZERO), Duration::ZERO);
         let (why, took) = ask("src/a.py", 100);
         assert!(why.is_some() && took >= Duration::from_millis(850) && took < Duration::from_secs(3), "{took:?}");
+    }
+
+    #[test]
+    fn says_which_checker_gave_no_answer() {
+        let hub = Hub::new("t".into(), "tok".into(), None);
+        let root = std::env::temp_dir().join(format!("gm-unanswered-{}", uuid::Uuid::new_v4()));
+        let run = |tool: &str, status: &str, suggested: bool| crate::diagnostics::ToolRun {
+            tool: tool.into(),
+            job: "typecheck".into(),
+            lang: "python".into(),
+            unit: String::new(),
+            status: status.into(),
+            ms: 1,
+            errors: 0,
+            warnings: 0,
+            detail: None,
+            suggested,
+        };
+        let said = |runs, file: &str| {
+            let report = Some(crate::diagnostics::Report { runs, ..Default::default() });
+            hub.diag.set(&root, WtState { at: now_ms(), report, ..Default::default() }, None, Duration::ZERO);
+            unanswered(&hub, &root, &[(root.join(file), now_ms() - 1_000)].into()).map(|i| i.text)
+        };
+        let failed = || vec![run("ruff", "ran", false), run("ty", "failed", false)];
+        assert!(said(failed(), "src/a.py").is_some_and(|t| t.contains(": ty in . failed")));
+        assert!(said(failed(), "README.md").is_none(), "no checker reads it");
+        assert!(said(vec![run("ruff", "ran", false), run("ty", "missing", true)], "src/a.py").is_none());
     }
 }

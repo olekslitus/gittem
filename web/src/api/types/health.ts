@@ -22,12 +22,14 @@ export interface DiagnosticsState {
       job: string
       lang: string
       unit: string
-      /** ran | missing | failed | skipped */
+      /** ran | warm | missing | failed | stopped | skipped */
       status: string
       ms: number
       errors: number
       warnings: number
       detail?: string
+      /** Only gittem suggests this tool: the project doesn't use it. */
+      suggested?: boolean
     }[]
     new: Diagnostic[]
     existing: number
