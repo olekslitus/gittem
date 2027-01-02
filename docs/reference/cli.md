@@ -84,7 +84,7 @@ gm up [PATH] [--yes] [--no-install] [--hub <URL>]
 3. **Toolchain.** Resolves the type checker, linter, formatter, test runner and coverage tool per language (see [`gm tools`](#gm-tools)) and records them as `[tools]` in `gittem.toml`, so teammates and agents use the same ones. A `[tools]` section already there is kept.
 4. **Language toolchains.** For each language the repository uses, the package manager or SDK it needs, if missing: uv (Python), pnpm and Node.js (the version from `.nvmrc`, `.node-version` or `engines.node`), the .NET SDK (the channel from `global.json` or the projects' target frameworks), rustup. With `--yes` they are installed with their official installers, for your user only. gm finds them in their standard folders (`~/.local/bin`, `~/.dotnet`, `~/.cargo/bin`, pnpm's home) even before your shell's `PATH` includes them.
 5. **Install.** Tools the project declares but hasn't installed are installed with the project's own command for that language (`uv sync`, `cd dashboard && pnpm install`, `dotnet restore`, `cargo fetch`). Nothing in the project's files changes. With `--yes`, tools the project doesn't have yet are added from gittem's defaults, one command per folder (`uv add --dev ty ruff pytest pytest-cov`). Commands run without a shell. `--no-install` skips this step.
-6. **Agents.** Adds the gittem MCP server to `.mcp.json` (read by Claude Code, Cursor and others), merging with the servers already there. No token is written: `gm mcp` reads it from `~/.gittem/hub.token`. In a project with secrets, it also offers [settings for Claude Code and Codex](../guide/secrets.md#what-gm-up-sets-in-your-agents), shown as a diff first; not with `--no-install`.
+6. **Agents.** Adds the gittem MCP server to `.mcp.json` (read by Claude Code and others; [Cursor's editor needs its own file](../guide/getting-started.md#3-connect-your-agent)), merging with the servers already there. No token is written: `gm mcp` reads it from `~/.gittem/hub.token`. In a project with secrets, it also offers [settings for Claude Code and Codex](../guide/secrets.md#what-gm-up-sets-in-your-agents), shown as a diff first; not with `--no-install`.
 7. **Warm-up.** Asks the hub to start the resident type checkers for this checkout, so an agent's first `diagnostics` call is fast.
 
 | Flag | Meaning |
@@ -103,7 +103,7 @@ $ gm up --yes
 ✓ python typecheck: ty
 ✓ python lint: ruff
 …
-✓ agents: gittem's MCP tools added to .mcp.json (Claude Code, Cursor and others read it)
+✓ agents: gittem's MCP tools added to .mcp.json (Claude Code and others read it)
 ✓ warming up: type checkers and the code index start in the background
 
 Ready in 1.4s.

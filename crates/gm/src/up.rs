@@ -142,9 +142,7 @@ pub async fn run(a: UpArgs) -> anyhow::Result<()> {
 
     // 4. Agents.
     match write_mcp(&root, &a.hub)? {
-        Some(f) => {
-            step(true, &format!("agents: gittem's MCP tools added to {f} (Claude Code, Cursor and others read it)"))
-        }
+        Some(f) => step(true, &format!("agents: gittem's MCP tools added to {f} (Claude Code and others read it)")),
         None => step(true, "agents: gittem's MCP tools already in .mcp.json"),
     }
     // This machine's folder stays out of a file that is committed.
