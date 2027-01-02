@@ -1,6 +1,6 @@
 # Conflicts before the merge
 
-Two agents in two worktrees can change the same lines without knowing it. gittem compares every worktree and open pull request, uncommitted edits included, and tells the agents while the change is still small.
+Two agents in two worktrees can change the same lines without knowing it. gittem compares work in progress across worktrees and open pull requests, uncommitted edits included, and tells the agents while the change is still small.
 
 ## Try it
 
@@ -98,4 +98,4 @@ The pair is on the Conflicts page under **Breaks**, with each side's change. Age
 
 **While the agent works:** after each edit, by an edit tool or a shell command, the agent is told when other work in flight changes the same file and whether it's the same lines. Before it stops, it's told when the branch it merges into moved and changed the same lines as its change, with the rebase command, so the conflict is resolved now, by the agent that made the change.
 
-**Limits:** conflicts are textual, from diffs. Breaks are found by name, for definitions written on one line: a removal that changes behavior without changing a name isn't detected. A PR is only compared if its branch has been fetched.
+**Limits:** conflicts are textual, from diffs. Breaks are found by name, for definitions written on one line: a removal that changes behavior without changing a name isn't detected. gittem checks local worktrees separately. For branches not checked out locally, it considers only the 100 most recently updated open pull requests, and only if their branch has been fetched. Those from forks are usually missing. The report doesn't list the ones it skipped.

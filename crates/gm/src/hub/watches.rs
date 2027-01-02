@@ -183,7 +183,13 @@ impl Watches {
         }
         inner.seq = inner.seq.max(now_ms());
         if let Some(f) = file.as_deref().map(passed_on) {
-            if super::handover::took_over()
+            // launchd starts the next hub without a word of the last: then the file's age tells.
+            let just_now = || {
+                f.metadata()
+                    .and_then(|m| m.modified())
+                    .is_ok_and(|t| t.elapsed().is_ok_and(|t| t < std::time::Duration::from_secs(120)))
+            };
+            if (super::handover::took_over() || just_now())
                 && let Ok(t) = std::fs::read_to_string(&f)
             {
                 inner.events = serde_json::from_str(&t).unwrap_or_default();
