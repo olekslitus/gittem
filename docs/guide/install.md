@@ -73,11 +73,13 @@ pnpm dist    # an installer for this machine, in desktop/dist/
 
 | System | File | Install |
 |---|---|---|
-| macOS 13 or later | `gittem-desktop-<version>-macos-<arm64 or x86_64>.dmg` | Open it and drag gittem to Applications |
-| Debian, Ubuntu 22.04 or later | `gittem-desktop-<version>-linux-<arm64 or x86_64>.deb` | `sudo apt install ./gittem-desktop-*.deb` |
+| macOS 13 or later | `gittem-desktop-<version>-macos-<arm64 or x86_64>-UNSIGNED.dmg` | Open it and drag gittem to Applications |
+| Debian 12, Ubuntu 22.04 or later | `gittem-desktop-<version>-linux-<arm64 or x86_64>.deb` | `sudo apt install ./gittem-desktop-*.deb` |
 | Other Linux desktops | `gittem-desktop-<version>-linux-<arm64 or x86_64>.AppImage` | `chmod +x` it and open it |
 
-On Ubuntu take the `.deb`. Since 24.04, Ubuntu gives Chromium's sandbox only to programs that were installed with permission for it, which the `.deb` has; an AppImage there runs without the sandbox around the page it shows.
+`UNSIGNED` means that Apple doesn't know who made the app. It runs on the Mac that built it; one that downloaded it warns, and may refuse to open it.
+
+On Ubuntu take the `.deb`. Chromium puts a sandbox around the page that the app shows, and since 24.04 Ubuntu allows that only to programs with permission for it, which the `.deb` brings. An AppImage on a system that doesn't allow it runs without the sandbox.
 
 The app uses the hub that already runs on `127.0.0.1:7420`, whatever its version, and leaves it running when you quit. If there is none, it asks for a repository the first time, starts `gm hub`, and joins this machine as a node. What the app started stops when you quit it. To keep a hub for your agents whether the app is open or not, run [`gm hub install`](#start-the-hub-at-login) once: the app then uses that one.
 
