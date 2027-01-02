@@ -1376,8 +1376,8 @@ Whether gittem helps: how agents' work went with it and without it, in numbers (
 | Command | What it does |
 |---|---|
 | `gm stats` | The comparison, and what gittem's context cost by week. An agent sees its own project's |
-| `gm stats on [--hold-back <PERCENT>]` | Count agents' work from now on, and what they still have files of. With `--hold-back`, the hooks stay silent for that share of agents, 50 at most. For people: it refuses to run for an agent |
-| `gm stats off` | Stop counting. What was counted stays |
+| `gm stats on [--hold-back <PERCENT>]` | Count agents' work from now on, and what they still have files of. With `--hold-back`, the hooks stay silent for that share of agents, 50 at most. Says what it counts, what it reads first and the share held back. For people: it refuses to run for an agent |
+| `gm stats off` | Stop counting, and say so. What was counted stays |
 
 | Flag | Meaning |
 |---|---|
