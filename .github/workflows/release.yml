@@ -1,6 +1,7 @@
 # A pushed version tag (v1.2.3) becomes a GitHub release: gm and gittem built for Linux and
 # macOS, a SHA-256 for each archive, and the version's CHANGELOG.md section as the notes.
 # Cut a release with `gm changelog release` (see CONTRIBUTING.md#releases), then push the tag.
+# Only a commit on main that passed CI is released, and a published version isn't replaced.
 name: Release
 
 on:
@@ -11,6 +12,10 @@ on:
       tag:
         description: An existing tag to build and publish again, e.g. v0.2.0
         required: true
+      replace:
+        description: Replace the files of a release that is already published
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,19 +26,36 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
+  REPLACE: ${{ inputs.replace || false }}
   CARGO_TERM_COLOR: always
 
 jobs:
   prepare:
     name: Check the tag
     runs-on: ubuntu-latest
+    # CI may still run: the commit and its tag are pushed together.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read # CI's result
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TAG }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Not published yet
+        run: |
+          # People may have pinned the checksums of a published file.
+          if [ "$REPLACE" != true ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG is published already. Cut a new version, or run this workflow with \`replace\`."
+            exit 1
+          fi
       - id: check
         run: |
           version=$(scripts/release/check-tag.sh "$TAG")
@@ -44,6 +66,8 @@ jobs:
           name: notes
           path: notes.md
           if-no-files-found: error
+      - name: On main, and CI passed
+        run: scripts/release/check-commit.sh
 
   web:
     name: Web GUI
@@ -106,8 +130,8 @@ jobs:
           rustup target add "$TARGET"
       - name: Build
         run: cargo build --release --locked --target "$TARGET" --bin gm --bin gittem
+      # The Intel Mac one too: macOS runs it under Rosetta.
       - name: Check the version it reports
-        if: (runner.arch == 'ARM64' && startsWith(matrix.target, 'aarch64')) || (runner.arch == 'X64' && startsWith(matrix.target, 'x86_64'))
         run: |
           out=$("target/$TARGET/release/gittem" --version)
           echo "$out"
@@ -145,6 +169,7 @@ jobs:
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
           if gh release view "$TAG" >/dev/null 2>&1; then
+            [ "$REPLACE" = true ] || { echo "::error::$TAG was published meanwhile"; exit 1; }
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --notes-file notes.md
           else

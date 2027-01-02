@@ -161,6 +161,6 @@ Versions follow [semantic versioning](https://semver.org); tags are `v<version>`
    git tag -a v0.2.0 -m "v0.2.0"
    git push origin HEAD v0.2.0
    ```
-3. The pushed tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml). It checks that the tag matches gm's version and has a CHANGELOG.md section, builds `gm` and `gittem` for Linux and macOS (x86_64 and arm64), and publishes a GitHub release with the archives, their SHA-256 sums and the version's section as notes.
+3. The pushed tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml). It checks that the tag matches gm's version and has a CHANGELOG.md section, that its commit is on `main`, and that CI passed there (it waits for a run that is still going). Then it builds `gm` and `gittem` for Linux and macOS (x86_64 and arm64), and publishes a GitHub release with the archives, their SHA-256 sums and the version's section as notes.
 
-`scripts/install.sh` installs the latest release. A failed release can be built again from the Actions tab (Release, Run workflow) with the same tag.
+`scripts/install.sh` installs the latest release. A failed release can be built again from the Actions tab (Release, Run workflow) with the same tag. A version that is published isn't replaced, because people may have pinned its checksums: fix the problem in a new version. To replace its files all the same, tick **Replace**.
