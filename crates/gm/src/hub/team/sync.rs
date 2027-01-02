@@ -16,11 +16,10 @@ const PULL_EVERY_MS: u64 = 3000;
 pub fn my_presence(hub: &Hub) -> Presence {
     let t = &hub.team;
     let share_paths = t.settings.lock().unwrap().share_paths;
-    let private: HashSet<String> = t.settings.lock().unwrap().private_repos.iter().cloned().collect();
     let mut work = Vec::new();
     for p in hub.projects() {
         let Some(repo) = t.repo_of(&p) else { continue };
-        if private.contains(&repo) {
+        if t.is_private(&repo) {
             continue;
         }
         let wts = hub.worktrees.lock().unwrap().get(&p.id).cloned().unwrap_or_default();

@@ -46,6 +46,16 @@ pub async fn signed(
     Ok(r)
 }
 
+/// The headers of a teammate's GET of `path` from the hub `to`.
+#[cfg(test)]
+pub fn headers_for_test(from: &super::Identity, to: &str, path: &str) -> axum::http::HeaderMap {
+    let (ts, nonce) = (now_ms(), uuid::Uuid::new_v4().simple().to_string());
+    let sig = from.sign(&request_bytes(to, "GET", path, ts, &nonce, b""));
+    let all = [("x-gittem-id", from.id.clone()), ("x-gittem-ts", ts.to_string()), ("x-gittem-nonce", nonce)];
+    let all = all.into_iter().chain([("x-gittem-sig", sig)]);
+    all.map(|(k, v)| (axum::http::HeaderName::from_static(k), v.parse().unwrap())).collect()
+}
+
 /// Checks a teammate's signed request; returns their id.
 pub fn check_signed(
     t: &Team,

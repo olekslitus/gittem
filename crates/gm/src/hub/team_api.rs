@@ -95,7 +95,8 @@ async fn nudge(State(hub): State<SharedHub>, method: Method, uri: Uri, headers: 
     Json(json!({ "ok": true })).into_response()
 }
 
-/// A repo's parse pack (`repo` = blake3 prefix of the repo id, as in the pack's file name).
+/// A repo's parse pack (`repo` = blake3 prefix of the repo id, as in the pack's file name), of a
+/// project this hub has now and shares. Any other is answered as one that doesn't exist.
 async fn parse_pack(
     State(hub): State<SharedHub>,
     method: Method,
@@ -109,10 +110,15 @@ async fn parse_pack(
     if repo.len() != 20 || !repo.bytes().all(|b| b.is_ascii_hexdigit()) {
         return err(StatusCode::BAD_REQUEST, "bad repo");
     }
-    let path = crate::sysdetect::gittem_dir().join("cache").join("parse").join(format!("{repo}.pack"));
-    match tokio::fs::read(&path).await {
-        Ok(b) => Response::builder().header("content-type", "application/octet-stream").body(Body::from(b)).unwrap(),
-        Err(_) => err(StatusCode::NOT_FOUND, "no parse cache for that repo"),
+    let shared = hub.projects().into_iter().filter_map(|p| hub.team.repo_of(&p)).filter(|r| !hub.team.is_private(r));
+    let path = shared.map(|r| crate::parse_cache::pack_file(&r)).find(|f| f.file_stem().is_some_and(|s| s == &*repo));
+    let pack = match path {
+        Some(f) => tokio::fs::read(&f).await.ok(),
+        None => None,
+    };
+    match pack {
+        Some(b) => Response::builder().header("content-type", "application/octet-stream").body(Body::from(b)).unwrap(),
+        None => err(StatusCode::NOT_FOUND, "no parse cache for that repo"),
     }
 }
 
@@ -426,5 +432,55 @@ async fn kv_put(State(hub): State<SharedHub>, Path(key): Path<String>, body: Byt
     match super::cache::ac_put(&hub, e) {
         Ok(_) => StatusCode::CREATED.into_response(),
         Err(x) => err(StatusCode::BAD_REQUEST, x),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hub::team::tests::peer;
+
+    /// Parse results go to teammates for the repositories this hub has now and shares.
+    #[tokio::test]
+    async fn parse_results_are_those_of_shared_projects() {
+        let t = std::env::temp_dir().join(format!("gm-team-packs-{}", uuid::Uuid::new_v4().simple()));
+        let hub = crate::hub::Hub::new("t".into(), "tok".into(), None);
+        let ann = team::Identity::for_test(71);
+        hub.team.peers.lock().unwrap().push(peer(&ann.id, "ann", None));
+        let mut files = vec![];
+        for name in ["open", "kept", "removed"] {
+            let dir = t.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            crate::git::run(&dir, &["init", "-q"]).unwrap();
+            crate::git::run(&dir, &["remote", "add", "origin", &format!("git@example.com:packs/{name}.git")]).unwrap();
+            hub.add_project(dir.to_str().unwrap(), Some(name.into()), false).unwrap();
+            let f = crate::parse_cache::pack_file(&format!("example.com/packs/{name}"));
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(&f, name).unwrap();
+            files.push(f);
+        }
+        let get = async |signer: &team::Identity, i: usize| {
+            let stem = files[i].file_stem().unwrap().to_str().unwrap().to_string();
+            let uri: Uri = format!("/team/parse/{stem}").parse().unwrap();
+            let headers = team::headers_for_test(signer, &hub.team.me.id, uri.path());
+            let r = parse_pack(State(hub.clone()), Method::GET, uri, headers, Path(stem)).await;
+            (r.status().as_u16(), axum::body::to_bytes(r.into_body(), 1000).await.unwrap())
+        };
+        hub.team.settings.lock().unwrap().private_repos.clear();
+        for (i, name) in ["open", "kept", "removed"].into_iter().enumerate() {
+            assert_eq!(get(&ann, i).await, (200, Bytes::from(name)));
+        }
+        assert_eq!(get(&team::Identity::for_test(72), 0).await.0, 401, "not a teammate");
+
+        hub.team.settings.lock().unwrap().private_repos = vec!["https://example.com/Packs/Kept.git".into()];
+        hub.remove_project("removed").unwrap();
+        assert_eq!(get(&ann, 0).await.0, 200);
+        // The same answer as when there is nothing.
+        std::fs::remove_file(&files[0]).unwrap();
+        let none = get(&ann, 0).await;
+        assert_eq!(none.0, 404);
+        assert_eq!((get(&ann, 1).await, get(&ann, 2).await), (none.clone(), none));
+        let _ = std::fs::remove_dir_all(&t);
+        files.iter().for_each(|f| _ = std::fs::remove_file(f));
     }
 }

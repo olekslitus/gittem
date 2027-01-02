@@ -11,6 +11,7 @@
   "scripts": {
     "prestart": "node scripts/brand-dev.js",
     "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
     "icons": "electron scripts/render-icons.js",
     "dist": "pnpm icons && cargo build --release --manifest-path ../Cargo.toml && electron-builder --mac --dir",
     "dist:dmg": "pnpm icons && cargo build --release --manifest-path ../Cargo.toml && electron-builder --mac dmg"
@@ -24,7 +25,8 @@
     },
     "files": [
       "src/**",
-      "assets/**"
+      "assets/**",
+      "build/icon.png"
     ],
     "extraResources": [
       {

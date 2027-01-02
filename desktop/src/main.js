@@ -1,44 +1,39 @@
 // gittem desktop: a native window for the hub GUI, plus this machine's hub and node.
 //
-// On launch it connects to a hub already running on this machine. If there is none,
-// it starts `gm hub` for a repository you pick and joins this machine as a node.
-// Processes it started are stopped when the app quits; a hub you started yourself is left alone.
+// On launch it connects to a hub already running on this machine. If there is none, it starts
+// `gm hub` for a repository you pick and joins this machine as a node. What it started stops when
+// the app quits; a hub you started yourself is left alone.
 
 const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, session } = require("electron");
-const { spawn } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
+const { Connection, STARTING } = require("./connection");
+const environment = require("./env");
+const pages = require("./pages");
 
-const PORT = Number(process.env.GITTEM_PORT || 7420);
+const MAC = process.platform === "darwin";
+const PORT = Number(process.env.GITTEM_PORT) || 7420;
 const HUB = `http://127.0.0.1:${PORT}`;
-const TOKEN_FILE = path.join(os.homedir(), ".gittem", "hub.token");
-const CONFIG_FILE = () => path.join(app.getPath("userData"), "config.json");
+/** One picture for the window, the dock and the Linux tray; `pnpm icons` makes it from brand/icon.svg. */
+const ICON = path.join(__dirname, "..", "build", "icon.png");
+
+// Tests run a separate instance with its own folder, so they don't collide with yours.
+if (process.env.GITTEM_USER_DATA) {
+  app.setPath("userData", process.env.GITTEM_USER_DATA);
+  app.setAppLogsPath(path.join(process.env.GITTEM_USER_DATA, "logs"));
+} else if (process.platform === "linux") {
+  // ~/.config/gittem is gm's: it has the person's gittem.toml.
+  app.setPath("userData", path.join(app.getPath("appData"), "gittem-desktop"));
+}
 
 /** @type {BrowserWindow | null} */
 let win = null;
 /** @type {Tray | null} */
 let tray = null;
-/** @type {import("node:child_process").ChildProcess[]} */
-const children = [];
-/** Set once the app starts quitting, so children that exit then aren't reported as failures. */
+/** Set once the app starts quitting. */
 let quitting = false;
-let state = { owned: false, repo: null, error: null };
 
-// ---------- config & paths ----------
-
-function loadConfig() {
-  try {
-    return JSON.parse(fs.readFileSync(CONFIG_FILE(), "utf8"));
-  } catch {
-    return {};
-  }
-}
-
-function saveConfig(cfg) {
-  fs.mkdirSync(path.dirname(CONFIG_FILE()), { recursive: true });
-  fs.writeFileSync(CONFIG_FILE(), JSON.stringify(cfg, null, 2));
-}
+// ---------- the hub ----------
 
 /** The gm binary: bundled in the app, the repo's release build in dev, or GITTEM_GM. */
 function gmPath() {
@@ -50,108 +45,70 @@ function gmPath() {
   return candidates.find((p) => fs.existsSync(p)) || "gm";
 }
 
-function readToken() {
-  if (process.env.GITTEM_TOKEN) return process.env.GITTEM_TOKEN.trim();
-  try {
-    return fs.readFileSync(TOKEN_FILE, "utf8").trim();
-  } catch {
-    return null;
+/** The environment for the hub and the node; asks the login shell once. */
+let childEnv = null;
+async function environmentForGm() {
+  if (!childEnv) {
+    // Started from a terminal (development), PATH is already the person's.
+    const fromShell = app.isPackaged ? await environment.shellPath() : null;
+    const PATH = environment.joinPaths(fromShell, process.env.PATH, environment.usualDirs());
+    childEnv = { ...process.env, PATH };
   }
+  return childEnv;
 }
 
-// ---------- hub lifecycle ----------
+const connection = new Connection({
+  port: PORT,
+  gm: gmPath(),
+  dir: app.getPath("userData"),
+  logs: app.getPath("logs"),
+  env: environmentForGm,
+  onShow: () => {
+    updateMenus();
+    load();
+  },
+  onError: (message) => dialog.showErrorBox("gittem couldn't add the repository", message),
+});
 
-/** "up" (hub answers and accepts the token), "auth" (answers, rejects token), "down". */
-async function probe(token) {
-  try {
-    const res = await fetch(`${HUB}/api/hub`, {
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-      signal: AbortSignal.timeout(1500),
-    });
-    if (res.ok) return "up";
-    return res.status === 401 ? "auth" : "down";
-  } catch {
-    return "down";
-  }
-}
-
-async function waitForHub(ms = 20000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    const token = readToken();
-    if (token && (await probe(token)) === "up") return token;
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`hub did not come up on ${HUB}`);
-}
-
-function start(args, label, env = {}) {
-  const logDir = path.join(app.getPath("logs"));
-  fs.mkdirSync(logDir, { recursive: true });
-  const file = path.join(logDir, `${label}.log`);
-  const log = fs.openSync(file, "a", 0o600);
-  fs.chmodSync(file, 0o600); // one an earlier version made is readable by others
-  const child = spawn(gmPath(), args, { stdio: ["ignore", log, log], env: { ...process.env, ...env } });
-  child.on("exit", (code) => {
-    const i = children.indexOf(child);
-    if (i >= 0) children.splice(i, 1);
-    if (!quitting && code !== 0) console.warn(`${label} exited with ${code}`);
-  });
-  children.push(child);
-  return child;
-}
-
-function stopChildren() {
-  for (const c of children.splice(0)) {
-    try {
-      c.kill("SIGTERM");
-    } catch {}
-  }
-}
-
-async function pickRepo(parent) {
-  const res = await dialog.showOpenDialog(parent ?? undefined, {
+async function chooseRepo() {
+  const options = {
     title: "Choose a repository for gittem",
     message: "gittem indexes this repository and runs jobs in it on this machine.",
     properties: ["openDirectory"],
     buttonLabel: "Use this repository",
-  });
-  return res.canceled ? null : res.filePaths[0];
+  };
+  const res = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
+  const repo = res.canceled ? null : res.filePaths[0];
+  if (!repo) return;
+  if (!fs.existsSync(path.join(repo, ".git"))) {
+    const ask = {
+      type: "warning",
+      message: `${path.basename(repo)} isn't a git repository`,
+      detail: "gittem reads branches, worktrees and history from git. Choose the folder that has the .git folder in it.",
+      buttons: ["Choose another", "Use it anyway", "Cancel"],
+      cancelId: 2,
+    };
+    const { response } = await (win ? dialog.showMessageBox(win, ask) : dialog.showMessageBox(ask));
+    if (response === 0) return chooseRepo();
+    if (response === 2) return;
+  }
+  showWindow();
+  await connection.connect({ repo });
 }
 
-/** Connect to a running hub, or start one (and this machine's node) for a repo. */
-async function ensureHub({ forceRepo } = {}) {
-  const status = await probe(readToken());
-  if (status === "up" && !forceRepo) {
-    state = { owned: false, repo: null, error: null };
-    return readToken();
-  }
-  if (status === "auth" && !forceRepo) {
-    throw new Error(
-      `A hub is running on ${HUB} but rejects the token in ${TOKEN_FILE}. ` +
-        `Set GITTEM_TOKEN to its token, or stop that hub.`,
-    );
-  }
-
-  const cfg = loadConfig();
-  let repo = forceRepo || cfg.repo;
-  if (!repo || !fs.existsSync(repo)) repo = await pickRepo(win);
-  if (!repo) throw new Error("No repository chosen.");
-  saveConfig({ ...cfg, repo });
-
-  stopChildren();
-  start(["hub", "--listen", `127.0.0.1:${PORT}`, "--repo", repo], "hub");
-  const token = await waitForHub();
-  // In the environment: a command line shows in `ps`.
-  start(["node", "--hub", HUB, "--workdir", repo], "node", { GITTEM_TOKEN: token });
-  state = { owned: true, repo, error: null };
-  return token;
-}
+const ACTIONS = {
+  choose: chooseRepo,
+  retry: () => {
+    // At once, for a hub that takes its time. The GUI stays until there is something else to show.
+    if (connection.state.page) win?.loadURL(pages.url(STARTING)).catch(() => {});
+    return connection.connect();
+  },
+  logs: () => shell.openPath(app.getPath("logs")),
+};
 
 // ---------- window ----------
 
 function createWindow() {
-  const mac = process.platform === "darwin";
   win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -159,7 +116,7 @@ function createWindow() {
     minHeight: 600,
     title: "gittem",
     show: false,
-    ...(mac
+    ...(MAC
       ? {
           titleBarStyle: "hiddenInset",
           trafficLightPosition: { x: 18, y: 26 },
@@ -167,7 +124,7 @@ function createWindow() {
           visualEffectState: "active",
           backgroundColor: "#00000000",
         }
-      : { backgroundColor: "#141414", autoHideMenuBar: true }),
+      : { backgroundColor: "#141414", autoHideMenuBar: true, icon: ICON }),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -179,83 +136,89 @@ function createWindow() {
   win.once("ready-to-show", () => win?.show());
   win.on("closed", () => (win = null));
 
-  // Only the hub runs inside the window. Everything else opens in the browser.
-  const isHub = (url) => url.startsWith(HUB + "/") || url === HUB;
+  // Only the hub and the app's own pages run inside the window. Everything else opens in the browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
+    openOutside(url);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (e, url) => {
-    if (isHub(url) || url.startsWith("data:")) return;
+  const stay = (e, url) => {
+    if (URL.canParse(url) && new URL(url).origin === HUB) return;
     e.preventDefault();
-    if (/^https?:/.test(url)) shell.openExternal(url);
+    const action = pages.action(url);
+    if (!action) return openOutside(url);
+    const onOwnPage = connection.state.page && win?.webContents.getURL().startsWith("data:");
+    if (onOwnPage && Object.hasOwn(ACTIONS, action)) ACTIONS[action]();
+  };
+  win.webContents.on("will-navigate", stay);
+  win.webContents.on("will-redirect", stay);
+  // The hub went away between two pages.
+  win.webContents.on("did-fail-load", (_e, code, _what, _url, isMainFrame) => {
+    const ABORTED = -3;
+    const { shown } = connection;
+    if (isMainFrame && code !== ABORTED) setTimeout(() => connection.reconnectIfStill(shown), 1000);
   });
-  return win;
 }
 
-async function loadApp({ forceRepo } = {}) {
-  if (!win) createWindow();
-  try {
-    const token = await ensureHub({ forceRepo });
-    await win.loadURL(`${HUB}/?token=${encodeURIComponent(token)}`);
-  } catch (err) {
-    state.error = String(err?.message || err);
-    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(errorPage(state.error)));
+function openOutside(url) {
+  if (/^https?:/.test(url)) shell.openExternal(url);
+}
+
+/** Loads what the connection says to show, when there is a window. */
+function load() {
+  if (!win) return;
+  const { state } = connection;
+  const first = state.open ?? state.url ?? pages.url(state.page);
+  state.open = null; // picks the project once, not each time the window opens
+  // Rejects when the next load cuts this one short; `did-fail-load` has the real failures.
+  win.loadURL(first).catch(() => {});
+}
+
+function showWindow() {
+  if (quitting) return;
+  if (!win) {
+    createWindow();
+    load();
+    return;
   }
-  updateTray();
-}
-
-function errorPage(msg) {
-  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  return `<!doctype html><meta name="color-scheme" content="dark light"><body style="margin:0;height:100vh;display:grid;place-items:center;font:14px -apple-system,system-ui;background:transparent;color:#ddd;-webkit-app-region:drag">
-  <div style="max-width:520px;padding:28px;border-radius:14px;background:#1a1a1a;border:1px solid #ffffff1a">
-  <div style="font-weight:600;font-size:16px;margin-bottom:8px">gittem couldn't connect to a hub</div>
-  <div style="color:#999;line-height:1.5">${esc(msg)}</div>
-  <div style="color:#777;margin-top:14px;font-size:12px">Use the gittem menu: <b>Hub → Choose repository…</b> or <b>Hub → Retry</b>.</div></div></body>`;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
 }
 
 // ---------- menus & tray ----------
 
+function hubLabel() {
+  const { state, own } = connection;
+  if (!state.url) return "Hub: not connected";
+  // The hub serves its own GUI, so another version than this app's works; say which one it is.
+  const where = own.hub ? "running in this app" : `connected · ${HUB.replace("http://", "")}`;
+  return `Hub: ${where} · ${state.info?.version ?? ""}`;
+}
+
 function hubMenuItems() {
   return [
-    {
-      label: state.error
-        ? "Hub: not connected"
-        : state.owned
-          ? `Hub: running here · ${path.basename(state.repo)}`
-          : `Hub: connected · ${HUB.replace("http://", "")}`,
-      enabled: false,
-    },
+    { label: hubLabel(), enabled: false },
     { type: "separator" },
     { label: "Open gittem", click: showWindow },
-    {
-      label: "Choose repository…",
-      click: async () => {
-        const repo = await pickRepo(win);
-        if (repo) loadApp({ forceRepo: repo });
-      },
-    },
-    { label: "Retry", click: () => loadApp() },
-    { label: "Open logs folder", click: () => shell.openPath(app.getPath("logs")) },
+    { label: "Choose repository…", click: chooseRepo },
+    { label: "Reconnect", click: ACTIONS.retry },
+    { label: "Open logs folder", click: ACTIONS.logs },
   ];
 }
 
-function updateTray() {
-  if (!tray) return;
-  tray.setToolTip(state.error ? "gittem · not connected" : "gittem · this machine is a node");
-  tray.setContextMenu(
-    Menu.buildFromTemplate([...hubMenuItems(), { type: "separator" }, { role: "quit", label: "Quit gittem" }]),
-  );
-  buildAppMenu();
-}
-
-function buildAppMenu() {
-  const mac = process.platform === "darwin";
+function updateMenus() {
+  if (tray) {
+    const { state, own } = connection;
+    tray.setToolTip(`gittem · ${!state.url ? "not connected" : own.node ? "this machine is a node" : "connected"}`);
+    tray.setContextMenu(
+      Menu.buildFromTemplate([...hubMenuItems(), { type: "separator" }, { role: "quit", label: "Quit gittem" }]),
+    );
+  }
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      ...(mac ? [{ role: "appMenu" }] : []),
+      ...(MAC ? [{ role: "appMenu" }] : []),
       { role: "editMenu" },
-      { label: "Hub", submenu: hubMenuItems() },
+      { label: "Hub", submenu: [...hubMenuItems(), ...(MAC ? [] : [{ type: "separator" }, { role: "quit" }])] },
       {
         label: "View",
         submenu: [
@@ -281,31 +244,24 @@ function buildAppMenu() {
   );
 }
 
-function showWindow() {
-  if (!win) loadApp();
-  else {
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  }
-}
-
 function createTray() {
-  const icon = nativeImage.createFromPath(path.join(__dirname, "..", "assets", "trayTemplate.png"));
+  // macOS tints a black template picture to suit the menu bar. Linux panels show it as it is, black
+  // on dark, so they get the icon.
+  const icon = MAC
+    ? nativeImage.createFromPath(path.join(__dirname, "..", "assets", "trayTemplate.png"))
+    : nativeImage.createFromPath(ICON).resize({ width: 24, height: 24, quality: "best" });
   if (icon.isEmpty()) return;
-  icon.setTemplateImage(true);
+  if (MAC) icon.setTemplateImage(true);
   tray = new Tray(icon);
-  tray.on("click", () => tray?.popUpContextMenu());
+  tray.on("click", () => (MAC ? tray?.popUpContextMenu() : showWindow()));
 }
 
 // ---------- app ----------
 
-// Tests run a separate instance with its own data dir, so they don't collide with yours.
-if (process.env.GITTEM_USER_DATA) app.setPath("userData", process.env.GITTEM_USER_DATA);
-
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  environment.leaveAppImage(process.env);
   app.setName("gittem");
   app.on("second-instance", showWindow);
   app.whenReady().then(() => {
@@ -313,21 +269,23 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, perm, cb, details) =>
       cb(perm === "notifications" && details.requestingUrl.startsWith(`${HUB}/`)),
     );
-    if (process.platform === "darwin" && !app.isPackaged) {
-      const dock = nativeImage.createFromPath(path.join(__dirname, "..", "build", "icon.png"));
+    if (MAC && !app.isPackaged) {
+      const dock = nativeImage.createFromPath(ICON);
       if (!dock.isEmpty()) app.dock?.setIcon(dock);
     }
     createTray();
-    buildAppMenu();
-    loadApp();
+    createWindow();
+    updateMenus();
+    connection.connect();
+    // Connecting to a hub takes a moment; say so only when it takes longer.
+    setTimeout(() => connection.state.page === STARTING && win && !win.isVisible() && load(), 700);
+    app.on("activate", showWindow);
   });
-  app.on("activate", showWindow);
-  // Keep running in the tray on macOS so this machine stays a node.
+  // On macOS it stays in the menu bar, so this machine stays a node. Many Linux desktops show no
+  // tray, where an app without a window couldn't be found again: there, closing quits.
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    if (!MAC) app.quit();
   });
-  app.on("before-quit", () => {
-    quitting = true;
-    stopChildren();
-  });
+  app.on("before-quit", () => (quitting = true));
+  app.on("will-quit", () => connection.close());
 }

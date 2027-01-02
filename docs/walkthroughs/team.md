@@ -200,12 +200,13 @@ The key covers the command and its folder, the OS and CPU, the tool's version, t
 
 | Shared with teammates | Never shared |
 |---|---|
-| Your name and hub name | File contents and diffs |
+| Your name and hub name | Whole files and diffs |
 | Branch names, PR numbers, the agent on each, and whether it's active | Job output and logs |
-| Changed paths of in-flight work (turn off: **Share the paths my in-flight work changes**) | Secrets, and your hub's API, GUI and jobs |
-| Board tasks, leases and messages you send | Anything from a repository without an `origin` remote |
+| Changed paths of in-flight work (turn off: **Share the paths my in-flight work changes**) | The secrets gittem keeps, and your hub's API, GUI and jobs |
+| Parse results of the code: names of symbols, and their signatures and doc comments as written | Anything from a repository without an `origin` remote |
+| Board tasks, leases and messages you send | |
 
-A repository listed in `private_repos` in `~/.gittem/team/settings.json` shares nothing at all.
+Of a repository listed in `private_repos` in `~/.gittem/team/settings.json`, no work, paths or parse results are shared. Restart the hub after you edit the file. What a teammate's hub fetched before that stays there.
 
 ## In the GUI
 

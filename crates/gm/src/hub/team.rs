@@ -33,12 +33,14 @@ mod post;
 mod requests;
 mod sync;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 mod views;
 
 pub use board::board;
 pub use pairing::{PairReq, accept_hello, accept_pair, create_invite, join};
 pub use post::{Post, post};
+#[cfg(test)]
+pub use requests::headers_for_test;
 pub use requests::{check_signed, signed};
 pub use sync::{feed, nudge, spawn};
 pub use views::{ack, board_view, changing, in_flight, messages, overview, who};
@@ -255,7 +257,7 @@ pub struct Settings {
     /// always shared with teammates; paths are what makes cross-person conflict warnings work.
     #[serde(default = "yes")]
     pub share_paths: bool,
-    /// Repos (normalized origins) not shared at all.
+    /// Repos (their origins) not shared at all.
     #[serde(default)]
     pub private_repos: Vec<String>,
 }
@@ -523,6 +525,12 @@ impl Team {
         }
         let r = m.get(&project.id).map(|k| k.repo.clone())?;
         (!r.starts_with('/')).then_some(r)
+    }
+
+    /// Whether the person keeps this repo (a `repo_of`) to themselves, however they wrote its
+    /// address in `private_repos`: as git has it (ssh, https, with `.git`) or normalized.
+    pub fn is_private(&self, repo: &str) -> bool {
+        self.settings.lock().unwrap().private_repos.iter().any(|r| crate::parse_cache::is_address_of(r, repo))
     }
 
     // ----- the log -----
