@@ -102,7 +102,9 @@ test("a process is known by its id, when it started, and what it is", async () =
   assert.ok(!hub.isSame({ ...noted, started: "another time" }, "hub"));
   assert.ok(!hub.isSame({ pid: child.pid }, "hub"));
   assert.ok(!hub.isSame({ pid: process.pid, started: hub.startedAt(process.pid) }, "hub"));
-  new hub.Adopted(noted, "hub").stop();
+  const adopted = new hub.Adopted(noted, "hub");
+  adopted.signal("SIGTERM");
+  await adopted.exit;
   assert.equal((await child.exit).signal, "SIGTERM");
   assert.ok(!hub.isSame(noted, "hub"));
 });

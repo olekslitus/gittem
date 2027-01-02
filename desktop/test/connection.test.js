@@ -206,6 +206,75 @@ test("a hub that replaces the app's is shown, and stays the other's", async (t) 
   assert.equal(c.own.node, node);
 });
 
+test("when somebody else's hub goes, the app waits for the next and starts none", async (t) => {
+  const m = await machine(t);
+  const c = m.app({ patience: { replaced: 3000 } });
+  for (const between of [500, 0]) {
+    const pid = await m.otherHub();
+    await c.connect();
+    process.kill(pid, "SIGTERM");
+    await until("it is gone", () => !alive(pid));
+    const waiting = c.reconnectIfStill(c.shown);
+    if (between) {
+      await sleep(between);
+      const next = await m.otherHub();
+      await waiting;
+      assert.equal(c.state.info.pid, next);
+      process.kill(next, "SIGTERM");
+      await until("it is gone", () => !alive(next));
+    } else {
+      await waiting;
+      assert.equal(c.state.page.title, "The hub stopped");
+    }
+    assert.deepEqual(c.own, { hub: null, node: null });
+  }
+});
+
+test("a taken-over hub that ends is noticed", async (t) => {
+  const m = await machine(t);
+  const pid = await m.otherHub();
+  const c = m.app();
+  fs.writeFileSync(path.join(c.dir, "running.json"), JSON.stringify({ hub: { pid, started: startedAt(pid) } }));
+  await c.connect();
+  const { node } = c.own;
+  process.kill(pid, "SIGKILL");
+  await until("the page", () => c.state.page?.title === "The hub stopped");
+  assert.ok(node.ended);
+  assert.deepEqual(c.own, { hub: null, node: null });
+});
+
+test("a node that an earlier run left without its hub is stopped", async (t) => {
+  const m = await machine(t);
+  const first = m.app();
+  await first.connect({ repo: m.repo });
+  const { hub, node } = first.own;
+  const noted = fs.readFileSync(path.join(first.dir, "running.json"));
+  const second = m.app();
+  fs.writeFileSync(path.join(second.dir, "running.json"), noted);
+  // The first app is gone as after a crash, and its hub too.
+  first.close = () => {};
+  first.own = { hub: null, node: null };
+  process.kill(hub.pid, "SIGKILL");
+  await hub.exit;
+  await second.connect({ repo: m.repo });
+  assert.ok(second.state.url);
+  assert.ok(node.ended, "the old node is gone");
+  assert.notEqual(second.own.node.pid, node.pid);
+});
+
+test("a node that doesn't end is made to, before another starts", async (t) => {
+  const m = await machine(t);
+  const c = m.app({ patience: { ending: 300, crash: 0 } });
+  await c.connect({ repo: m.repo });
+  const { hub, node } = c.own;
+  process.kill(node.pid, "SIGSTOP");
+  fs.writeFileSync(path.join(process.env.GITTEM_HOME, "hub.token"), "gt_another");
+  process.kill(hub.pid, "SIGKILL");
+  await until("a hub with the new token", () => c.state.url?.endsWith("gt_another"));
+  assert.ok(node.ended);
+  assert.ok(alive(c.own.node.pid));
+});
+
 test("two apps that start at once share one hub", async (t) => {
   const m = await machine(t);
   const [a, b] = [m.app(), m.app()];

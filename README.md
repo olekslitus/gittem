@@ -1,100 +1,70 @@
-# gittem: Agentic Codebase
+# gittem
 
 [![CI](https://github.com/olekslitus/gittem/actions/workflows/ci.yml/badge.svg)](https://github.com/olekslitus/gittem/actions/workflows/ci.yml)
 
-gittem is an open-source code platform built for AI coding agents and developer tooling first. It runs on the machines you already own, next to GitHub. A hub indexes your repositories and watches every worktree and pull request in flight. It shows people what is happening in a web GUI, and gives agents the same knowledge over MCP: who else is changing a file, what a change breaks, which rules apply, and when CI finishes.
+**gittem warns you and your coding agents about likely merge conflicts, before anyone merges.**
 
-Status: proof of concept. License: MIT. Website: [gittem.com](https://gittem.com). What changed in each release: [CHANGELOG.md](CHANGELOG.md).
+Agents in separate worktrees can change the same lines without knowing it. gittem runs a small server on your machine, the hub, that compares your worktrees and the open pull requests whose branches you have fetched. You see likely conflicts in your browser. With hooks installed, agents hear about other work on their files when a session starts.
 
-![gittem's Conflicts page: two agents changed the same line of one file, each in its own worktree](docs/images/conflicts-light.webp)
+<picture>
+  <source srcset="docs/images/conflicts-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="docs/images/conflicts-light.webp" alt="gittem's Conflicts page: two agents, each in its own worktree, changed the same line of one file">
+</picture>
 
-## Features
+**Status: an early proof of concept.** Expect rough edges, and settings that change between versions. The command below installs the latest release, currently v0.1.1. The docs and the picture show `main`, which [has more](#what-it-does).
 
-The list follows the GUI's sidebar.
+## Try it
 
-**Home:** what needs attention across everything below.
-
-**Work** ([guide](docs/guide/in-flight.md))
-- [Inbox](docs/guide/inbox.md): one list of what needs you, over all projects, most urgent first.
-- [Worktrees](docs/guide/in-flight.md#worktrees): every checkout, which agent made it, whether it is active, and its PR.
-- [Team](docs/guide/team.md): teammates' hubs see each other's work and agents; a shared board with claims, messages that wake agents, path leases, and a shared build and index cache.
-- [Pull requests](docs/guide/in-flight.md#pull-requests): a GitHub mirror of PRs, issues and project boards, with conflict risk on every PR.
-- [Conflicts](docs/guide/conflicts.md): merge conflicts between in-flight work, predicted before anyone merges.
-- [Watches](docs/guide/watches.md): wake a person or an agent when a PR merges, CI fails or a conflict appears.
-
-**Agents** ([guide](docs/guide/agents.md))
-- [Agent context](docs/guide/health.md#agent-context): the quality of CLAUDE.md, AGENTS.md and friends, and the checks that enforce them.
-- [Left behind](docs/guide/in-flight.md#left-behind): what agents started, published or hold outside the repository, and how to undo each.
-
-**Code** ([guide](docs/guide/codebase.md))
-- [Code](docs/guide/codebase.md#code): symbols, references, blast radius and the dependency graph. Agents read code by symbol and search by syntax ([`read_symbol`, `find_references`, `ast_search`, `repo_map`](docs/reference/mcp.md#code-from-syntax-trees)), with 94–97% fewer tokens than ripgrep and whole-file reads ([benchmarks](https://gittem.com/benchmarks/)).
-- [Services](docs/guide/codebase.md#services): the deployable units and which calls which.
-- [Dependencies](docs/guide/codebase.md#dependencies): licenses, vulnerabilities, outdated packages and SBOMs.
-- [Design system](docs/guide/codebase.md#design-system): components, tokens, drift, live previews and a DESIGN.md for agents.
-- [Changelog](docs/guide/codebase.md#changelog): what the next release says, and whether a change has its entry.
-
-**Health** ([guide](docs/guide/health.md))
-- [Coverage](docs/guide/health.md#coverage): what tests run, over time, and what a change leaves untested.
-- [Dead code](docs/guide/health.md#dead-code): code nothing uses.
-- [Comments](docs/guide/health.md#comments): TODOs, placeholders, commented-out code and suppressions.
-
-**Ship** ([guide](docs/guide/in-flight.md#jobs))
-- [Jobs](docs/guide/in-flight.md#jobs): everything that ran, whether on your machines or in GitHub Actions; run commands, or only the affected tests, on the best machine.
-- [CI wait](docs/guide/in-flight.md#ci-wait): where the time goes between push and merge, and which tests are flaky.
-
-**Machines** ([guide](docs/guide/system.md))
-- [Nodes](docs/guide/system.md#nodes): your laptop, always-on machines and cloud containers as one pool.
-- [Resources](docs/guide/resources.md): Docker and other software agents need, started on demand and stopped when nobody uses it.
-
-**Settings** ([guide](docs/guide/system.md#settings))
-- [Secrets](docs/guide/secrets.md): what is on this machine, what agents may use, and who used it.
-- Hub details, appearance, previews and the GitHub connection.
-
-**For agents:** a plugin for Claude Code, Codex and Gemini CLI (`/plugin marketplace add olekslitus/gittem`) with an [MCP server](docs/reference/mcp.md), context hooks and a workflow skill, and a [CLI](docs/reference/cli.md) (`gm check`, `gm test --affected`, `gm wait`, ...) that offers the same things: every MCP tool runs as `gm tool NAME`. See the [agent workflow](docs/guide/agents.md).
-
-## Set up with your agent
-
-Paste this into Claude Code, Codex, Cursor or any coding agent, started in your repository:
-
-```text
-Set up gittem in this repository. Read https://gittem.com/setup.md and follow its steps: install the gm command, start the hub, add this repository, and connect yourself over MCP and hooks. Then try its tools on this repository and on the other projects I name, and tell me what they add and how they compare with what I use now. Ask me before installing anything, and when you're done, tell me what you set up and how to undo it.
-```
-
-The agent follows [site/setup.md](site/setup.md): it installs `gm`, runs `gm up`, adds the context hooks and checks the result. Then it tries the tools on your repository and on other repositories you name, compares them with the agent rules, MCP servers, hooks, CI and other tools you already use, and tells you what gittem adds, where it overlaps, and what it changed and how to undo each part. It asks before installing anything or adding another repository, and leaves your existing setup as it is.
-
-## Install
-
-On Linux or macOS, install the latest release's `gm` and `gittem` commands (they are the same program) into `~/.local/bin`:
+On Linux or macOS:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"   # if gm isn't found; add it to your shell's settings to keep it
+
+cd your-repository
+gm up --no-install                     # start the hub and add this repository
+gm context install claude --project    # the hooks for Claude Code; or codex, gemini
 ```
 
-The archives and their SHA-256 sums are also on the [releases page](https://github.com/olekslitus/gittem/releases). Elsewhere, or to run the latest code, build from source (below), or `cargo install --path crates/gm` from a clone.
+This adds `.gittem/`, an entry in `.mcp.json` and hooks in your agent's settings for this repository. Then connect your agent:
 
-## Quick start
+- **Claude Code:** approve `gittem` in `/mcp` if asked.
+- **Codex:** run `codex mcp add gittem -- gm mcp`, and trust the hooks in `/hooks`.
+- **Gemini CLI:** run `gemini mcp add gittem gm mcp`.
 
-In your repository:
+Start a new session of your agent, and open http://127.0.0.1:7420 with the token in `~/.gittem/hub.token`. **Conflicts** shows likely conflicts, and `gm tool conflicts` prints a summary. You can also [build from source](docs/guide/install.md#build-from-source).
 
-```sh
-gm up                          # start a hub, add the repository, connect agents through .mcp.json
-gm context install claude      # context hooks for Claude Code (or codex, gemini)
-```
+## What it does
 
-To try it from a clone of gittem instead, with the GUI and a demo node:
+Besides [conflicts](docs/guide/conflicts.md), gittem helps agents [find code](docs/guide/code-intelligence.md) without reading whole files, [see why CI failed](docs/guide/ci.md), [wait for CI or a merge](docs/guide/watches.md), [run the tests a change reaches](docs/guide/tests.md) (it can miss some, so keep the full run in CI) and [keep notes on code](docs/guide/notes.md). [The docs](https://gittem.com/docs/) have the rest, [every feature](docs/FEATURES.md) is listed as built or planned, and the [benchmarks](https://gittem.com/benchmarks/) say where other tools do better.
 
-```sh
-(cd web && pnpm install && pnpm build) && cargo build --release
-scripts/demo.sh                     # hub + this machine as a node; opens the GUI
-claude mcp add gittem -- target/release/gm mcp --hub http://127.0.0.1:7420 --token <token>
-```
+**Only on `main`, not in v0.1.1:** a warning right after an edit to the same lines, recovery of wiped work from hook snapshots, an inbox of what needs you, `gm down`, `gm hub install`, and settings in `gittem.toml`.
 
-`scripts/demo.sh` builds both parts itself and prints the MCP command with your token. Details in [install, update, remove](docs/guide/install.md#a-demo-from-a-clone).
+**Not yet:** there is no Windows release, and pull requests and CI work with GitHub only. The hooks are tested in Claude Code, but not yet in Codex and Gemini CLI themselves. Cursor gets the tools and no hooks.
 
-## Documentation
+## What goes where
 
-Read it at [gittem.com/docs](https://gittem.com/docs/): an overview and concepts, walkthroughs of whole tasks, a page per feature, and the reference (CLI, MCP tools, HTTP API, configuration files, environment variables). Each page is also Markdown for agents ([llms.txt](https://gittem.com/llms.txt)). The source is [docs/](docs/README.md); [docs/SUMMARY.md](docs/SUMMARY.md) sets the order. Beyond the site: the [demo](docs/demo/README.md), the [vision](docs/VISION.md) and the [specs](docs/spec/).
+gittem needs no account or hosted service, and sends its makers nothing. The hub keeps a record of what the hooks did in `~/.gittem`, on your machine. It contacts:
 
-## Contributing
+- **GitHub**, to read pull requests and CI, with `gh`'s sign-in, `GITHUB_TOKEN` or `GH_TOKEN` if there is one;
+- **your git remote**, to fetch the main branches and update local copies that are only behind and not checked out;
+- **deps.dev and OSV**, to look up the packages in your dependency files by name and version. Private package names can be among them. `main` also asks npm and PyPI about licenses.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers building and testing, commit messages ([Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)), changelog entries, CI and releases.
+To turn off the last two, set `GITTEM_FETCH=off` and `GITTEM_OFFLINE=1` before the hub starts.
+
+What gittem tells your agent, code included, goes to the model provider the agent uses. A machine you connect to run jobs uses its own checkout or downloads a copy of the project. [Teammates you pair with](docs/guide/team.md) see your branches, pull requests, agents and changed paths (you can hide the paths). Their hubs can fetch names, signatures and doc comments from your code, and build outputs you share, but not your source files.
+
+## Remove it
+
+With v0.1.1, for each repository:
+
+1. On the hub's home page, under **Projects**, choose **Remove from gittem**. Its files stay.
+2. Run `gm context install claude --project --remove`, or with `codex` or `gemini`.
+3. Delete the `gittem` entry from `.mcp.json`. For Codex or Gemini CLI, also run `codex mcp remove gittem` or `gemini mcp remove gittem`.
+4. Delete `.gittem/` if you don't need the settings and notes in it.
+
+Then stop the hub: `lsof -nP -iTCP:7420 -sTCP:LISTEN` shows its process. Check that the command is `gm`, and `kill` its PID. Last, delete `gm` and `gittem` from `~/.local/bin`. Leave `~/.gittem`: it can hold worktrees you made or removed with `gm worktree`, with work you haven't committed.
+
+## More
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [Vision](docs/VISION.md) · [MIT license](LICENSE)

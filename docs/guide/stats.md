@@ -9,6 +9,12 @@ gm stats on
 gm stats          # what was counted so far
 ```
 
+```text
+Counting is on, for every project of this hub. Numbers only, kept on this machine.
+Reading the files your agents still have, up to 60 days back. See the result in a few minutes: gm stats
+The hooks can stay silent for a share of agents picked by chance, the only fair way to see whether gittem helps: gm stats on --hold-back 10
+```
+
 This covers every project of the hub, now and later. `skip` in the [settings](../reference/config.md#stats) leaves some out. Only a person can turn it on or off, not an agent.
 
 The first count starts right away with the files your agents still have, up to 60 days back, so there is something to see within minutes. After that the hub looks once an hour. It reads slowly on purpose, and an agent is counted once it was quiet for an hour.
