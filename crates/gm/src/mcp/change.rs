@@ -3,6 +3,8 @@
 
 use serde_json::{Value, json};
 
+use crate::diagnostics::ToolRun;
+
 /// How the impact view is cut: the default fits an agent's context; `detail` shows more; `offset`
 /// pages through the selected tests.
 #[derive(Debug, Clone, Copy, Default)]
@@ -347,7 +349,7 @@ pub(super) fn coverage_view(s: &Value) -> Value {
 }
 
 /// The type checkers' and linters' verdict, added to that of the project's checks. A report from
-/// before the last edits is none.
+/// before the last edits is none, and neither is the silence of a checker that failed.
 pub(super) fn add_types(v: &mut Value, d: &Value) {
     let unfinished = "the check isn't finished yet: call diagnostics in a minute";
     let why = match d["error"].as_str() {
@@ -366,10 +368,35 @@ pub(super) fn add_types(v: &mut Value, d: &Value) {
     }
     let Some(new) = d["report"]["new"].as_array() else { return };
     let new = new.iter().filter(|x| x["severity"] == "error").count();
-    v["type_and_lint_errors"] = json!(new);
+    let runs = serde_json::from_value::<Vec<ToolRun>>(d["report"]["runs"].clone());
+    let unreadable = runs.is_err().then(|| "what the checkers answered can't be read".to_string());
+    let mut unanswered: Vec<String> = runs
+        .unwrap_or_default()
+        .iter()
+        .filter(|r| r.unanswered())
+        .map(|r| {
+            let why = r.detail.as_deref().and_then(|d| d.lines().find(|l| !l.trim().is_empty())).unwrap_or("");
+            format!("{} {}{}{}", r.place(), r.status, if why.is_empty() { "" } else { ": " }, short(why.trim(), 200))
+        })
+        .collect();
+    unanswered.extend(unreadable);
+    if new > 0 || unanswered.is_empty() {
+        v["type_and_lint_errors"] = json!(new);
+    }
+    if !unanswered.is_empty() {
+        v["types_not_checked"] = json!(unanswered.join("; "));
+    }
     if new > 0 {
         v["ok"] = json!(false);
         v["hint"] = json!(format!("{new} new type or lint errors: call diagnostics for the list. {hint}"));
+    } else if !unanswered.is_empty() {
+        if v["ok"] == true {
+            v["ok"] = Value::Null;
+        }
+        v["hint"] = json!(
+            format!("A type checker or linter gave no answer, so errors can be missing (types_not_checked). {hint}")
+                .trim_end()
+        );
     }
 }
 
@@ -475,6 +502,31 @@ mod tests {
         assert!(v["ok"].is_null() && v["types_not_checked"].is_string(), "{v}");
         let v = view(json!({ "report": { "new": [{ "severity": "error" }] }, "running": false }));
         assert_eq!((&v["ok"], &v["type_and_lint_errors"]), (&json!(false), &json!(1)));
+        // A checker that the project uses failed, or isn't there.
+        let run = |tool: &str, status: &str| {
+            json!({ "tool": tool, "job": "typecheck", "lang": "typescript", "unit": "web", "status": status,
+                "ms": 1, "errors": 0, "warnings": 0, "detail": "\nout of memory\nat x" })
+        };
+        let with = |runs: Vec<Value>, new: Value| view(json!({ "report": { "new": new, "runs": runs } }));
+        let v = with(vec![run("oxlint", "ran"), run("tsc", "failed")], json!([]));
+        assert!(v["ok"].is_null() && v["type_and_lint_errors"].is_null(), "{v}");
+        assert_eq!(v["types_not_checked"], "tsc in web failed: out of memory");
+        assert!(v["hint"].as_str().unwrap().contains("types_not_checked"), "{v}");
+        let v = with(vec![run("tsc", "missing")], json!([]));
+        assert!(v["ok"].is_null() && v["types_not_checked"].as_str().unwrap().starts_with("tsc in web missing"), "{v}");
+        // An error that was found counts, and the rest is still said to be open.
+        let v = with(vec![run("oxlint", "ran"), run("tsc", "failed")], json!([{ "severity": "error" }]));
+        assert_eq!((&v["ok"], &v["type_and_lint_errors"]), (&json!(false), &json!(1)));
+        assert!(v["types_not_checked"].is_string(), "{v}");
+        // One answer that can't be read doesn't hide the others.
+        let v = with(vec![run("tsc", "failed"), json!({ "tool": "oxlint" })], json!([]));
+        assert!(v["ok"].is_null() && v["type_and_lint_errors"].is_null(), "{v}");
+        assert!(v["types_not_checked"].as_str().unwrap().contains("can't be read"), "{v}");
+        // One that only gittem suggests isn't the project's.
+        let mut suggested = run("ty", "missing");
+        suggested["suggested"] = json!(true);
+        let v = with(vec![suggested], json!([]));
+        assert!(v["ok"] == true && v["types_not_checked"].is_null(), "{v}");
     }
 
     #[test]

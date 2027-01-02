@@ -488,6 +488,7 @@ mod tests {
             errors: 0,
             warnings: 0,
             detail: None,
+            suggested: false,
         };
         let problem = |severity: &str| Diag {
             tool: "tsc".into(),

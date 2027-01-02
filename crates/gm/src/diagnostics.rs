@@ -61,6 +61,25 @@ pub struct ToolRun {
     pub warnings: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// gittem's own suggestion for the language: nothing in the project says it uses the tool.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub suggested: bool,
+}
+
+impl ToolRun {
+    /// Whether the project counts on its answer and there is none, which isn't "no problems".
+    pub fn unanswered(&self) -> bool {
+        match self.status.as_str() {
+            "failed" | "stopped" => true,
+            "missing" => !self.suggested,
+            _ => false,
+        }
+    }
+
+    /// The tool and its folder: `tsc in web`.
+    pub fn place(&self) -> String {
+        format!("{} in {}", self.tool, if self.unit.is_empty() { "." } else { &self.unit })
+    }
 }
 
 /// What a tool in a unit is called where its memory is counted.
@@ -82,6 +101,7 @@ pub fn run(root: &Path, r: &Resolved, unit: &str, files: Option<&[String]>, how:
         errors: 0,
         warnings: 0,
         detail: None,
+        suggested: r.source == "default",
     };
     let Some(bin) = crate::toolchain::locate(root, unit, def.bin) else {
         tr.status = "missing".into();
@@ -852,6 +872,7 @@ pub fn check_with(
                                 errors,
                                 warnings: d.len() - errors,
                                 detail: None,
+                                suggested: false,
                             },
                             d,
                         );
