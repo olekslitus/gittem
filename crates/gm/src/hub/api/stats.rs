@@ -61,6 +61,6 @@ pub(super) async fn set(State(hub): State<SharedHub>, headers: HeaderMap, Json(b
     };
     hub.stats.setting_changed();
     hub.emit("stats", &json!({}));
-    let text = b.collect.map(|_| hub.stats.turned(&now));
+    let text = b.collect.map(|_| crate::hub::stats::turned(&now));
     shown(hub, None, 60, text).await
 }

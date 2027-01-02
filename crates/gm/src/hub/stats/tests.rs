@@ -67,28 +67,29 @@ fn nothing_counted(settings: Settings) -> View {
 
 #[test]
 fn says_what_turning_it_on_or_off_did() {
-    let stats = Stats::open(None);
     let on = Settings { collect: true, ..Default::default() };
-    let t = stats.turned(&on);
+    let t = turned(&on);
     assert!(t.starts_with("Counting is on, for every project of this hub. Numbers only"), "{t}");
     assert!(t.contains("60 days back") && t.contains("gm stats\n") && t.contains("gm stats on --hold-back 10"), "{t}");
-    let t = stats.turned(&Settings { hold_back: 25, skip: vec!["diary".into()], ..on.clone() });
+    let t = turned(&Settings { hold_back: 25, skip: vec!["diary".into()], ..on.clone() });
     assert!(t.contains("except diary.") && t.contains("silent for 25% of agents"), "{t}");
     assert!(!t.contains("--hold-back"), "{t}");
 
-    let off = Settings { hold_back: 25, ..Default::default() };
-    let t = stats.turned(&off);
-    assert!(t.contains("has stopped. Nothing was counted.") && t.contains("speak to every agent again"), "{t}");
-    stats.inner.lock().unwrap().rows.insert("a".into(), Kept::default());
-    assert_eq!(stats.turned(&Settings::default()), "Counting has stopped. What was counted stays: gm stats\n");
+    let off = turned(&Settings::default());
+    assert_eq!(off, "Counting has stopped. What was counted stays: gm stats\n");
+    let t = turned(&Settings { hold_back: 25, ..Default::default() });
+    assert!(t.starts_with(&off) && t.contains("speak to every agent again"), "{t}");
 }
 
 #[test]
 fn says_that_nothing_is_counted_yet() {
     let on = Settings { collect: true, ..Default::default() };
     let t = nothing_counted(on.clone()).text();
-    assert!(t.starts_with("Counting is on, for every project of this hub, but no agent of the last 60 days"), "{t}");
+    assert!(t.starts_with("Counting is on, but no agent of the last 60 days is counted yet."), "{t}");
     assert!(t.contains("an hour after its last action"), "{t}");
+    // An agent reads this too: the projects its person left out are none of its business.
+    let t = nothing_counted(Settings { skip: vec!["diary".into()], ..on.clone() }).text();
+    assert!(!t.contains("diary"), "{t}");
     let t = View { short: 3, ..nothing_counted(on.clone()) }.text();
     assert!(t.ends_with("3 with under 20 tool calls are left out.\n"), "{t}");
     let t = View { reading: Some((2, 9)), ..nothing_counted(on) }.text();
