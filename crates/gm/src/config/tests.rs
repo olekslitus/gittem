@@ -294,6 +294,20 @@ fn old_files_are_read_for_mistakes_too() {
     assert!(problems_of(&t.0, "verify")[0].starts_with(PROJECT));
 }
 
+/// As `secrets::Policy` has it: another version keeps secrets from agents, so it is named.
+#[test]
+fn only_the_first_version_is_fine_in_a_secrets_policy() {
+    let t = Tmp::new("secrets-version", &[]);
+    for (version, fine) in [("1", true), ("2", false), ("1.0", false), ("'1'", false)] {
+        t.write(FILE, &format!("[secrets]\nversion = {version}\n"));
+        assert_eq!(unread(&t.0).is_empty(), fine, "{version}");
+        std::fs::remove_file(t.0.join(FILE)).unwrap();
+        t.write(Section::Secrets.old(), &format!("version: {version}\n"));
+        assert_eq!(unread(&t.0).is_empty(), fine, "{version}");
+        std::fs::remove_file(t.0.join(Section::Secrets.old())).unwrap();
+    }
+}
+
 #[test]
 fn the_reference_lists_the_settings_gm_knows() {
     fn keys(is: &known::Is, out: &mut std::collections::BTreeSet<String>) {
