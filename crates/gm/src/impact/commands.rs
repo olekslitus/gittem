@@ -147,7 +147,9 @@ impl ImpactReport {
         } else {
             // With no test files left: packages whose tests live in their code (Rust, Go) or run whole.
             let runs = |p: &&Planned| !run.is_empty() || p.tests.is_empty() || !is_pytest(&p.command);
-            cmds.extend(self.plan.iter().filter(runs).map(|p| (p.command.clone(), p.own, p.given)));
+            // One that is also a whole suite's own command answers for that suite.
+            let given = |p: &Planned| p.given && !self.suites.contains(&p.command);
+            cmds.extend(self.plan.iter().filter(runs).map(|p| (p.command.clone(), p.own, given(p))));
         }
         // pytest exits 5 when it collects no tests.
         let may_find_none = |c: &(String, bool, bool)| is_pytest(&c.0) && c.2;

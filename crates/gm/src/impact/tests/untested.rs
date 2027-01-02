@@ -13,6 +13,7 @@ fn code_without_test_selection_runs_its_own_command_or_says_nothing_tested_it() 
     r.write("lib/price.py", "def price():\n    return 1\n");
     r.write("tests/test_price.py", "from lib.price import price\n\ndef test_price():\n    assert price()\n");
     r.write("README.md", "shop\n");
+    r.write("pytest.ini", "[pytest]\n");
     r.commit("base");
     let run = |plan: bool| affected_tests(&r.0, None, None, None, 3, plan, false).unwrap();
     let selected = |rep: &ImpactReport| {
@@ -81,10 +82,14 @@ fn code_without_test_selection_runs_its_own_command_or_says_nothing_tested_it() 
     assert_eq!(r.analyze(None, false).uncovered.len(), 2);
     // A whole suite that finds no test fails, also beside selected tests and in a full run.
     r.write("gittem.toml", "[test.commands]\n\".\" = \"pytest\"\n");
-    r.write("pytest.ini", "[pytest]\n");
     let rep = r.analyze(None, false);
+    assert!(rep.full_suite.is_none(), "{:?}", rep.full_suite);
     assert!(rep.plan[0].tests.contains(&"server/test_health.py".into()), "{:?}", rep.plan);
     for rep in [rep.clone(), ImpactReport { full_suite: Some("x".into()), ..rep }] {
         assert_eq!(rep.test_command(&r.0, None).as_deref(), Some("pytest"));
     }
+    // So does a suite whose command is the one gittem picks for the selected tests.
+    r.write("gittem.toml", "[test.commands]\nserver = \"pytest server/test_health.py\"\n");
+    let command = r.analyze(None, false).test_command(&r.0, None);
+    assert_eq!(command.as_deref(), Some("pytest server/test_health.py"));
 }
