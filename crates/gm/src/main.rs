@@ -117,6 +117,7 @@ fn read_or_stdin(file: &std::path::Path) -> anyhow::Result<String> {
 fn main() -> std::process::ExitCode {
     if std::env::args_os().nth(1).is_some_and(|a| a == "hub") {
         hub::memory::start();
+        hub::handover::take();
     }
     start()
 }

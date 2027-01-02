@@ -54,8 +54,8 @@ pub enum HubCmd {
         #[arg(long, default_value_t = 7420)]
         port: u16,
     },
-    /// Start the hub anew with the gm now installed, without a gap: its ports stay open, requests
-    /// wait a moment, and none fails. Run it after updating gm.
+    /// Start the hub anew with the gm now installed: run it after updating gm. Its ports stay open,
+    /// and requests wait a moment; only a hub that launchd runs (macOS) closes them for that moment.
     Restart {
         #[arg(long, default_value_t = 7420)]
         port: u16,
@@ -317,6 +317,29 @@ pub fn uninstall(port: u16) -> anyhow::Result<Option<PathBuf>> {
     Ok(Some(file))
 }
 
+/// Whether launchd runs this hub, on `port`, as its service, and so starts it again when it fails.
+/// An error when launchd doesn't say.
+pub fn is_service(port: u16) -> anyhow::Result<bool> {
+    let name = label(port);
+    // launchd gives its programs the name. Those that they start have it too: the process counts.
+    if !cfg!(target_os = "macos") || std::env::var("XPC_SERVICE_NAME").ok().as_ref() != Some(&name) {
+        return Ok(false);
+    }
+    let o = Command::new("/bin/launchctl").args(["list", &name]).stdin(Stdio::null()).output()?;
+    let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+    runs_as(o.status.code(), &text(&o.stdout), &text(&o.stderr), std::process::id())
+}
+
+/// What `launchctl list <name>` says about the process `pid`.
+fn runs_as(code: Option<i32>, listed: &str, error: &str, pid: u32) -> anyhow::Result<bool> {
+    match code {
+        Some(0) => Ok(listed.lines().any(|l| l.trim() == format!("\"PID\" = {pid};"))),
+        // The service was removed meanwhile.
+        Some(113) => Ok(false),
+        _ => anyhow::bail!("launchctl list failed: {}", error.trim()),
+    }
+}
+
 /// Start the installed hub for this address, when there is one: `gm up` uses it instead of a
 /// process of its own.
 pub fn start_installed(listen: &str) -> bool {
@@ -452,17 +475,39 @@ async fn restart(port: u16) -> anyhow::Result<()> {
         v["version"].as_str().unwrap_or("of unknown version")
     );
     sh("kill", &["-USR2", &pid.to_string()])?;
-    // Up to 20 s for the new program to say its version, and 5 s for requests in progress.
-    let until = std::time::Instant::now() + Duration::from_secs(60);
-    while std::time::Instant::now() < until {
+    // Up to 20 s for the new program to say its version, 5 s for requests in progress, some for what
+    // the hub runs, and 2 min for the new one to serve (`handover::READY`).
+    let begun = std::time::Instant::now();
+    let mut told = false;
+    let last = loop {
         tokio::time::sleep(Duration::from_millis(200)).await;
-        if let Some(n) = info(port).await.filter(|n| n["started_at"] != v["started_at"]) {
+        let now = info(port).await;
+        if let Some(n) = now.as_ref().filter(|n| n["started_at"] != v["started_at"]) {
             let of = |v: &serde_json::Value| v["version"].as_str().unwrap_or("").to_string();
-            println!("The hub on port {port} went from {} to {}, without closing its port.", of(&v), of(&n));
+            // launchd starts its hub again once it ended: see the handover.
+            let closed = cfg!(target_os = "macos") && service_file(port).is_ok_and(|f| f.is_file());
+            let how = if closed { "Requests in that moment may have failed." } else { "Its port stayed open." };
+            println!("The hub on port {port} went from {} to {}. {how}", of(&v), of(n));
             return Ok(());
         }
+        // The old one still answers: the new program doesn't start, and it goes on.
+        let enough = if now.is_some() { 60 } else { 180 };
+        if begun.elapsed() > Duration::from_secs(enough) {
+            break now;
+        }
+        if !told && begun.elapsed() > Duration::from_secs(15) {
+            eprintln!("The hub on port {port} hasn't started anew yet: waiting up to 3 minutes.");
+            told = true;
+        }
+    };
+    match last {
+        Some(_) => anyhow::bail!("the hub on port {port} goes on as it was: its log says why"),
+        None => anyhow::bail!(
+            "the hub on port {port} was asked to start anew, and hasn't answered since. It may still be starting: \
+             `gm hub status --port {port}` says whether it runs by now. If it doesn't in a few minutes: \
+             `gm hub stop --port {port}`, then start it as before; its log says more"
+        ),
     }
-    anyhow::bail!("the hub on port {port} goes on as it was: its log says why")
 }
 
 async fn status(port: u16) -> anyhow::Result<i32> {
@@ -523,6 +568,16 @@ mod tests {
         assert!(u.contains("\"Ann & Bob's 100%% hub\""), "{u}");
         assert!(u.contains("Environment=\"PATH=/usr/bin:/opt/$x\"\n"), "{u}");
         assert!(!p.contains("token") && !u.contains("token"));
+    }
+
+    #[test]
+    fn a_service_is_told_by_its_process() {
+        let listed = "{\n\t\"Label\" = \"com.gittem.hub\";\n\t\"LastExitStatus\" = 0;\n\t\"PID\" = 412;\n};\n";
+        let says = |code, listed, pid| runs_as(code, listed, "", pid).ok();
+        assert_eq!(says(Some(0), listed, 412), Some(true));
+        assert_eq!(says(Some(0), listed, 41), Some(false), "a program it started");
+        assert_eq!(says(Some(113), "", 412), Some(false), "a service that was removed");
+        assert_eq!((says(Some(1), "", 412), says(None, "", 412)), (None, None), "launchd didn't say");
     }
 
     #[test]
