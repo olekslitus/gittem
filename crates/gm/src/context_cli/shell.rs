@@ -293,7 +293,7 @@ pub(crate) fn test_runner<'a, 'b>(w: &'b [&'a str]) -> Option<&'b [&'a str]> {
         || (matches!(a, "npm" | "pnpm" | "yarn")
             && (b == "test" || b == "t" || (b == "run" && c.starts_with("test")) || b.starts_with("test")))
         || (a == "make" && b.starts_with("test"))
-        || (a == "gm" && matches!(b, "test" | "coverage"));
+        || (matches!(a, "gm" | "gittem") && matches!(b, "test" | "coverage"));
     is.then(|| &w[i..])
 }
 
@@ -440,6 +440,7 @@ mod tests {
             "go test ./...",
             "npx vitest run",
             "gm test --affected",
+            "gittem test --affected",
             "CI=1 bundle exec rspec spec/a_spec.rb",
             "make test-fast",
             "timeout 600 cargo nextest run",

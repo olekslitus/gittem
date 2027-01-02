@@ -129,7 +129,8 @@ impl ImpactReport {
             };
             return Some(t.replace("{tests}", &args).trim().to_string());
         }
-        // Each command, whether it is the project's own, and whether it is given test files.
+        // Each command, whether it is the project's own, and whether it may find no test: a
+        // selection can, and that isn't a failure. A whole suite without a test is one.
         let mut cmds: Vec<(String, bool, bool)> = Vec::new();
         if self.full_suite.is_some() {
             if self.tests_total > 0 && (root.join("pyproject.toml").exists() || root.join("pytest.ini").exists()) {
@@ -138,17 +139,17 @@ impl ImpactReport {
             let packages = self.packages.iter().filter_map(|p| p.command.clone()).filter(|c| !is_pytest(c));
             cmds.extend(packages.map(|c| (c, false, false)));
             for c in &self.suites {
-                if cmds.iter().all(|(x, ..)| x != c) {
-                    cmds.push((c.clone(), true, false));
+                match cmds.iter_mut().find(|(x, ..)| x == c) {
+                    Some(same) => same.2 = false,
+                    None => cmds.push((c.clone(), true, false)),
                 }
             }
         } else {
             // With no test files left: packages whose tests live in their code (Rust, Go) or run whole.
             let runs = |p: &&Planned| !run.is_empty() || p.tests.is_empty() || !is_pytest(&p.command);
-            cmds.extend(self.plan.iter().filter(runs).map(|p| (p.command.clone(), p.own, !p.tests.is_empty())));
+            cmds.extend(self.plan.iter().filter(runs).map(|p| (p.command.clone(), p.own, p.given)));
         }
-        // pytest exits 5 when a selection collects no tests: not a failure here. A whole suite
-        // without a test is one.
+        // pytest exits 5 when it collects no tests.
         let may_find_none = |c: &(String, bool, bool)| is_pytest(&c.0) && c.2;
         match cmds.as_slice() {
             [] => return None,
@@ -252,6 +253,9 @@ pub struct Planned {
     /// The project's own command (`test.commands`).
     #[serde(skip)]
     pub own: bool,
+    /// Its test files are in the command: it runs those, and not all there are.
+    #[serde(skip)]
+    pub given: bool,
 }
 
 fn is_pytest(command: &str) -> bool {
@@ -334,13 +338,14 @@ fn folder_running<'a>(own: &'a BTreeMap<String, String>, pk: &mut Packages, t: &
     own.keys().filter(|k| holds(k)).max_by_key(|k| k.len())
 }
 
-/// The folders in `test.commands` whose commands run `tests`, files gittem selects.
+/// The folders in `test.commands` whose commands run `tests`, files gittem selects, or that hold
+/// some of them.
 pub(super) fn folders_running<'t>(
     own: &BTreeMap<String, String>,
     pk: &mut Packages,
     tests: impl Iterator<Item = &'t str>,
 ) -> BTreeSet<String> {
-    tests.filter_map(|t| folder_running(own, pk, t).cloned()).collect()
+    tests.flat_map(|t| [folder_running(own, pk, t), own_folder(own, t)]).flatten().cloned().collect()
 }
 
 /// The project's own commands for changed code gittem selects no tests for (`untraced`), by
@@ -396,6 +401,7 @@ pub(super) fn commands_for(
             tests: ts.iter().map(|t| t.to_string()).collect(),
             why: tests_why(ts, why),
             own: true,
+            given: own[dir].contains("{tests}"),
         });
     }
     let py: Vec<&String> = rest.iter().copied().filter(|t| t.ends_with(".py")).collect();
@@ -406,6 +412,7 @@ pub(super) fn commands_for(
             tests: py.iter().map(|t| t.to_string()).collect(),
             why: tests_why(&py, why),
             own: false,
+            given: true,
         });
     }
     // C#: `dotnet test` per test project, filtered to the selected test classes (file name = class
@@ -433,6 +440,7 @@ pub(super) fn commands_for(
             tests: ts.iter().map(|t| t.to_string()).collect(),
             why: tests_why(&ts, why),
             own: false,
+            given: true,
         });
     }
     // JS: a package whose test script is one vitest or jest command runs just its selected test
@@ -473,7 +481,8 @@ pub(super) fn commands_for(
             ),
         };
         if !out.iter().any(|o| o.command == command) {
-            out.push(Planned { command, package: Some(p.dir.clone()), tests, why, own: false });
+            let given = !tests.is_empty();
+            out.push(Planned { command, package: Some(p.dir.clone()), tests, why, own: false, given });
         }
     }
     for p in packages.iter().filter(|p| matches!(p.kind.as_str(), "cargo" | "go")) {
@@ -492,7 +501,14 @@ pub(super) fn commands_for(
             (c, 0) => format!("{c} of its files changed"),
             (c, i) => format!("{c} of its files changed, {i} use the change"),
         };
-        out.push(Planned { command: cmd.clone(), package: Some(p.dir.clone()), tests: vec![], why, own: false });
+        out.push(Planned {
+            command: cmd.clone(),
+            package: Some(p.dir.clone()),
+            tests: vec![],
+            why,
+            own: false,
+            given: false,
+        });
     }
     out
 }

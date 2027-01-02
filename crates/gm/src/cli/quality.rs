@@ -344,7 +344,9 @@ pub(crate) fn affected_tests(
     if rev.is_some() {
         eprintln!("gm test: the code graph is {}", report.graph);
     }
-    for p in report.plan.iter().filter(|_| sel.full_suite.is_none()) {
+    // A command given with `--cmd` runs instead of these.
+    let given = cmd.is_some_and(|c| !c.trim().is_empty());
+    for p in report.plan.iter().filter(|_| sel.full_suite.is_none() && !given) {
         let c = if p.command.len() > 100 {
             format!("{}…", &p.command[..p.command.floor_char_boundary(99)])
         } else {

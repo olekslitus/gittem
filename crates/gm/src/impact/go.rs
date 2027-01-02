@@ -175,5 +175,6 @@ pub(super) fn command(module: &str, packages: &[GoPackage]) -> Option<Planned> {
         tests: vec![],
         why,
         own: false,
+        given: false,
     })
 }

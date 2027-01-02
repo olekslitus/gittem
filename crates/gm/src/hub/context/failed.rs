@@ -107,7 +107,7 @@ mod tests {
             };
             command(&hub, &req, &t).is_some()
         };
-        assert!(!tested("cd . && gm test --affected"));
+        assert!(!tested("cd . && gm test --affected") && !tested("gittem test --affected"));
         assert!(tested("gm test --affected; npm run build"));
         let said = ask("failed", false, out);
         assert!(said.contains("`cd web && npm run build`"), "{said}");

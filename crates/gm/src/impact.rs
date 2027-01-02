@@ -891,7 +891,7 @@ pub fn analyze(root: &Path, idx: &CodeIndex, req: &Request) -> anyhow::Result<Im
                 files.len(),
                 files[0]
             );
-            plan.push(Planned { command, package: Some(dir), tests: vec![], why, own: true });
+            plan.push(Planned { command, package: Some(dir), tests: vec![], why, own: true, given: false });
         }
     }
     let commands: Vec<String> = plan.iter().map(|p| p.command.clone()).collect();
