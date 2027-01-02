@@ -44,7 +44,7 @@ Besides [conflicts](docs/guide/conflicts.md), gittem helps agents [find code](do
 
 ## What goes where
 
-gittem needs no account, has no server of its own and sends its makers nothing. The hub keeps a record of what the hooks did in `~/.gittem`, on your machine. It contacts:
+gittem needs no account or hosted service, and sends its makers nothing. The hub keeps a record of what the hooks did in `~/.gittem`, on your machine. It contacts:
 
 - **GitHub**, to read pull requests and CI, with `gh`'s sign-in, `GITHUB_TOKEN` or `GH_TOKEN` if there is one;
 - **your git remote**, to fetch the main branches and update local copies that are only behind and not checked out;
@@ -63,7 +63,7 @@ With v0.1.1, for each repository:
 3. Delete the `gittem` entry from `.mcp.json`. For Codex or Gemini CLI, also run `codex mcp remove gittem` or `gemini mcp remove gittem`.
 4. Delete `.gittem/` if you don't need the settings and notes in it.
 
-Then stop the hub with `kill $(lsof -ti tcp:7420 -sTCP:LISTEN)`, and delete `gm` and `gittem` from `~/.local/bin`. Leave `~/.gittem`: it can hold worktrees you made or removed with `gm worktree`, with work you haven't committed.
+Then stop the hub: `lsof -nP -iTCP:7420 -sTCP:LISTEN` shows its process. Check that the command is `gm`, and `kill` its PID. Last, delete `gm` and `gittem` from `~/.local/bin`. Leave `~/.gittem`: it can hold worktrees you made or removed with `gm worktree`, with work you haven't committed.
 
 ## More
 
