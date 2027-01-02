@@ -719,3 +719,44 @@ fn entires_settings_come_with_every_worktree() {
     off(Path::new(&make("rules", true).path));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A hook that pushes finds the person's choice in place, and no worktree is made without it.
+#[test]
+fn entires_settings_are_there_before_a_hook_runs() {
+    const FILE: &str = ".entire/settings.local.json";
+    let (base, repo) = fixture("entire-hook");
+    let nolog = |_: &str| {};
+    let off = r#"{"strategy_options": {"push_sessions": false}}"#;
+    std::fs::create_dir_all(repo.main.join(".entire")).unwrap();
+    std::fs::write(repo.main.join(FILE), off).unwrap();
+    let hook = repo.common.join("hooks/post-checkout");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    let log = base.join("hook.log");
+    let there = format!("test -f {FILE} && test -f f1.txt && echo \"$1 $3 there\" >> {}", log.display());
+    std::fs::write(&hook, format!("#!/bin/sh\n{there}\n")).unwrap();
+    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let make = |branch: &str, no_setup: bool| {
+        new(&repo, &NewOpts { branch: branch.into(), no_setup, ..Default::default() }, &nolog)
+    };
+    let at = sh(&repo.main, &["rev-parse", "origin/main"]).trim().to_string();
+    let hooks = || std::fs::read_to_string(&log).unwrap_or_default().lines().map(String::from).collect::<Vec<_>>();
+    // A plain checkout: run once, as `git worktree add` runs it.
+    let c = make("plain", true).unwrap();
+    assert_eq!(hooks(), [format!("{} 1 there", "0".repeat(at.len()))], "{:?}", c.notes);
+    assert_eq!(sh(Path::new(&c.path), &["status", "--porcelain"]), "");
+    // A copy of the template, where copies work (the template's own checkout runs the hook too).
+    make("copied", false).unwrap();
+    assert!(hooks().last().unwrap().ends_with("1 there"), "{:?}", hooks());
+
+    // The repository wants the file committed: nothing is left of the worktree.
+    std::fs::write(repo.main.join(".entire/.gitignore"), "!settings.local.json\n").unwrap();
+    sh(&repo.main, &["add", "-f", ".entire/.gitignore"]);
+    sh(&repo.main, &["commit", "-qm", "unignore"]);
+    sh(&repo.main, &["push", "-q", "origin", "main"]);
+    sh(&repo.main, &["fetch", "-q", "origin"]);
+    let e = make("refused", true).unwrap_err().to_string();
+    assert!(e.contains("no worktree made") && e.contains("git doesn't ignore"), "{e}");
+    assert!(!repo.root(&Config::default()).join("refused").exists());
+    assert_eq!(sh(&repo.main, &["branch", "--list", "refused"]), "");
+    let _ = std::fs::remove_dir_all(&base);
+}

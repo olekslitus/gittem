@@ -7,16 +7,20 @@
 //! agent's tokens in it (`review_profiles`), and permissions that Entire takes from this file only
 //! (`external_agents`). Where that part isn't enough, or can't be read, sessions aren't pushed.
 //!
+//! Checkpoints wait in a queue that all worktrees of a clone share, so the file has to be there
+//! before anything can push from a new one, a post-checkout hook included.
+//!
 //! Keys and their meaning: `cmd/entire/cli/settings/settings.go` in github.com/entireio/cli at
 //! c27c66674e4a814111f38ba00d74462b2935f0b9. Entire refuses a file with a key or type it doesn't
-//! know, and then pushes as if there were none, so nothing unknown is ever written.
+//! know, so nothing unknown is ever written.
 
+use std::io::Write;
 use std::path::Path;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
-use super::{Repo, image};
+use super::{Config, Repo, image};
 use crate::git;
 
 const FILE: &str = ".entire/settings.local.json";
@@ -24,7 +28,7 @@ const FILE: &str = ".entire/settings.local.json";
 const RULES: &str = ".entire/redactors";
 
 enum Key {
-    /// Holds publishing back, or the committed settings aren't valid without it.
+    /// Holds publishing back, or the committed settings can need it to be valid.
     Keep,
     /// Allows more than without it, or has nothing to do with it.
     Leave,
@@ -45,8 +49,8 @@ fn judge(path: &[&str], v: &Value, remotes: &[&str]) -> Key {
         (["strategy_options", "checkpoint_push_remote"], Value::String(s)) if remotes.contains(&s.as_str()) => {
             Key::Keep
         }
-        // A committed model without the provider that is set here makes Entire refuse all settings.
-        (["summary_generation", "provider" | "model"], Value::String(s)) if is_name(s) => Key::Keep,
+        // Entire refuses a committed model when no provider is set.
+        (["summary_generation", "provider"], Value::String(s)) if is_name(s) => Key::Keep,
         (["redaction", "drop_images"], Value::Bool(b)) => flag(*b),
         (["redaction", "externalize_images"], Value::Bool(_)) => Key::Leave,
         (["redaction", "images"], Value::String(s)) if s == "drop" => Key::Keep,
@@ -58,12 +62,11 @@ fn judge(path: &[&str], v: &Value, remotes: &[&str]) -> Key {
         (["redaction", "custom_redactions", _] | ["redaction", "pii", "custom_patterns", _], Value::String(s)) => {
             flag(!s.is_empty())
         }
-        (["enabled" | "telemetry" | "overlap_check" | "disable_session_intent" | "commit_linking"], _)
-        | (["strategy_options" | "summary_generation" | "redaction", ..], _)
-            if !is_option(path) =>
-        {
-            Key::Stop
-        }
+        (
+            ["enabled" | "telemetry" | "overlap_check" | "disable_session_intent" | "commit_linking"]
+            | ["strategy_options" | "redaction", ..],
+            _,
+        ) if !is_option(path) => Key::Stop,
         // Another way to store sessions, with options of its own: they may go somewhere else.
         (["checkpoints"], _) => Key::Stop,
         _ => Key::Leave,
@@ -88,9 +91,9 @@ fn is_store(v: &Value) -> bool {
         && repo.split('/').all(|s| plain(s) && s != "." && s != "..")
 }
 
-/// An agent's or a model's name.
+/// An agent's name: `claude-code`.
 fn is_name(s: &str) -> bool {
-    s.len() <= 100 && !s.contains("://") && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-/:[]".contains(c))
+    s.len() <= 30 && s.chars().all(|c| c.is_ascii_lowercase() || c == '-')
 }
 
 struct Walk<'a> {
@@ -179,48 +182,79 @@ fn read(file: &Path) -> Option<Result<String, &'static str>> {
     }
 }
 
-/// Give the worktree at `path` the person's choices, if it has none of its own. Returns notes. An
-/// error when it couldn't: what is pushed from there then follows the committed settings.
-pub(super) fn carry(repo: &Repo, path: &Path) -> Result<Vec<String>> {
-    let to = path.join(FILE);
-    if to.symlink_metadata().is_ok() {
-        return Ok(vec![]);
-    }
-    let listed = |args: &[&str]| git::read(&repo.main, args).is_some_and(|f| !f.trim().is_empty());
-    // Rules git doesn't track, or that the person changed.
-    let own_rules = repo.main.join(RULES).symlink_metadata().is_ok() && listed(&["ls-files", "-o", "-m", "--", RULES]);
-    let text = match read(&repo.main.join(FILE)) {
-        None if !own_rules => return Ok(vec![]),
-        None => Ok("{}".to_string()),
-        // Entire ignores a file that git tracks.
-        Some(_) if listed(&["ls-files", "--", FILE]) => Ok("{}".to_string()),
-        Some(t) => t,
-    };
-    let remotes = git::read(&repo.main, &["remote"]).unwrap_or_default();
-    let remotes: Vec<&str> = remotes.lines().collect();
-    let (settings, notes) = reduced(text.as_deref().map_err(|e| *e), own_rules, &remotes);
-    if !settings.is_empty() {
-        write(repo, path, &settings).map_err(|e| {
-            anyhow::anyhow!(
-                "the worktree at {} doesn't have your settings for Entire ({e}), so a push from it can publish agents' sessions. Before you push, run `entire configure --local --skip-push-sessions` there, or fix this and run `gm worktree setup`",
-                path.display()
-            )
-        })?;
-    }
-    Ok(notes)
+/// What a new worktree gets of the person's choices.
+pub(super) struct Choices {
+    settings: Map<String, Value>,
+    notes: Vec<String>,
 }
 
-fn write(repo: &Repo, path: &Path, settings: &Map<String, Value>) -> Result<()> {
-    let dir = path.join(".entire");
-    ensure!(!dir.is_symlink(), ".entire is a link");
-    // So that nobody commits it: Entire's own .gitignore usually names it.
-    let ignored = || git::run(path, &["check-ignore", "-q", "--", FILE]).is_ok();
-    if !ignored() {
-        image::exclude(&repo.common, "# gittem: a person's settings for Entire", &[FILE]);
-        ensure!(ignored(), "git doesn't ignore {FILE}");
+impl Choices {
+    /// Those of the main checkout, when it has any. Nothing when the project's own `copy` list takes
+    /// the whole file, or when Entire doesn't read it: behind a link, or tracked by git.
+    pub(super) fn of(repo: &Repo, cfg: &Config) -> Result<Option<Choices>> {
+        let (file, rules) = (repo.main.join(FILE), repo.main.join(RULES));
+        let text = read(&file);
+        if repo.main.join(".entire").is_symlink() || text.is_none() && rules.symlink_metadata().is_err() {
+            return Ok(None);
+        }
+        let listed = |p: &String| globset::Glob::new(p).is_ok_and(|g| g.compile_matcher().is_match(FILE));
+        if text.is_some() && cfg.copy.iter().flatten().any(listed) {
+            return Ok(None);
+        }
+        let lines = |args: &[&str]| git::try_read(&repo.main, args).context("reading your settings for Entire");
+        let tracked = text.is_some() && !lines(&["ls-files", "--", FILE])?.trim().is_empty();
+        // Rules git doesn't track, or that the person changed.
+        let changed = ["status", "--porcelain", "--ignored=matching", "--untracked-files=all", "--", RULES];
+        let own_rules = rules.symlink_metadata().is_ok() && !lines(&changed)?.trim().is_empty();
+        let text = text.filter(|_| !tracked).unwrap_or_else(|| Ok("{}".to_string()));
+        let remotes = lines(&["remote"])?;
+        let remotes: Vec<&str> = remotes.lines().collect();
+        let (settings, notes) = reduced(text.as_deref().map_err(|e| *e), own_rules, &remotes);
+        Ok((!notes.is_empty()).then_some(Choices { settings, notes }))
     }
-    let text = serde_json::to_string_pretty(settings)? + "\n";
-    Ok(crate::files::write_private(&path.join(FILE), text.as_bytes())?)
+
+    /// Whether there is a file to write.
+    pub(super) fn hold_back(&self) -> bool {
+        !self.settings.is_empty()
+    }
+
+    /// Give them to the worktree at `path`, unless it has settings of its own. Returns notes.
+    pub(super) fn give(&self, repo: &Repo, path: &Path) -> Result<Vec<String>> {
+        let (dir, to) = (path.join(".entire"), path.join(FILE));
+        if !self.hold_back() {
+            return Ok(self.notes.clone());
+        }
+        ensure!(!dir.is_symlink(), ".entire is a link");
+        if to.symlink_metadata().is_ok() {
+            return Ok(vec![]);
+        }
+        // So that nobody commits it: Entire's own .gitignore usually names it.
+        if ensure_ignored(path).is_err() {
+            image::exclude(&repo.common, "# gittem: a person's settings for Entire", &[FILE]);
+            ensure_ignored(path)?;
+        }
+        std::fs::create_dir_all(&dir)?;
+        let text = serde_json::to_string_pretty(&self.settings)? + "\n";
+        let mut o = std::fs::File::options();
+        std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+        match o.write(true).create_new(true).open(&to) {
+            // Written by someone else just now: theirs.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(vec![]),
+            Err(e) => Err(e.into()),
+            Ok(mut f) => {
+                f.write_all(text.as_bytes()).inspect_err(|_| _ = std::fs::remove_file(&to))?;
+                Ok(self.notes.clone())
+            }
+        }
+    }
+}
+
+/// Whether git leaves the file alone in the worktree at `path`.
+pub(super) fn ensure_ignored(path: &Path) -> Result<()> {
+    // A branch that tracks it has its own, which Entire ignores.
+    let tracked = || git::run(path, &["ls-files", "--error-unmatch", "--", FILE]).is_ok();
+    ensure!(git::run(path, &["check-ignore", "-q", "--", FILE]).is_ok() || tracked(), "git doesn't ignore {FILE}");
+    Ok(())
 }
 
 #[cfg(test)]
@@ -283,10 +317,10 @@ mod tests {
             // No summary by a model either, and the provider a committed model needs.
             (
                 r#"{"strategy_options": {"push_sessions": false, "summarize": {"enabled": false, "model": "m"}},
-                    "summary_generation": {"provider": "codex"}, "commit_linking": "prompt"}"#,
+                    "summary_generation": {"provider": "codex", "model": "m"}, "commit_linking": "prompt"}"#,
                 r#"{"strategy_options": {"push_sessions": false, "summarize": {"enabled": false}},
                     "summary_generation": {"provider": "codex"}, "commit_linking": "prompt"}"#,
-                &["apply here too", "main checkout: strategy_options.summarize.model"],
+                &["apply here too", "main checkout: strategy_options.summarize.model, summary_generation.model"],
             ),
             // Entire takes these in any letter case, and refuses a whole file for a key it doesn't know.
             (r#"{"Overlap_Check": false}"#, r#"{"overlap_check": false}"#, &["apply here too"]),

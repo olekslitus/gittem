@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use anyhow::{Result, anyhow, bail};
 
+use super::entire::Choices;
 use super::register::{clone_image, copy_template, register_copy, register_image, unique_admin};
 use super::setup::{copy_files, run_steps};
 use super::spare::take_spare;
@@ -25,6 +26,13 @@ fn post_checkout_hook(repo: &Repo, path: &Path) -> Option<PathBuf> {
         None => repo.common.join("hooks"),
     };
     Some(dir.join("post-checkout")).filter(|h| h.is_file())
+}
+
+/// Run the post-checkout hook with the arguments git gives it: previous HEAD, new HEAD, 1 for a
+/// branch. Returns a note when it failed.
+fn run_post_checkout(path: &Path, from: &str, to: &str) -> Option<String> {
+    let r = git::run(path, &["hook", "run", "--ignore-missing", "post-checkout", "--", from, to, "1"]);
+    r.err().map(|e| format!("the post-checkout hook failed: {}", e.to_string().lines().last().unwrap_or_default()))
 }
 
 /// Put a copy of the template (detached at `at`) on its branch. When the branch starts at `at`,
@@ -67,12 +75,7 @@ fn switch(
             if post_checkout_hook(repo, path).is_none() {
                 return Ok(None);
             }
-            // The arguments `git checkout` gives it: previous HEAD, new HEAD, 1 for a branch.
-            return Ok(git::run(path, &["hook", "run", "--ignore-missing", "post-checkout", "--", at, at, "1"])
-                .err()
-                .map(|e| {
-                    format!("the post-checkout hook failed: {}", e.to_string().lines().last().unwrap_or_default())
-                }));
+            return Ok(run_post_checkout(path, at, at));
         }
     }
     let mut args: Vec<&str> = vec!["checkout", "-q", "-f"];
@@ -132,6 +135,11 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
         let at = git::run(&repo.main, &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")])
             .map_err(|_| anyhow!("base {base} doesn't exist"))?;
         (vec!["--no-track".into(), "-b".into(), branch.clone(), base.clone()], base, Some(at.trim().to_string()))
+    };
+    // Read before there is a worktree, and given to it before a hook runs there.
+    let choices = Choices::of(repo, &cfg)?;
+    let not_made = |e: anyhow::Error| {
+        anyhow!("no worktree made: it can't have your settings for Entire ({e}), and without them a push from it can publish agents' sessions")
     };
     let mut notes = vec![format!("configuration: {from}")];
     let mut phases: Vec<(String, u64)> = Vec::new();
@@ -213,6 +221,13 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
         };
         match copied {
             Ok(()) => {
+                match choices.as_ref().map(|c| c.give(repo, &path)).transpose() {
+                    Ok(said) => notes.extend(said.into_iter().flatten()),
+                    Err(e) => {
+                        undo(&img);
+                        return Err(not_made(e));
+                    }
+                }
                 match switch(repo, &path, &checkout, start.as_deref(), &t.commit, &base) {
                     Ok(note) => notes.extend(note),
                     Err(e) => {
@@ -236,6 +251,10 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
     if how == "checkout" {
         let p = path.to_string_lossy().into_owned();
         let mut args: Vec<&str> = vec!["worktree", "add", "-q"];
+        let first = choices.as_ref().filter(|c| c.hold_back());
+        if first.is_some() {
+            args.push("--no-checkout");
+        }
         if checkout.len() == 1 {
             args.extend([p.as_str(), checkout[0].as_str()]);
         } else if checkout.contains(&"--track".to_string()) {
@@ -244,6 +263,32 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
             args.extend(["--no-track", "-b", &branch, p.as_str(), base.as_str()]);
         }
         git::run(&repo.main, &args)?;
+        if let Some(c) = first {
+            let fill = || {
+                let said = c.give(repo, &path)?;
+                git::run(&path, &["reset", "-q", "--hard"])?;
+                // The branch's own .gitignore files are there now.
+                super::entire::ensure_ignored(&path)?;
+                anyhow::Ok(said)
+            };
+            match fill() {
+                Ok(said) => notes.extend(said),
+                Err(e) => {
+                    let _ = git::run(&repo.main, &["worktree", "remove", "--force", "--force", &p]);
+                    if checkout.len() > 1 {
+                        let _ = git::run(&repo.main, &["branch", "-q", "-D", &branch]);
+                    }
+                    return Err(not_made(e));
+                }
+            }
+            if post_checkout_hook(repo, &path).is_some()
+                && let Some(head) = git::read_trimmed(&path, &["rev-parse", "HEAD"])
+            {
+                notes.extend(run_post_checkout(&path, &"0".repeat(head.len()), &head));
+            }
+        } else {
+            notes.extend(choices.iter().map(|c| c.give(repo, &path)).collect::<Result<Vec<_>>>()?.into_iter().flatten());
+        }
         mark("checkout", &mut phases);
     }
     let copied = copy_files(repo, &path, &cfg);
@@ -251,7 +296,6 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
     if copied > 0 {
         notes.push(format!("{copied} local file(s) copied from the main checkout"));
     }
-    notes.extend(super::entire::carry(repo, &path)?);
     let ran = if o.no_setup {
         Vec::new()
     } else {
