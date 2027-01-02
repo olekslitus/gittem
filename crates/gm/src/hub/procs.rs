@@ -319,6 +319,10 @@ impl Procs {
         // Before the lock: it may start the cache's server. With a stage, `gm run` decides.
         let cache = if def.stage.is_none() { crate::build_cache::env(checkout) } else { BTreeMap::new() };
         let mut g = self.inner.lock().unwrap();
+        // Under the lock, as `stop_all` has it: one started now would outlive the hub.
+        if SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("the hub is stopping".into());
+        }
         if let Some(e) = g.get(&k).filter(|e| live(&e.status.state)) {
             return Ok(e.status.clone());
         }
@@ -713,6 +717,13 @@ impl Procs {
                 unsafe { libc::kill(-g, libc::SIGTERM) };
             }
         }
+    }
+
+    /// After [`Self::stop_all`]: wait until they have ended, and kill what hasn't after 5 s.
+    pub async fn stopped(&self) {
+        let pids: Vec<_> =
+            self.inner.lock().unwrap().values().filter(|e| live(&e.status.state)).map(|e| e.status.pid).collect();
+        futures_util::future::join_all(pids.into_iter().map(crate::node::stop_group)).await;
     }
 }
 

@@ -33,6 +33,37 @@ pub(crate) fn tools(repo: PathBuf, json: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The exit code of `gm diag` and `gm coverage` when a tool they ran didn't get to its answer.
+const NOT_CHECKED: i32 = 2;
+
+/// What `gm diag` ends with, and its exit code. A checker that failed found nothing, which doesn't
+/// mean there is nothing.
+fn diag_end(r: &crate::diagnostics::Report) -> (String, i32) {
+    let errors = r.new.iter().filter(|d| d.severity == "error").count();
+    let mut out = format!(
+        "{} new problems ({errors} errors){}; {} ms",
+        r.new.len(),
+        if r.base.is_some() { format!(", {} already in the base", r.existing) } else { String::new() },
+        r.ms
+    );
+    let failed: Vec<_> = r.runs.iter().filter(|x| x.status == "failed").map(|x| (&x.tool, &x.unit)).collect();
+    if !failed.is_empty() {
+        out.push_str(&format!("\nNot checked: {} failed, so there can be more problems.", places(&failed)));
+    }
+    let code = match (errors, failed.len()) {
+        (0, 0) => 0,
+        (0, _) => NOT_CHECKED,
+        _ => 1,
+    };
+    (out, code)
+}
+
+/// Each tool and the folder it ran in: `tsc in web, ty in .`.
+fn places(runs: &[(&String, &String)]) -> String {
+    let at = |u: &str| if u.is_empty() { ".".to_string() } else { u.to_string() };
+    runs.iter().map(|(t, u)| format!("{t} in {}", at(u))).collect::<Vec<_>>().join(", ")
+}
+
 /// `gm diag`: the type and lint problems the change introduced.
 pub(crate) fn diag(repo: PathBuf, base: Option<String>, jobs: String, json: bool) -> anyhow::Result<()> {
     let root = repo.canonicalize()?;
@@ -56,18 +87,19 @@ pub(crate) fn diag(repo: PathBuf, base: Option<String>, jobs: String, json: bool
         for d in &r.new {
             println!("{}:{}:{}: {} {} {} [{}]", d.path, d.line, d.col, d.severity, d.tool, d.message, d.code);
         }
-        let errors = r.new.iter().filter(|d| d.severity == "error").count();
-        println!(
-            "{} new problems ({errors} errors){}; {} ms",
-            r.new.len(),
-            if r.base.is_some() { format!(", {} already in the base", r.existing) } else { String::new() },
-            r.ms
-        );
+        println!("{}", diag_end(&r).0);
     }
-    if r.new.iter().any(|d| d.severity == "error") {
-        std::process::exit(1);
+    match diag_end(&r).1 {
+        0 => Ok(()),
+        code => std::process::exit(code),
     }
-    Ok(())
+}
+
+/// Why `gm coverage` has no answer for a part of the code: a test run that failed before it wrote
+/// a report. Tests that fail and still write one were measured.
+fn unmeasured(r: &crate::coverage::Run) -> Option<String> {
+    let failed: Vec<_> = r.runs.iter().filter(|x| x.status == "failed").map(|x| (&x.tool, &x.unit)).collect();
+    (!failed.is_empty()).then(|| format!("Not measured: the run of {} failed.", places(&failed)))
 }
 
 /// `gm coverage`: the suite's coverage, the change's with --affected, or the kept runs with --history.
@@ -158,6 +190,9 @@ pub(crate) fn coverage(
                 &serde_json::json!({ "run": { "commit": r.commit, "scope": r.scope, "pct": r.pct(), "lines": r.lines, "covered": r.covered, "runs": r.runs, "ms": r.ms }, "patch": patch })
             )?
         );
+        if unmeasured(&r).is_some() {
+            std::process::exit(NOT_CHECKED);
+        }
         return Ok(());
     }
     for t in &r.runs {
@@ -171,10 +206,18 @@ pub(crate) fn coverage(
             t.detail.as_deref().map(|d| format!("\n    {}", d.replace('\n', "\n    "))).unwrap_or_default()
         );
     }
-    println!("{:.1}% of {} lines in {} files run by these tests", r.pct(), r.lines, r.files.len());
+    if r.files.is_empty() {
+        println!("Nothing was measured.");
+    } else {
+        println!("{:.1}% of {} lines in {} files run by these tests", r.pct(), r.lines, r.files.len());
+    }
     if let Some(p) = patch {
-        let pct = if p.lines == 0 { 100.0 } else { 100.0 * p.covered as f64 / p.lines as f64 };
-        println!("\nYour change: {} of {} changed code lines run by tests ({pct:.0}%)", p.covered, p.lines);
+        if p.lines == 0 {
+            println!("\nYour change: nothing to measure");
+        } else {
+            let pct = 100.0 * p.covered as f64 / p.lines as f64;
+            println!("\nYour change: {} of {} changed code lines run by tests ({pct:.0}%)", p.covered, p.lines);
+        }
         for (f, rs) in &p.uncovered {
             println!(
                 "  not run: {f}:{}",
@@ -190,7 +233,9 @@ pub(crate) fn coverage(
         for d in p.files.iter().filter(|d| d.before.is_some()) {
             println!("  {}: {:.1}% → {:.1}%", d.path, d.before.unwrap_or(0.0), d.now);
         }
-    } else if let Some(prev) = crate::coverage::history(&root).iter().rev().filter(|p| p.scope == "full").nth(1) {
+    } else if !r.files.is_empty()
+        && let Some(prev) = crate::coverage::history(&root).iter().rev().filter(|p| p.scope == "full").nth(1)
+    {
         println!(
             "previous full run ({}): {:.1}% → now {:.1}% ({:+.1})",
             prev.commit.get(..9).unwrap_or(""),
@@ -198,6 +243,10 @@ pub(crate) fn coverage(
             r.pct(),
             r.pct() - prev.pct
         );
+    }
+    if let Some(why) = unmeasured(&r) {
+        println!("\n{why}");
+        std::process::exit(NOT_CHECKED);
     }
     Ok(())
 }
@@ -419,4 +468,67 @@ pub(crate) fn affected_tests(
         }
     }
     Ok(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diagnostics::{Diag, Report, ToolRun};
+
+    /// A checker that failed isn't a change without problems, and a problem found still counts first.
+    #[test]
+    fn a_failed_checker_is_not_a_pass() {
+        let run = |tool: &str, status: &str| ToolRun {
+            tool: tool.into(),
+            job: "typecheck".into(),
+            lang: "typescript".into(),
+            unit: "web".into(),
+            status: status.into(),
+            ms: 1,
+            errors: 0,
+            warnings: 0,
+            detail: None,
+        };
+        let problem = |severity: &str| Diag {
+            tool: "tsc".into(),
+            path: "web/a.ts".into(),
+            line: 1,
+            col: 1,
+            severity: severity.into(),
+            code: "TS1".into(),
+            message: "no".into(),
+            text: String::new(),
+        };
+        let end = |statuses: &[&str], new: Vec<Diag>| {
+            let runs = statuses.iter().map(|s| run("tsc", s)).collect();
+            diag_end(&Report { runs, new, ..Default::default() })
+        };
+        for fine in [&["ran", "warm", "skipped"][..], &["missing"], &[]] {
+            let (said, code) = end(fine, vec![problem("warning")]);
+            assert!(code == 0 && !said.contains("Not checked"), "{fine:?}: {said}");
+        }
+        let (said, code) = end(&["ran", "failed"], vec![]);
+        assert!(
+            code == 2 && said.ends_with("Not checked: tsc in web failed, so there can be more problems."),
+            "{said}"
+        );
+        let (said, code) = end(&["failed"], vec![problem("error")]);
+        assert!(code == 1 && said.contains("Not checked"), "{said}");
+    }
+
+    #[test]
+    fn a_test_run_without_a_report_is_not_measured() {
+        let run = |status: &str, exit: i32| crate::coverage::Run {
+            runs: vec![crate::coverage::ToolRun {
+                tool: "pytest-cov".into(),
+                status: status.into(),
+                exit: Some(exit),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert_eq!(unmeasured(&run("failed", 2)).as_deref(), Some("Not measured: the run of pytest-cov in . failed."));
+        // Failing tests were measured all the same.
+        assert!(unmeasured(&run("ran", 1)).is_none() && unmeasured(&run("skipped", 0)).is_none());
+    }
 }

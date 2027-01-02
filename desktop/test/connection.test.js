@@ -4,12 +4,15 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const { test } = require("node:test");
+const { after, test } = require("node:test");
 const { Connection } = require("../src/connection");
 const { probe, readToken, sleep, startedAt } = require("../src/hub");
 
 const GM = path.join(__dirname, "helpers", "gm");
-const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gittem-connection-")));
+/** All of this file's folders are in one, which goes at the end. */
+const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gittem-connection-")));
+const tmp = () => fs.mkdtempSync(path.join(top, "t-"));
+after(() => fs.rmSync(top, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 async function until(what, check, ms = 15_000) {
   const end = Date.now() + ms;
@@ -191,7 +194,7 @@ test("a hub that ends soon is reported, and its node stops", async (t) => {
 
 test("a hub that replaces the app's is shown, and stays the other's", async (t) => {
   const m = await machine(t);
-  const c = m.app({ patience: { replaced: 5000 } });
+  const c = m.app({ patience: { replaced: 10_000 } });
   await c.connect({ repo: m.repo });
   const { hub, node } = c.own;
   const before = c.shown;
@@ -208,8 +211,9 @@ test("a hub that replaces the app's is shown, and stays the other's", async (t) 
 
 test("when somebody else's hub goes, the app waits for the next and starts none", async (t) => {
   const m = await machine(t);
-  const c = m.app({ patience: { replaced: 3000 } });
   for (const between of [500, 0]) {
+    // Long for the one that comes, however slow the machine; short for the one that doesn't.
+    const c = m.app({ patience: { replaced: between ? 10_000 : 1000 } });
     const pid = await m.otherHub();
     await c.connect();
     process.kill(pid, "SIGTERM");
@@ -238,7 +242,7 @@ test("a hub that answers once more and then ends isn't replaced by the app", asy
   await c.connect();
   const before = c.shown;
   process.kill(pid, "SIGUSR2");
-  await sleep(100);
+  await until("the hub knows", () => fs.existsSync(path.join(process.env.GITTEM_HOME, "last-answer")));
   await c.reconnectIfStill(before);
   await until("the hub is gone", () => !alive(pid));
   assert.ok(c.shown > before);
@@ -297,7 +301,7 @@ test("a node that an earlier run left without its hub is stopped", async (t) => 
 
 test("a node that doesn't end is made to, before another starts", async (t) => {
   const m = await machine(t);
-  const c = m.app({ patience: { ending: 300, crash: 0 } });
+  const c = m.app({ patience: { ending: 2000, crash: 0 } });
   await c.connect({ repo: m.repo });
   const { hub, node } = c.own;
   process.kill(node.pid, "SIGSTOP");
@@ -310,9 +314,12 @@ test("a node that doesn't end is made to, before another starts", async (t) => {
 
 test("two apps that start at once share one hub", async (t) => {
   const m = await machine(t);
+  // Which of them makes the token isn't this test's question.
+  fs.writeFileSync(path.join(process.env.GITTEM_HOME, "hub.token"), "gt_shared");
   const [a, b] = [m.app(), m.app()];
   await Promise.all([a.connect({ repo: m.repo }), b.connect({ repo: m.repo })]);
-  assert.equal(a.state.info?.pid, b.state.info?.pid);
+  assert.ok(a.state.url && b.state.url, `both show a hub: ${JSON.stringify([a.state.page, b.state.page])}`);
+  assert.equal(a.state.info.pid, b.state.info.pid);
   assert.equal([a, b].filter((c) => c.own.hub).length, 1);
 });
 

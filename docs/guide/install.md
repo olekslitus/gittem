@@ -8,7 +8,7 @@ The [quick start](getting-started.md) is enough for most people. This page has t
 curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
-It puts `gm` and `gittem` (one program, two names) in `~/.local/bin`, after checking the archive's SHA-256. There are builds for Linux and macOS, on x86_64 and arm64. `GITTEM_VERSION=0.1.1` picks a release, and `GITTEM_INSTALL_DIR` another folder.
+It puts `gm` and `gittem` (one program, two names) in `~/.local/bin`, after checking the archive's SHA-256. There are builds for Linux and macOS, on x86_64 and arm64. On Linux they need glibc 2.34 or newer, as in Ubuntu 22.04, Debian 12 and RHEL 9; not musl (Alpine). `GITTEM_VERSION=0.1.1` picks a release, and `GITTEM_INSTALL_DIR` another folder.
 
 If your shell then doesn't find `gm`, add `~/.local/bin` to your `PATH`.
 
@@ -43,7 +43,9 @@ Install the new version the way you installed the old one, then:
 gm hub restart
 ```
 
-The hub becomes the new version with its ports open: agents' requests wait a moment, and none fails. Agents pick up new tools in their next session.
+The hub becomes the new version with its ports open, so agents' new requests wait a moment instead of failing. Only on macOS, a hub you installed with `gm hub install` closes its ports for that moment.
+
+Services you started run again, except those with [`restart = "no"`](../reference/config.md#services). Agents you started on the Worktrees page end, and so do services that agents started: start them again. Agents pick up new tools in their next session.
 
 **From 0.1.1, once:** that hub can't hand over, so stop it and start it again: `gm hub stop`, then `gm up` in a repository. `gm hub status` shows the new version. Your projects, notes, watches and secrets stay. If `gm hub stop` finds no hub although the old one answers, install `lsof`, which it needs for a hub this old, or stop the hub the way you started it.
 
@@ -144,8 +146,21 @@ Logs go to `target/demo/*.log`. The token is kept in `~/.gittem/hub.token` (crea
 
 ```sh
 gm down             # in each repository
-gm down --purge     # also delete gittem's own files there, after asking
+gm down --purge     # in the last one: also delete gittem's own files, after asking
 gm hub uninstall    # if you had it start at login
 ```
 
-`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, such as the hub's data in `~/.gittem`, with the command that removes each. A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`.
+`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, with the command that removes each.
+
+`gm down --purge` also deletes:
+
+- `.gittem/` and `gittem.toml` in the repository: your settings, checks, notes, extensions and changelog entries. Commit first what you want to keep;
+- when no other project uses the hub, `~/.gittem`: the token, the secrets store, caches, history, and the trash of worktrees you removed.
+
+It lists them and asks first. It deletes by name, so a file of yours with another name stays, and is listed. **Don't delete `~/.gittem` by hand** while you have worktrees. On macOS, a worktree of a large repository (10,000 files or more, unless you set it otherwise) has its folder beside your checkout, but its files are on [a disk image](worktrees.md) in `~/.gittem`.
+
+`gm down --purge` changes nothing when it finds a worktree there, or something it can't look at. It says what in it isn't committed or pushed, and what to do. Keep what you need, run `gm worktree rm` on it, and try again. With `--yes`, it also stops for removed worktrees whose uncommitted changes are only in the trash: `gm worktree restore` brings them back. Without `--yes`, it asks whether to delete them.
+
+Without `--purge` those worktrees stay. After a restart, `gm worktree mount` in the repository mounts them again, which the hub did before.
+
+A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`.

@@ -101,7 +101,7 @@ interface Symbol {
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/hub` | `{ name, version, pid, repo: { path, name } \| null, projects: Project[], default_project: string \| null, started_at, token_hint }` (`repo` is the default project) |
+| GET | `/api/hub` | `{ name, version, pid, repo: { path, name } \| null, projects: Project[], default_project: string \| null, started_at, hands_over, restart_failed: { at, why } \| null, token_hint }` (`repo` is the default project; `restart_failed`: the last `gm hub restart` changed nothing, and why) |
 | GET | `/api/projects` | `{ default: string \| null, projects: Project[] }` |
 | POST | `/api/projects` | body `{ path: string, name?: string }` → `201 Project` (indexing starts in the background). `400 { error }` if the path is not absolute, doesn't exist, is a file, or is `/` or the home folder itself; `409 { error }` if already added. `~/` is expanded. |
 | DELETE | `/api/projects/:id` | `Project`. Only forgets the project; never touches files. |
@@ -902,7 +902,7 @@ Watches are kept in `hub-watches.json` and expire after `hours` (default 24, max
 - 2 if it was a failure (CI failed, changes requested, a conflict)
 - 124 on `--timeout`
 
-It survives hub restarts, and what happened while the hub was down fires once it is back. Run it as a background command and the agent is resumed when it exits. Measured: a job failure woke `gm wait` in 0.21 s, and watching an already-merged monorepo PR fired at once.
+It survives hub restarts, and what happened while the hub was down fires once it is back. Run it as a background command and the agent is resumed when it exits. For a pull request that already merged, it returns at once. The hub asks GitHub about every 30 seconds for watched projects, so an event can take longer than that to arrive.
 
 ## Inbox (`/api/inbox`)
 

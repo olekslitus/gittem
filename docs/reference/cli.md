@@ -63,7 +63,8 @@ Every command exits `0` on success, `1` on an error, and `3` when it needs a hub
 | `gm wait` | `0` the event happened; `2` it was a failure (CI failed, changes requested, a conflict, a job failed); `124` `--timeout` passed; `1` the watch expired or was removed |
 | `gm test` | the tests' own exit code; `0` when nothing is affected |
 | `gm failures` | `0` whatever the labels say: it reports |
-| `gm diag` | `1` when the change introduced an error |
+| `gm diag` | `1` when the change introduced an error; `2` when it found none but a checker failed, so the change isn't checked |
+| `gm coverage` | `2` when a test run failed before it wrote a report; failing tests that were measured don't change it |
 | `gm docs check` | `1` when a reference is broken; with `--base`, only references the change breaks or broken ones in docs it edits |
 | `gm changelog check` | `1` when the change moves the public surface without an entry, or can break callers and no entry says whether it does |
 | `gm deps --check` | `1` on license errors or a lockfile it can't read, or with `--fail-on`, on vulnerabilities at or above that severity or packages that weren't looked up |
@@ -120,13 +121,15 @@ gm down [PATH] [--purge [--yes]] [--hub <URL>]
 
 1. The hub forgets the project. If it has no other one, it stops, and no longer starts at login.
 2. gittem's entries come out of `.mcp.json` and the repository's agent settings (`.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json`). Other tools' entries stay, and a file with nothing else in it is removed. In the last project, so do the settings `gm up` added to Claude Code and Codex for secrets.
-3. What holds your settings or data stays, and is listed with the command that removes each: `.gittem/`, hooks installed for every repository, the hub's data folder, and `gm` itself.
+3. What holds your settings or data stays, and is listed with the command that removes each: `.gittem/`, hooks installed for every repository, the hub's data folder, and `gm` itself. For the data folder that is `gm down --purge`, and when no other project uses the hub and the folder holds worktrees' files or uncommitted work, `gm down` names them.
 
 | Flag | Meaning |
 |---|---|
-| `--purge` | Also delete `.gittem/` and, when no other project uses the hub, its data folder (token, secrets store, caches, history). Lists them and asks first. |
-| `--yes` | Don't ask before `--purge` deletes |
+| `--purge` | Also delete `.gittem/`, `gittem.toml` and, when no other project uses the hub, its data folder (token, secrets store, caches, history, the trash of removed worktrees). Your own notes, extensions and changelog entries in `.gittem/` go too: commit what you want to keep. Lists them and asks first. |
+| `--yes` | Don't ask before `--purge` deletes. It doesn't cover removed worktrees in the trash that have uncommitted changes, or may have (removed by gittem 0.1, or git couldn't say): then it stops, and without `--yes` it asks |
 | `--hub <URL>` | The hub to leave (default `GITTEM_HUB`, else `http://127.0.0.1:7420`) |
+
+`--purge` deletes only what gittem made, by name. Something else in those folders stays, and is listed. It changes nothing and exits with an error while the files of a worktree are in a folder it would delete. On macOS that is so for worktrees [on a disk image](../guide/worktrees.md): their folder is beside your checkout, and their files are in `~/.gittem`. It names each one, in any repository, with its uncommitted changes, its unpushed commits and what to do. A disk image that isn't mounted, or a record gm can't read, stops it too.
 
 ## `gm init`
 
@@ -199,7 +202,7 @@ The hub prints the GUI URL with the token. Anyone with the token can run command
 | `gm hub install [flags]` | Starts the hub now and at every login, with the flags above: a launchd agent on macOS (`~/Library/LaunchAgents/com.gittem.hub.plist`), a systemd user unit on Linux (`~/.config/systemd/user/gittem-hub.service`). It restarts after a crash. Replaces a hub already running on the port. The token isn't written to the file. |
 | `gm hub uninstall` | Stops it and no longer starts it at login. Its data stays. |
 | `gm hub stop` | Stops the hub on this machine, however it was started |
-| `gm hub restart` | Starts the hub anew with the gm now installed, for after an update, without a gap: its ports stay open, requests that arrive meanwhile wait a moment, and waits (`gm wait`) go on. When the new gm doesn't start, the old hub goes on. Services the hub runs for a person are started again. Not on Windows. |
+| `gm hub restart` | Starts the hub anew with the gm now installed, for after an update. Its ports stay open, requests that arrive meanwhile wait a moment, and waits (`gm wait`) go on. On macOS, launchd starts a hub you installed with `gm hub install` again instead, so a request in that moment can fail; agents' tools ask again. A hub you started in a terminal on macOS goes on in the background. Before anything stops, the new gm shows that it runs and has the ports; if it can't, the old hub goes on, and the command says why. Services the hub runs for a person are started again. Not on Windows. |
 | `gm hub key add <MACHINE>` | Makes a key with which an agent on that machine or in that container reads code from this hub [over MCP](mcp.md#over-http). `--project <ID>` (repeatable) says what it opens, or `--all-projects`. The key is shown once. People only. |
 | `gm hub key list` | The keys, what each opens and whether it was used since the hub started. `--json` for scripts. |
 | `gm hub key revoke <KEY>` | Takes a key back, by name or id. It stops working at once. People only. |
@@ -724,7 +727,7 @@ gm diag [--repo <PATH>] [--base <REV>] [--jobs typecheck,lint] [--json]
 | `--jobs <LIST>` | Which jobs to run (default `typecheck,lint`) |
 | `--json` | Print the full report |
 
-Exit code `1` when the change introduced an error.
+Exit code `1` when the change introduced an error. `2` when it found none, but a checker failed (it crashed, or printed nothing gittem can read): the last line names it, and the change isn't checked. A checker that isn't installed is listed as `missing` and doesn't change the exit code.
 
 The base is checked once per commit, in a snapshot under `~/.gittem/base/`, and the result is cached. Teammates' hubs share these results through the [shared cache](#gm-cache), so a base one person checked isn't checked again by another. On a 22,000-file monorepo: 124 s for a cold base, 15 s with the base cached.
 
@@ -1244,6 +1247,8 @@ pytest-cov in .: ran (8412 ms, exit 0)
 Your change: 10 of 20 changed code lines run by tests (50%)
   not run: src/app/services/orders/refunds.py:62-63,67,70,74,77,80,83,86,89
 ```
+
+Exit code `2` when a test run failed before it wrote a report: the last line names it. Tests that fail and still write one were measured, and don't change the exit code. A change without measured lines says "nothing to measure".
 
 Only code lines count: a changed blank line or comment is not "uncovered". Reports are written to gittem's data folder (`~/.gittem/coverage/`), never into the repository.
 

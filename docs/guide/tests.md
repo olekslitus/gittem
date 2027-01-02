@@ -193,7 +193,7 @@ Your change: 10 of 20 changed code lines run by tests (50%)
   not run: src/app/services/orders/refunds.py:62-63,67,70,74,77,80,83,86,89
 ```
 
-Only code lines count: a changed blank line or comment is never "not run". An agent calls `coverage {}` after adding code; it can take as long as the tests, and says so when it is still running. Every run is kept per commit: `gm coverage --history` and **Health → Coverage** show the trend, and a **Check** for each checkout with changes ([coverage guide](health.md#coverage)).
+When a test run fails before it writes a report, the last line names it and the exit code is `2`: those lines weren't measured. Only code lines count: a changed blank line or comment is never "not run". An agent calls `coverage {}` after adding code; it can take as long as the tests, and says so when it is still running. Every run is kept per commit: `gm coverage --history` and **Health → Coverage** show the trend, and a **Check** for each checkout with changes ([coverage guide](health.md#coverage)).
 
 ## How far behind the base: `gm base`
 

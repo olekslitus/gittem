@@ -8,7 +8,7 @@
 // --version X also checks that the app's gm is version X, or a later build of it. --sandbox on
 // fails when Chromium runs without its sandbox (Linux). --out keeps screenshots and logs there.
 // --only <text> runs the steps with that in their name. --gm <path> is where the app's gm must run from.
-// No dependencies, so it runs on a machine that only has the app and Node.js.
+// No packages: it needs Node.js, git, and on Linux xwininfo.
 
 const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
@@ -202,6 +202,27 @@ function checkLinux() {
   assert.match(windows, /\("gittem-desktop" "gittem-desktop"\)/, `the window's class, in:\n${windows}`);
 }
 
+/**
+ * macOS draws the three window buttons over the page (`trafficLightPosition` in main.js). Nothing of
+ * the page may be clickable under them, and the window has to be draggable there.
+ */
+async function checkWindowButtons(app) {
+  const found = await evaluate(
+    app.devtools,
+    `JSON.stringify([24, 44, 64].map((x) => {
+      const at = document.elementFromPoint(x, 32);
+      const clickable = at.closest("a, button, input, select, textarea, [role=button]");
+      let drags = at;
+      while (drags && !["drag", "no-drag"].includes(getComputedStyle(drags).webkitAppRegion)) drags = drags.parentElement;
+      return { x, clickable: clickable?.outerHTML.slice(0, 120) ?? null, region: drags && getComputedStyle(drags).webkitAppRegion };
+    }))`,
+  );
+  for (const at of JSON.parse(found)) {
+    assert.equal(at.clickable, null, `nothing to click under the window buttons: ${found}`);
+    assert.equal(at.region, "drag", `the window can be dragged by its buttons' row: ${found}`);
+  }
+}
+
 /** The GUI is in the window: a heading that the page's own scripts rendered. */
 const guiLoaded = (port, app) =>
   until("the GUI in the window", 60_000, async () => {
@@ -228,6 +249,7 @@ const STEPS = {
     await guiLoaded(port, app);
     await sleep(1000);
     await shot(app.devtools, "2-gui");
+    if (process.platform === "darwin") await checkWindowButtons(app);
 
     const info = await get(port, "/api/hub");
     assert.ok(info.projects.some((p) => p.path === repo), "the repository is a project");
@@ -304,7 +326,8 @@ const STEPS = {
     await guiLoaded(port, app);
     const { hub, node } = running();
     await evaluate(app.devtools, "void setTimeout(() => { for (;;); }, 100)");
-    const answers = () => Promise.race([evaluate(app.devtools, "1").catch(() => 0), sleep(3000).then(() => 0)]);
+    // Only silence counts: an error would say that there is no page, not that it hangs.
+    const answers = () => Promise.race([evaluate(app.devtools, "1"), sleep(3000).then(() => 0)]);
     await until("the page hangs", 30_000, async () => !(await answers()));
     await app.quit();
     await until("the hub and the node end", 15_000, () => !isGm(hub, "hub") && !isGm(node, "node"));
@@ -350,6 +373,9 @@ const STEPS = {
   .finally(async () => {
     for (const app of apps) await app.quit().catch((e) => console.error(`still to quit: ${e.message}`));
     // What a failed step left, known by its id and when it started.
+    try {
+      running();
+    } catch {} // it never got as far as running anything
     for (const noted of notes) {
       for (const what of ["node", "hub"]) {
         if (!isSame(noted[what], what)) continue;

@@ -3,11 +3,13 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const { test } = require("node:test");
+const { after, test } = require("node:test");
 const hub = require("../src/hub");
 const pages = require("../src/pages");
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "gittem-hub-"));
+const top = fs.mkdtempSync(path.join(os.tmpdir(), "gittem-hub-"));
+const tmp = () => fs.mkdtempSync(path.join(top, "t-"));
+after(() => fs.rmSync(top, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 /** A server on a free port for one test. */
 async function serve(t, answer) {

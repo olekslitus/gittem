@@ -99,6 +99,8 @@ mod verify;
 mod weakened;
 mod worktree;
 
+use std::io::IsTerminal;
+
 use clap::FromArgMatches;
 
 /// Which build this is: the release, or the release and the commits since (see build.rs).
@@ -118,6 +120,7 @@ fn main() -> std::process::ExitCode {
     if std::env::args_os().nth(1).is_some_and(|a| a == "hub") {
         hub::memory::start();
     }
+    hub::handover::take();
     start()
 }
 
@@ -132,15 +135,26 @@ async fn start() -> std::process::ExitCode {
     }
 }
 
+/// What goes on stderr when RUST_LOG doesn't say. The programs that keep running tell what they do;
+/// a command that answers and exits keeps to warnings, so its answer isn't buried.
+fn log_level(cmd: &Cmd) -> &'static str {
+    match cmd {
+        Cmd::Hub { cmd: None, .. } | Cmd::Node { .. } | Cmd::Mcp { .. } => "info",
+        _ => "warn",
+    }
+}
+
 async fn run() -> anyhow::Result<()> {
     let cli = Cli::from_arg_matches(&cli::help::command().get_matches()).unwrap_or_else(|e| e.exit());
-    // MCP speaks JSON-RPC on stdout, so logs go to stderr. Commands that print an answer and
-    // exit keep to warnings, so the answer isn't buried.
-    let level =
-        if matches!(cli.cmd, Cmd::Notes { .. } | Cmd::Explore { .. } | Cmd::Context { .. }) { "warn" } else { "info" };
+    // MCP speaks JSON-RPC on stdout, so logs go to stderr: in color on a terminal, but not in a
+    // file or a pipe, where color codes are noise.
+    let color = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| level.into()))
+        .with_ansi(color)
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| log_level(&cli.cmd).into()),
+        )
         .init();
     // `gm check` and `gm config` list what's wrong with the settings themselves; the hub, `gm mcp`
     // and hooks have nobody reading their stderr.
@@ -721,4 +735,24 @@ pub(crate) fn languages_of(root: &std::path::Path) -> std::collections::BTreeMap
         }
     }
     m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_keeps_running_logs_what_it_does() {
+        cli::help::tests::on_a_main_stack(|| {
+            let level = |args: &[&str]| {
+                let m = cli::help::command().try_get_matches_from(args).unwrap();
+                log_level(&Cli::from_arg_matches(&m).unwrap().cmd)
+            };
+            assert_eq!(level(&["gm", "hub"]), "info");
+            assert_eq!(level(&["gm", "mcp"]), "info");
+            for answers in [&["gm", "up"][..], &["gm", "test", "--affected", "--plan"], &["gm", "hub", "status"]] {
+                assert_eq!(level(answers), "warn", "{answers:?}");
+            }
+        });
+    }
 }

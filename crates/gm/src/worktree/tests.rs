@@ -116,12 +116,11 @@ fn new_checks_out_when_the_template_cant_be_copied() {
     assert_eq!(runs(&base), 1);
     let hook = repo.common.join("hooks/post-checkout");
     std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-    std::fs::write(
+    crate::files::write_program(
         &hook,
-        format!("#!/bin/sh\necho \"$3 $(git symbolic-ref --short HEAD)\" >> {}\n", base.join("hook.log").display()),
+        &format!("#!/bin/sh\necho \"$3 $(git symbolic-ref --short HEAD)\" >> {}\n", base.join("hook.log").display()),
     )
     .unwrap();
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let c = new(&repo, &NewOpts { branch: "feat/plain".into(), ..Default::default() }, &nolog).unwrap();
     assert_eq!(c.how, "checkout");
     assert!(c.notes.iter().any(|n| n.starts_with("plain checkout: copies are off")), "says why: {:?}", c.notes);
@@ -147,15 +146,14 @@ fn post_checkout_hook_runs_without_a_checkout() {
     build_template(&repo, &repo.config(false).unwrap().0, &nolog).unwrap();
     let hook = repo.common.join("hooks/post-checkout");
     std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-    std::fs::write(
+    crate::files::write_program(
         &hook,
-        format!(
+        &format!(
             "#!/bin/sh\necho \"$1 $2 $3 $(git symbolic-ref --short HEAD)\" >> {}\n",
             base.join("hook.log").display()
         ),
     )
     .unwrap();
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let c = new(&repo, &NewOpts { branch: "hooked".into(), ..Default::default() }, &nolog).unwrap();
     let at = sh(&repo.main, &["rev-parse", "origin/main"]).trim().to_string();
     assert_eq!(
@@ -165,7 +163,7 @@ fn post_checkout_hook_runs_without_a_checkout() {
     );
     assert!(!c.notes.iter().any(|n| n.contains("hook failed")), "{:?}", c.notes);
     // A failing hook is reported; the worktree stays.
-    std::fs::write(&hook, "#!/bin/sh\necho nope >&2\nexit 3\n").unwrap();
+    crate::files::write_program(&hook, "#!/bin/sh\necho nope >&2\nexit 3\n").unwrap();
     let c = new(&repo, &NewOpts { branch: "hooked-2".into(), ..Default::default() }, &nolog).unwrap();
     assert!(c.notes.iter().any(|n| n.starts_with("the post-checkout hook failed")), "{:?}", c.notes);
     assert_eq!(sh(Path::new(&c.path), &["symbolic-ref", "--short", "HEAD"]).trim(), "hooked-2");
@@ -384,6 +382,218 @@ fn branch_names_follow_git() {
             "git accepts {bad:?}"
         );
     }
+}
+
+/// What `gm down --purge` has to leave alone: worktrees in gittem's data folder, and its trash.
+#[test]
+fn the_data_folder_says_what_work_it_holds() {
+    let (base, mut repo) = fixture("held");
+    let nolog = |_: &str| {};
+    let data = base.join("home");
+    repo.state = data.join("worktrees/app-00000001");
+    let look = || held::held(&[held::Folder::Data(&data)], true);
+    let found = look();
+    assert!(found.worktrees.is_empty() && found.trash.is_empty());
+
+    // One with its files there, and one beside the checkout, which stays when the folder goes.
+    let make = |branch: &str, path: Option<PathBuf>| {
+        let o = NewOpts { branch: branch.into(), path, no_setup: true, ..Default::default() };
+        PathBuf::from(new(&repo, &o, &nolog).unwrap().path).canonicalize().unwrap()
+    };
+    let (inside, beside) = (make("in", Some(data.join("cache/in"))), make("beside", None));
+    let of = |p: &Path| look().worktrees.remove(p).map(|i| i.what);
+    assert_eq!(of(&inside).as_deref(), Some("nothing uncommitted or unpushed"));
+    assert_eq!(of(&beside), None);
+    std::fs::write(inside.join("new.txt"), "x").unwrap();
+    sh(&inside, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    assert_eq!(of(&inside).as_deref(), Some("1 uncommitted change, 1 commit that isn't pushed"));
+    assert!(look().lines("").contains(&format!("gm worktree rm {}", inside.display())), "{}", look().lines(""));
+
+    // Removed with a change: only the trash has it. `in` had none, but its teardown writes a file.
+    std::fs::write(beside.join("f1.txt"), "edited").unwrap();
+    let force = RemoveOpts { force: true, ..Default::default() };
+    let id = remove(&repo, &beside, &force, &nolog).unwrap().trash.unwrap();
+    let t = look().trash;
+    assert!(t.len() == 1 && t[0].work && t[0].how.ends_with(&format!("gm worktree restore {id}")), "{t:?}");
+    assert!(t[0].what.ends_with("(beside), 1 uncommitted change"), "{t:?}");
+    std::fs::remove_file(inside.join("new.txt")).unwrap();
+    let yaml = repo.main.join(".gittem/worktrees.yaml");
+    let steps = std::fs::read_to_string(&yaml).unwrap();
+    std::fs::write(&yaml, steps.replace("teardown:\n", "teardown:\n  - echo x > made.txt\n")).unwrap();
+    remove(&repo, &inside, &RemoveOpts::default(), &nolog).unwrap();
+    let t = look().trash;
+    assert!(look().worktrees.is_empty() && t.len() == 2 && t.iter().all(|t| t.work), "{t:?}");
+
+    // An entry of an older gittem says 0 changes also where git had failed.
+    let entry = repo.state.join("trash").join(&id).join("entry.json");
+    let mut e: serde_json::Value = read_json(&entry).unwrap();
+    e["changed"] = 0.into();
+    e["clean"] = true.into();
+    save_json(&entry, &e);
+    assert_eq!(look().trash.iter().filter(|t| !t.work).count(), 1);
+    e.as_object_mut().unwrap().remove("clean");
+    save_json(&entry, &e);
+    assert!(look().trashed_work().any(|t| t.what.contains("maybe with uncommitted changes")), "{:?}", look().trash);
+
+    // What it can't look at may be work: an image that isn't mounted, one without a record, and
+    // records it can't read.
+    let image = repo.images_dir().join("a-1.asif");
+    std::fs::create_dir_all(repo.images_dir()).unwrap();
+    std::fs::write(&image, "").unwrap();
+    assert!(look().lines("").contains("no record of"), "{}", look().lines(""));
+    let meta = json_of_image(&base.join("app.worktrees/a"), &image);
+    std::fs::create_dir_all(repo.state.join("meta")).unwrap();
+    std::fs::write(repo.meta_path("a"), meta).unwrap();
+    assert_eq!(look().worktrees.len(), 1);
+    assert!(look().lines("").contains("isn't mounted"), "{}", look().lines(""));
+    std::fs::remove_file(&image).unwrap();
+    assert!(look().worktrees.is_empty(), "a record of an image that is gone holds nothing");
+    std::fs::write(repo.meta_path("b"), "{").unwrap();
+    std::fs::write(&entry, "").unwrap();
+    assert_eq!(look().worktrees.len(), 2, "{}", look().lines(""));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A worktree of any repository, with or without gittem's record, and a repository of its own.
+#[test]
+fn any_checkout_where_gittem_deletes_is_found() {
+    let (base, mut repo) = fixture("held-any");
+    let (settings, data) = (base.join("other/.gittem"), base.join("home"));
+    repo.state = data.join("worktrees/app-00000001");
+    std::fs::create_dir_all(settings.join("notes/old")).unwrap();
+    let add = |branch: &str, at: &Path| {
+        sh(&repo.main, &["worktree", "add", "-q", "-b", branch, at.to_str().unwrap()]);
+        std::fs::write(at.join("new.txt"), "x").unwrap();
+    };
+    let found = |f: held::Folder| {
+        let what = |(p, i): (PathBuf, held::Item)| (p.file_name().unwrap().to_string_lossy().into_owned(), i);
+        held::held(&[f], true).worktrees.into_iter().map(what).collect::<BTreeMap<_, _>>()
+    };
+    assert!(found(held::Folder::Settings(&settings)).is_empty());
+    add("feature", &settings.join("notes/old/feature"));
+    sh(&base, &["init", "-q", settings.join("extensions/clone").to_str().unwrap()]);
+    let f = found(held::Folder::Settings(&settings));
+    assert_eq!(f.keys().collect::<Vec<_>>(), ["clone", "feature"]);
+    assert_eq!(f["feature"].what, "1 uncommitted change");
+    let main = repo.main.canonicalize().unwrap();
+    assert!(f["feature"].how.starts_with(&format!("in {}: gm worktree rm ", main.display())), "{}", f["feature"].how);
+    assert!(f["clone"].how.contains("move it"), "{}", f["clone"].how);
+
+    // In the data folder: however deep in what gittem made. One elsewhere stays, and is named.
+    add("near", &data.join("cache/near"));
+    add("tree", &data.join("worktrees/mine/tree"));
+    let deep = data.join("cache/a/b/c/d/deep");
+    let o = NewOpts { branch: "deep".into(), path: Some(deep), no_setup: true, ..Default::default() };
+    new(&repo, &o, &|_| {}).unwrap();
+    assert_eq!(found(held::Folder::Data(&data)).keys().collect::<Vec<_>>(), ["deep", "near"]);
+    assert_eq!(held::held(&[held::Folder::Data(&data)], false).foreign, [data.join("worktrees/mine")]);
+    // Another setup's data folder in a repository's settings, with and without a hub.
+    std::fs::create_dir_all(settings.join("notes/home")).unwrap();
+    std::fs::write(settings.join("notes/home/hub.token"), "t").unwrap();
+    std::fs::create_dir_all(settings.join("notes/cli/worktrees/shop-0a1b2c3d/images")).unwrap();
+    let f = found(held::Folder::Settings(&settings));
+    assert!(f.contains_key("home") && f.contains_key("shop-0a1b2c3d"), "{f:?}");
+    // GITTEM_HOME names a checkout: its `build` isn't gittem's.
+    std::fs::create_dir_all(main.join("build")).unwrap();
+    assert_eq!(found(held::Folder::Data(&main)).keys().collect::<Vec<_>>(), ["app"]);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A common folder for worktrees can be gittem's own, as `worktrees.root` allows.
+#[test]
+fn checkouts_beside_what_gittem_keeps_of_worktrees_stay() {
+    let (base, mut repo) = fixture("held-beside");
+    let data = base.join("home");
+    let root = data.join("worktrees");
+    repo.state = root.join("app-0a1b2c3d");
+    build_template(&repo, &repo.config(false).unwrap().0, &|_| {}).unwrap();
+    // Worktrees of a person's own, right there and in a folder for the repository. They have
+    // folders with the names that gittem uses in its own.
+    let mine = [root.join("feature"), root.join("fix-0a1b2c3d"), root.join("app/setup")];
+    for (i, at) in mine.iter().enumerate() {
+        sh(&repo.main, &["worktree", "add", "-q", "-b", &format!("mine-{i}"), at.to_str().unwrap()]);
+        for f in ["setup/new.txt", "template/new.txt", "meta/new.json"] {
+            std::fs::create_dir_all(at.join(f).parent().unwrap()).unwrap();
+            std::fs::write(at.join(f), "x").unwrap();
+        }
+    }
+    let folder = held::Folder::Data(&data);
+    let found = held::held(&[folder], true);
+    assert!(found.worktrees.is_empty(), "{}", found.lines(""));
+    assert_eq!(found.states, [repo.state.clone()]);
+    assert_eq!(found.foreign, [root.join("app"), root.join("feature"), root.join("fix-0a1b2c3d")]);
+    held::delete(folder, &found, &[]).unwrap();
+    assert!(!repo.state.exists());
+    for at in &mine {
+        assert_eq!(sh(at, &["status", "--porcelain", "-uall"]).lines().count(), 3, "{}", at.display());
+    }
+
+    // A part of gittem's own that someone moved elsewhere: it isn't followed, and nothing goes.
+    let (elsewhere, state) = (base.join("disk/meta"), root.join("shop-0a1b2c3d"));
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::create_dir_all(state.join("trash")).unwrap();
+    std::fs::write(elsewhere.join("a.json"), "{}").unwrap();
+    std::os::unix::fs::symlink(&elsewhere, state.join("meta")).unwrap();
+    let found = held::held(&[folder], true);
+    assert!(found.states.is_empty() && found.lines("").contains("`meta` in it is a link"), "{}", found.lines(""));
+    held::delete(folder, &found, &[]).unwrap();
+    assert!(elsewhere.join("a.json").is_file() && state.join("trash").is_dir());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Only what gittem made goes, and the removed worktrees a person was asked about.
+#[test]
+fn what_gittem_didnt_make_or_nobody_asked_about_stays() {
+    let (base, mut repo) = fixture("held-delete");
+    let nolog = |_: &str| {};
+    let data = base.join("home");
+    repo.state = data.join("worktrees/app-00000001");
+    for f in ["hub.token", "hub-state.json", "cache/x", "mine/notes.txt"] {
+        std::fs::create_dir_all(data.join(f).parent().unwrap()).unwrap();
+        std::fs::write(data.join(f), "x").unwrap();
+    }
+    build_template(&repo, &repo.config(false).unwrap().0, &nolog).unwrap();
+    let removed = |branch: &str| {
+        let c = new(&repo, &NewOpts { branch: branch.into(), ..Default::default() }, &nolog).unwrap();
+        std::fs::write(Path::new(&c.path).join("f1.txt"), "edited").unwrap();
+        let force = RemoveOpts { force: true, ..Default::default() };
+        (c.path.clone(), remove(&repo, Path::new(&c.path), &force, &nolog).unwrap().trash.unwrap())
+    };
+    let (_, asked) = removed("asked");
+    let folder = held::Folder::Data(&data);
+    let found = held::held(&[folder], true);
+    assert!(found.worktrees.is_empty(), "{}", found.lines(""));
+    assert_eq!(found.foreign, [data.join("mine")]);
+    // Meanwhile another gm removes one, and puts an image where new worktrees have theirs.
+    let (path, later) = removed("later");
+    let image = repo.images_dir().join("new-1.asif");
+    std::fs::create_dir_all(repo.images_dir()).unwrap();
+    std::fs::write(&image, "x").unwrap();
+    std::fs::create_dir_all(data.join("logs")).unwrap();
+    held::delete(folder, &found, &found.trash).unwrap();
+    assert!(restore(&repo, &asked).is_err(), "it was asked about");
+    assert!(image.is_file() && data.join("mine/notes.txt").is_file());
+    assert!(!repo.template_dir().exists());
+    let mut left: Vec<_> = std::fs::read_dir(&data).unwrap().map(|e| e.unwrap().file_name()).collect();
+    left.sort();
+    assert_eq!(left, ["logs", "mine", "worktrees"], "`logs` came after the look");
+    restore(&repo, &later).unwrap();
+    assert_eq!(std::fs::read_to_string(Path::new(&path).join("f1.txt")).unwrap(), "edited");
+
+    // With nothing else in it, the folder goes too.
+    std::fs::remove_file(&image).unwrap();
+    std::fs::remove_dir_all(data.join("mine")).unwrap();
+    held::delete(folder, &held::held(&[folder], true), &[]).unwrap();
+    assert!(!data.exists() && Path::new(&path).join("f1.txt").is_file());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// gittem's record of a worktree at `path`, on `image`.
+fn json_of_image(path: &Path, image: &Path) -> String {
+    let (path, image) = (path.to_string_lossy(), image.to_string_lossy());
+    serde_json::json!({ "name": "a", "path": path, "branch": "a", "base": "main", "created": 0, "by": null,
+        "how": "copy", "ms": 0, "steps": [], "slot": 1, "image": image })
+    .to_string()
 }
 
 /// Detaches every volume mounted under `base` when dropped, so a failing test leaves none behind.
@@ -632,4 +842,43 @@ fn ignored_generated_files_come_with_a_worktree() {
     let c = new(&repo, &NewOpts { branch: "other".into(), ..Default::default() }, &nolog).unwrap();
     assert_eq!(of(&c), "title\n");
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Deleting the data folder deletes the disk image under a worktree that looks like any other.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_worktree_on_an_image_is_held_in_the_data_folder() {
+    image::IN_TESTS.with(|c| c.set(true));
+    let (base, mut repo) = fixture("held-image");
+    let _cleanup = Unmount(base.clone());
+    let data = base.join("home");
+    repo.state = data.join("worktrees/app-00000001");
+    let yaml = repo.main.join(".gittem/worktrees.yaml");
+    std::fs::write(&yaml, std::fs::read_to_string(&yaml).unwrap() + "store: image\n").unwrap();
+    let c = new(&repo, &NewOpts { branch: "img".into(), ..Default::default() }, &|_| {}).unwrap();
+    let p = PathBuf::from(&c.path);
+    assert!(image::is_mounted(&p), "{:?}", c.notes);
+    assert!(!p.starts_with(&data), "its path says nothing about where its files are");
+    std::fs::write(p.join("new.txt"), "x").unwrap();
+    let look =
+        || held::held(&[held::Folder::Data(&data)], true).worktrees.into_values().map(|i| i.what).collect::<Vec<_>>();
+    assert_eq!(look(), ["1 uncommitted change"]);
+    // With its record lost, the image itself says where it is.
+    let record = repo.meta_path(&folder_name(&c.path));
+    std::fs::rename(&record, base.join("kept")).unwrap();
+    assert_eq!(look(), ["1 uncommitted change; gittem has no record of it"]);
+    std::fs::rename(base.join("kept"), &record).unwrap();
+    // `new` takes the ready copy: its volume and git's record move first, the copy's record goes last.
+    assert!(fill_spare(&repo).unwrap());
+    let spare = repo.template_dir().join("spare");
+    assert_eq!(look().len(), 1, "a ready copy is gittem's own");
+    let s: serde_json::Value = read_json(&spare.join("spare.json")).unwrap();
+    let mount = PathBuf::from(s["mount"].as_str().unwrap());
+    std::fs::rename(&mount, mount.with_file_name("taken")).unwrap();
+    std::fs::rename(spare.join("admin"), base.join("admin")).unwrap();
+    assert_eq!(look().len(), 2, "{:?}", look());
+    held::delete(held::Folder::Data(&data), &held::Held::default(), &[]).unwrap();
+    assert!(Path::new(s["image"].as_str().unwrap()).is_file() && image::is_mounted(&mount.with_file_name("taken")));
+    image::detach(&p, true).unwrap();
+    assert!(look().iter().any(|one| one.contains("isn't mounted")), "{:?}", look());
 }
