@@ -8,6 +8,8 @@ const brand = path.join(__dirname, "..", "..", "brand");
 const CANVAS = 1024;
 const jobs = [
   { svg: "icon.svg", out: "build/icon.png", size: 1024 },
+  // The sizes Linux icon themes have. With 1024 alone, many desktops find no icon for the app.
+  ...[16, 24, 32, 48, 64, 128, 256, 512].map((size) => ({ svg: "icon.svg", out: `build/icons/${size}x${size}.png`, size })),
   { svg: "glyph.svg", out: "assets/trayTemplate.png", size: 18, color: "#000" },
   { svg: "glyph.svg", out: "assets/trayTemplate@2x.png", size: 36, color: "#000" },
 ];
@@ -28,6 +30,7 @@ app.whenReady().then(async () => {
     );
     const img = await win.webContents.capturePage({ x: 0, y: 0, width: CANVAS, height: CANVAS });
     const out = path.join(__dirname, "..", j.out);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, img.resize({ width: j.size, height: j.size, quality: "best" }).toPNG());
     console.log("wrote", j.out);
   }

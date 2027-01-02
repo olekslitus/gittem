@@ -53,8 +53,13 @@ const dist = path.join(desktop, "dist");
 fs.rmSync(dist, { recursive: true, force: true });
 
 const env = { ...process.env, GITTEM_DIST_GM: gm, GITTEM_DIST_NAME: name, GITTEM_DIST_SIGN: opt.sign ? "1" : "" };
-// Otherwise electron-builder signs with any identity it finds in the keychain.
-if (!opt.sign) env.CSC_IDENTITY_AUTO_DISCOVERY = "false";
+if (!opt.sign) {
+  // Otherwise electron-builder signs with any identity it finds in the keychain.
+  env.CSC_IDENTITY_AUTO_DISCOVERY = "false";
+  // In a pull request it signs nothing at all, not even ad hoc, which needs no certificate and
+  // without which the app doesn't run on Apple silicon.
+  env.CSC_FOR_PULL_REQUEST = "true";
+}
 const args = [MAC ? "--mac" : "--linux", `--${ARCHS[opt.arch]}`, "--config", "electron-builder.config.js"];
 if (opt.dir) args.push("--dir");
 execFileSync(path.join(desktop, "node_modules", ".bin", "electron-builder"), args, { cwd: desktop, env, stdio: "inherit" });

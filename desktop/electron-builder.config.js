@@ -7,7 +7,7 @@
 
 const sign = process.env.GITTEM_DIST_SIGN === "1";
 
-/** One picture, made by `pnpm icons` from brand/icon.svg: the .icns, the Linux icons, the tray. */
+/** Made by `pnpm icons` from brand/icon.svg, as build/icons/ for Linux is: the .icns, the window, the tray. */
 const icon = "build/icon.png";
 
 module.exports = {
@@ -61,7 +61,7 @@ module.exports = {
   toolsets: { appimage: "1.0.3" },
   linux: {
     executableName: "gittem-desktop",
-    icon,
+    icon: "build/icons",
     category: "Development",
     synopsis: "Agentic Codebase",
     maintainer: "gittem contributors <https://github.com/olekslitus/gittem/issues>",
