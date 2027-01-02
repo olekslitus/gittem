@@ -69,7 +69,7 @@ gittem reads these and leaves them to their owners.
 | `CARGO_HOME`, `GOPATH` | `gm deps`, the hub's dependency views | Where the local Cargo and Go package caches are, to read packages' licenses |
 | `GOBIN`, `GOPATH` | the hub | Where to find `gopls` for Go code |
 | `DEVELOPER_DIR` | every command, on macOS | Which Xcode's `git` to run |
-| `RUST_LOG` | every command | Filter for `gm`'s log lines on stderr, such as `warn` or `gm=debug`. Default: `info`, and `warn` for `gm notes`, `gm explore` and `gm context` |
+| `RUST_LOG` | every command | Filter for `gm`'s log lines on stderr, such as `warn` or `gm=debug`. Default: `info` for `gm hub`, `gm node` and `gm mcp`, which keep running, and `warn` for the other commands. The lines have color on a terminal only, and there not with `NO_COLOR` set |
 | `HOME`, `USER`, `PATH` | every command | The default data folder, a fallback name, and where tools are found |
 
 ### Outside `gm`
