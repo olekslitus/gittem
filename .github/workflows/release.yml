@@ -48,23 +48,28 @@ jobs:
       GH_REPO: ${{ github.repository }}
     outputs:
       version: ${{ steps.check.outputs.version }}
+      sha: ${{ steps.check.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
           persist-credentials: false
       - name: Not published yet
         run: |
           # People may have pinned the checksums of a published file.
-          if [ "$REPLACE" != true ] && gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::$TAG is published already. Cut a new version, or run this workflow with \`replace\`."
-            exit 1
-          fi
+          case "$REPLACE $(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" in
+            *" true") why="$TAG has a draft release, as a run that was interrupted leaves. Delete the draft, then run this again." ;;
+            "false false") why="$TAG is published already. Cut a new version, or run this workflow with \`replace\`." ;;
+            *) exit 0 ;;
+          esac
+          echo "::error::$why"
+          exit 1
       - id: check
         run: |
           version=$(scripts/release/check-tag.sh "$TAG")
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           scripts/release/notes.sh "$version" > notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -72,7 +77,7 @@ jobs:
           path: notes.md
           if-no-files-found: error
       - name: On main, and CI passed
-        run: scripts/release/check-commit.sh
+        run: scripts/release/check-commit.sh 70
 
   web:
     name: Web GUI
@@ -83,10 +88,19 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
+      # By tag, because gm takes its version from it; a tag that was moved meanwhile stops here.
+      - &same-commit
+        name: The commit that was checked
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          echo "$(git rev-parse HEAD), checked: $SHA"
+          [ "$(git rev-parse HEAD)" = "$SHA" ]
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12
@@ -121,10 +135,8 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.TAG }}
-          persist-credentials: false
+      - *checkout
+      - *same-commit
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-dist
@@ -278,12 +290,16 @@ jobs:
             dist/*.AppImage
             dist/*.deb
       - name: Create or update the release
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
+          now=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+          [ "$now" = "$SHA" ] || { echo "::error::$TAG was moved to $now after $SHA was checked and built"; exit 1; }
           cat dist/*.sha256 > dist/SHA256SUMS
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            [ "$REPLACE" = true ] || { echo "::error::$TAG was published meanwhile"; exit 1; }
+          # Without `replace`, creating one that exists fails.
+          if [ "$REPLACE" = true ] && gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
