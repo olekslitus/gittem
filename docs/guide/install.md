@@ -45,6 +45,10 @@ gm hub restart
 
 The hub becomes the new version with its ports open: agents' requests wait a moment, and none fails. Agents pick up new tools in their next session.
 
+**From 0.1.1, once:** that hub can't hand over, so stop it and start it again: `gm hub stop`, then `gm up` in a repository (or `gm hub install`, if it starts at login). Your projects, notes, watches and secrets stay.
+
+If you installed the hooks with `gm context install claude` (or `codex`, `gemini`), run that again: a new version can add hooks.
+
 ## Add a project
 
 A hub can serve several projects (repositories). Add them in any of these ways:
