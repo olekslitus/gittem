@@ -12,6 +12,7 @@ const hub = require("./hub");
 
 const STARTING = { title: "Starting gittem", text: "The hub is starting on this machine." };
 const RETRY = [["retry", "Try again"], ["choose", "Choose repository…"], ["logs", "Open logs folder"]];
+const AGAIN = [["retry", "Start it again"], ["logs", "Open logs folder"]];
 
 function readJson(file) {
   try {
@@ -36,6 +37,8 @@ class Connection {
   #queue = Promise.resolve();
   #shown = 0;
   #closed = false;
+  /** Set once what an earlier run left is dealt with. */
+  #settled = false;
 
   /**
    * - `port`, `gm` (the program), `dir` (the app's folder) and `logs`
@@ -66,9 +69,16 @@ class Connection {
     return this.#next(() => this.#connect(repo));
   }
 
-  /** Connects again after the window failed to load, unless it shows something else by then. */
+  /**
+   * After the window failed to load, unless it shows something else by then. It waits for a hub to
+   * come back and never starts one: whoever ran it may be replacing it (`gm hub install`), and the
+   * app would take the port from the new one.
+   */
   reconnectIfStill(shown) {
-    return this.#next(() => (shown === this.#shown ? this.#connect() : undefined));
+    return this.#next(async () => {
+      if (shown !== this.#shown || (await this.#back())) return;
+      this.#show({ page: { title: "The hub stopped", text: "The hub that was here no longer answers.", actions: AGAIN } });
+    });
   }
 
   get shown() {
@@ -80,8 +90,8 @@ class Connection {
     this.#closed = true;
     const { hub: h, node } = this.own;
     if (h || node) this.#note(true);
-    node?.stop();
-    h?.stop();
+    node?.signal("SIGTERM");
+    h?.signal("SIGTERM");
   }
 
   #next(job) {
@@ -132,8 +142,7 @@ class Connection {
   /** The hub to show, as `probe` says it, or null when a repository has to be chosen first. */
   async #findOrStart(repo) {
     let found = await hub.probePatiently(this.hubUrl, undefined, this.patience.busy);
-    if (this.own.hub?.ended) this.own.hub = null;
-    if (!this.own.hub && found.status !== "down") found = await this.#leftBehind(found);
+    if (!this.#settled) found = await this.#settle(found);
 
     if (found.status === "down") {
       const folder = [repo, this.config().repo, hub.knownProject()].find((r) => r && fs.existsSync(r));
@@ -179,7 +188,7 @@ class Connection {
       return found;
     } catch (e) {
       await this.#stop("hub");
-      const winner = await hub.probe(this.hubUrl, hub.readToken());
+      const winner = await hub.probePatiently(this.hubUrl, undefined, this.patience.busy);
       if (winner.status === "up") return winner;
       throw e;
     }
@@ -200,63 +209,86 @@ class Connection {
   #start(what, args, env) {
     if (this.#closed) throw new Error("the app is quitting");
     const child = new hub.Child(this.gm, args, { log: path.join(this.logs, `${what}.log`), env });
-    this.own[what] = child;
-    this.#note();
-    child.exit.then((end) => {
-      if (this.own[what] !== child || this.#closed) return;
-      this.own[what] = null;
-      this.#note();
-      console.warn(`${what} ended:`, end);
-      if (what === "hub" && this.state.url) this.#next(() => this.#hubEnded(child, end));
-    });
+    this.#own(what, child);
     return child;
   }
 
-  /** Stops what this app runs, and waits until it is gone, so that nothing of it is in the way. */
-  async #stop(what) {
-    const p = this.own[what];
-    this.own[what] = null;
-    if (!p || p.ended) return;
-    p.stop();
-    await Promise.race([p.exit, hub.sleep(this.patience.ending)]);
+  /** Makes a process the app's to stop, and hears when it ends by itself. */
+  #own(what, p) {
+    this.own[what] = p;
     this.#note();
-  }
-
-  /** The hub this app ran is gone. `gm hub install` replaces it with another one within moments. */
-  async #hubEnded(child, { code, signal }) {
-    const end = Date.now() + this.patience.replaced;
-    while (Date.now() < end && !this.#closed) {
-      if ((await hub.probe(this.hubUrl, hub.readToken())).status === "up") return this.#connect();
-      await hub.sleep(250);
-    }
-    if (this.#closed) return;
-    // As launchd does for an installed hub: again after a crash, not after a clean stop, and not
-    // when it ends right away.
-    const crashed = code !== 0 && !["SIGTERM", "SIGINT"].includes(signal);
-    if (crashed && Date.now() - child.since > this.patience.crash) return this.#connect();
-    await this.#stop("node");
-    this.#show({
-      page: {
-        title: "The hub stopped",
-        text: crashed ? "It ended by itself. Its last lines:" : "Something stopped it, such as gm hub stop.",
-        details: crashed ? child.lastLines() : "",
-        actions: [["retry", "Start it again"], ["logs", "Open logs folder"]],
-      },
+    p.exit.then((end) => {
+      if (this.own[what] !== p || p.stopping || this.#closed) return;
+      this.own[what] = null;
+      this.#note();
+      console.warn(`${what} ended:`, end);
+      if (what === "hub" && this.state.url) this.#next(() => this.#hubEnded(p, end));
     });
   }
 
-  /** A hub that an earlier run of this app left: waited for while it ends, else taken over. */
-  async #leftBehind(found) {
+  /** Stops what this app runs. Returns once it is gone, so that nothing of it is in the way. */
+  async #stop(what) {
+    const p = this.own[what];
+    if (!p) return;
+    p.stopping = true;
+    await this.#end(p);
+    this.own[what] = null;
+    this.#note();
+  }
+
+  async #end(p) {
+    for (const signal of ["SIGTERM", "SIGKILL"]) {
+      p.signal(signal);
+      if (await Promise.race([p.exit.then(() => true), hub.sleep(this.patience.ending)])) return;
+    }
+    throw problem(`An earlier gm of this app (process ${p.pid}) doesn't end.`, `To see it:\nps -fp ${p.pid}`);
+  }
+
+  /** Shows the hub that answers within moments, if one does. It may be another than before. */
+  async #back() {
+    const end = Date.now() + this.patience.replaced;
+    while (Date.now() < end && !this.#closed) {
+      const { status } = await hub.probe(this.hubUrl, hub.readToken());
+      if (status === "up") {
+        await this.#connect();
+        return true;
+      }
+      await hub.sleep(250);
+    }
+    return this.#closed;
+  }
+
+  /** The hub this app ran is gone. `gm hub install` replaces it with another one within moments. */
+  async #hubEnded(ran, { code, signal }) {
+    if (await this.#back()) return;
+    // As launchd does for an installed hub: again after a crash, not after a clean stop, and not
+    // when it ends right away.
+    const told = ran instanceof hub.Child;
+    const crashed = told && code !== 0 && !["SIGTERM", "SIGINT"].includes(signal);
+    if (crashed && Date.now() - ran.since > this.patience.crash) return this.#connect();
+    await this.#stop("node");
+    const text = crashed ? "It ended by itself. Its last lines:" : "Something stopped it, such as gm hub stop.";
+    this.#show({ page: { title: "The hub stopped", text, details: crashed ? ran.lastLines() : "", actions: AGAIN } });
+  }
+
+  /**
+   * Once per run: what an earlier run left. Its hub is taken over, with its node, when it is the
+   * one that answers; what was told to stop is waited for, and the rest is stopped. Otherwise it
+   * would run on, and a node would try to reach a hub for ever.
+   */
+  async #settle(found) {
     const left = readJson(this.runningFile);
-    if (!hub.isSame(left.hub, "hub")) return found;
-    if (left.stopping) {
-      await Promise.race([new hub.Adopted(left.hub, "hub").exit, hub.sleep(this.patience.ending)]);
-      return hub.probePatiently(this.hubUrl, undefined, this.patience.busy);
+    const [h, node] = ["hub", "node"].map((what) => hub.isSame(left[what], what) && new hub.Adopted(left[what], what));
+    if (h && !left.stopping && found.info?.pid === h.pid) {
+      this.#own("hub", h);
+      if (node) this.#own("node", node);
+    } else if (h && !left.stopping && found.status === "silent") {
+      return found; // busy: the next try sees
+    } else if (h || node) {
+      for (const p of [node, h]) if (p) await this.#end(p);
+      found = await hub.probePatiently(this.hubUrl, undefined, this.patience.busy);
     }
-    if (found.info?.pid === left.hub.pid) {
-      this.own.hub = new hub.Adopted(left.hub, "hub");
-      if (!this.own.node && hub.isSame(left.node, "node")) this.own.node = new hub.Adopted(left.node, "node");
-    }
+    this.#settled = true;
     return found;
   }
 }

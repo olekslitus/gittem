@@ -166,8 +166,8 @@ class Child {
   }
 
   /** Node.js knows when a child of its own has ended, and then signals nobody. */
-  stop() {
-    this.proc.kill("SIGTERM");
+  signal(name) {
+    this.proc.kill(name);
   }
 
   /** What it last said, without the colors and the hub's token. */
@@ -185,24 +185,35 @@ class Child {
 
 /** One that an earlier run of the app left, by what that noted of it. */
 class Adopted {
+  #exit = null;
+
   constructor(noted, what) {
     this.noted = noted;
     this.pid = noted.pid;
     this.what = what;
   }
 
+  /** `{}` once it has ended: how, only its parent would know. */
   get ended() {
     return isSame(this.noted, this.what) ? null : {};
   }
 
+  /** Looks twice a second whether the id is still in use, which costs nothing, until it isn't. */
   get exit() {
-    return (async () => {
-      while (!this.ended) await sleep(200);
-    })();
+    return (this.#exit ??= (async () => {
+      for (;;) {
+        try {
+          process.kill(this.pid, 0);
+        } catch {
+          return {};
+        }
+        await new Promise((r) => setTimeout(r, 500).unref());
+      }
+    })());
   }
 
-  stop() {
-    if (!this.ended) process.kill(this.pid, "SIGTERM");
+  signal(name) {
+    if (!this.ended) process.kill(this.pid, name);
   }
 }
 
