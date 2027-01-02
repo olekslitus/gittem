@@ -272,7 +272,8 @@ pub(crate) fn affected_tests(
     let report = impact::analyze(repo, &idx, &req)?;
     let run = report.runnable_tests(repo);
     let command = report.test_command(repo, cmd);
-    let sel = report.selection(&run, command.as_deref());
+    let sel = report.selection(&run, cmd, command.as_deref());
+    let uncovered = report.uncovered_by(cmd);
     if plan && json {
         println!(
             "{}",
@@ -280,7 +281,7 @@ pub(crate) fn affected_tests(
                 "selection": sel, "index_ms": index_ms, "paths": run, "command": command, "changed": report.changed.iter().map(|c| &c.path).collect::<Vec<_>>(),
                 "contract_links": report.contract_links, "commands": report.commands, "plan": report.plan,
                 "reasons": report.reasons, "shortlist": report.shortlist, "estimate": report.estimate,
-                "infrastructure": report.infrastructure, "uncovered": report.uncovered, "unfollowed": report.unfollowed, "depth": report.depth, "further": report.further, "loaded": report.loaded, "vendored": report.vendored,
+                "infrastructure": report.infrastructure, "uncovered": uncovered, "unfollowed": report.unfollowed, "depth": report.depth, "further": report.further, "loaded": report.loaded, "vendored": report.vendored,
                 "graph": report.graph,
             }))?
         );
@@ -312,13 +313,13 @@ pub(crate) fn affected_tests(
         (None, false) => format!("no tests affected by {} changed file(s)", sel.changed_files),
     };
     // Said on its own line when nothing runs.
-    let what = if report.uncovered.is_empty() || sel.untested.is_some() {
+    let what = if uncovered.is_empty() || sel.untested.is_some() {
         what
     } else {
         format!(
             "{what}; {} changed file(s) in languages gittem doesn't select tests for need their own suite: {}",
-            report.uncovered.len(),
-            impact::named(&report.uncovered)
+            uncovered.len(),
+            impact::named(uncovered)
         )
     };
     let against = match (&sel.base, &sel.base_reason) {
@@ -328,7 +329,8 @@ pub(crate) fn affected_tests(
     };
     eprintln!("gm test: {what}{against} (index {index_ms} ms, analysis {} ms)", report.duration_ms);
     if let Some(why) = &sel.untested {
-        eprintln!("{} (exit code {}): {why}. {}", impact::NOTHING_TESTED, impact::UNTESTED, impact::TEST_IT);
+        let said = if plan { "gm test: nothing would test this change" } else { impact::NOTHING_TESTED };
+        eprintln!("{said}: {why}");
     }
     if let Some(note) = report.unfollowed_note().filter(|_| sel.full_suite.is_none()) {
         eprintln!("gm test: {note}");
@@ -393,8 +395,8 @@ pub(crate) fn affected_tests(
     let status = child.wait()?;
     let code = crate::secrets::exit_code(status);
     eprintln!("gm test: exit {code} after {:.1}s", t0.elapsed().as_secs_f64());
-    if !report.uncovered.is_empty() {
-        eprintln!("gm test: these tests don't cover {}: run that code's own suite", impact::named(&report.uncovered));
+    if !uncovered.is_empty() {
+        eprintln!("gm test: no tests were selected for {}: see that its own suite runs", impact::named(uncovered));
     }
     if impact::found_none(&String::from_utf8_lossy(&kept)) {
         let runs: Vec<_> = report.plan.iter().filter(|p| p.command.contains("--passWithNoTests")).collect();

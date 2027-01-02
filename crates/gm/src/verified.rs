@@ -43,6 +43,9 @@ pub struct StepResult {
     /// Failing tests that were quarantined on the default branch: the step counts as passed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub quarantined: Vec<String>,
+    /// It ran no test of the change: not verified, and not a failure.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ran_none: bool,
     /// The step's output, on the machine that ran it: relative to `~/.gittem/verified/` when kept
     /// there.
     pub log: Option<String>,
@@ -286,6 +289,7 @@ pub fn from_outcome(out: &Value, root: &Path, commit: &str, tree: &str, started:
                     .flatten()
                     .filter_map(|t| t.as_str().map(str::to_string))
                     .collect(),
+                ran_none: r["ran_none"].as_bool().unwrap_or(false),
                 log,
             }
         })
@@ -502,7 +506,8 @@ pub fn covers(r: &Record, workflow: &str, job_id: &str, matrix: &BTreeMap<String
         });
     }
     if let Some(f) = ran.iter().find(|s| !s.ok && !s.may_fail) {
-        return Err(format!("`{}` failed in the verification", f.name));
+        let what = if f.ran_none { "ran no test" } else { "failed" };
+        return Err(format!("`{}` {what} in the verification", f.name));
     }
     let mut carried = 0;
     for l in &left {
@@ -703,9 +708,12 @@ pub fn ci_check(root: &Path, o: &CiCheck) -> (bool, String) {
 
 /// One line: what passed, how long it took, where.
 pub fn headline(r: &Record) -> String {
-    let failed = r.steps.iter().filter(|s| !s.ok && !s.may_fail).count();
+    let (none, failed): (Vec<_>, Vec<_>) = r.steps.iter().filter(|s| !s.ok && !s.may_fail).partition(|s| s.ran_none);
+    let (none, failed) = (none.len(), failed.len());
     let what = if r.steps.is_empty() {
         "nothing CI would run reaches this change".to_string()
+    } else if failed == 0 && none > 0 {
+        format!("{none} of {} steps ran no test", r.steps.len())
     } else if failed == 0 {
         format!("{} step{} passed", r.steps.len(), if r.steps.len() == 1 { "" } else { "s" })
     } else {
@@ -719,7 +727,11 @@ pub fn render(r: &Record, valid: bool, signer: &str) -> String {
     let mut o = format!(
         "{} {}: {}.\nTree {}, compared with {} ({} changed file{}; tests: {}). Started {}.\n",
         &r.commit[..12.min(r.commit.len())],
-        if r.ok { "verified" } else { "failed verification" },
+        match r.ok {
+            true => "verified",
+            false if r.steps.iter().all(|s| s.ok || s.may_fail || s.ran_none) => "not verified",
+            false => "failed verification",
+        },
         headline(r),
         &r.tree[..12.min(r.tree.len())],
         r.base.as_deref().map(|b| &b[..12.min(b.len())]).unwrap_or("the base"),
@@ -747,6 +759,8 @@ pub fn render(r: &Record, valid: bool, signer: &str) -> String {
         }
         let mark = if s.ok {
             "ok  "
+        } else if s.ran_none {
+            "none"
         } else if s.may_fail {
             "fail (allowed)"
         } else {
@@ -864,6 +878,20 @@ mod tests {
             "ok": true, "secs": 3.7, "wrote": []
         });
         from_outcome(&out, Path::new("."), &"c".repeat(40), &"t".repeat(40), "2026-12-18T12:00:00Z", None)
+    }
+
+    /// A step that had no test to run for the change is told from one that failed.
+    #[test]
+    fn a_step_that_ran_no_test_is_recorded_as_such() {
+        let mut r = record();
+        (r.ok, r.steps[0].ok, r.steps[0].code, r.steps[0].ran_none) = (false, false, Some(77), true);
+        let said = render(&r, true, "this hub");
+        assert!(said.contains("not verified: 1 of 2 steps ran no test"), "{said}");
+        assert!(said.contains("none test") && !said.contains("FAIL"), "{said}");
+        r.steps[0].ran_none = false;
+        let said = render(&r, true, "this hub");
+        assert!(said.contains("failed verification: 1 of 2 steps failed") && said.contains("FAIL"), "{said}");
+        assert!(!serde_json::to_string(&r).unwrap().contains("ran_none"), "only said where it is so");
     }
 
     #[test]

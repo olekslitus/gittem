@@ -155,10 +155,11 @@ pub(super) async fn create_job(
             };
             let report = crate::impact::analyze(&p.path, &idx, &req)?;
             let run = report.runnable_tests(&p.path);
-            let command = report.test_command(&p.path, Some(template.as_str()));
-            let sel = report.selection(&run, command.as_deref());
+            let template = Some(template.as_str());
+            let command = report.test_command(&p.path, template);
+            let sel = report.selection(&run, template, command.as_deref());
             let none = match &sel.untested {
-                Some(why) => format!("nothing tests the change: {why}. {}", crate::impact::TEST_IT),
+                Some(why) => format!("nothing tests the change: {why}"),
                 None => "no tests are affected by the change".into(),
             };
             Ok((command, sel, none))

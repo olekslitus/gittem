@@ -34,7 +34,7 @@ mod statements;
 mod users;
 mod why;
 
-pub(crate) use commands::{NOTHING_TESTED, TEST_IT, UNTESTED, found_none, found_nothing_to_run, named, shell_quote};
+pub(crate) use commands::{NOTHING_TESTED, UNTESTED, found_none, found_nothing_to_run, named, shell_quote};
 use commands::{Packages, commands_for, pytest_testpaths};
 pub use commands::{Planned, Selection};
 use diff::{DiffFile, parse_diff};
@@ -874,10 +874,15 @@ pub fn analyze(root: &Path, idx: &CodeIndex, req: &Request) -> anyhow::Result<Im
     let mut vendored: Vec<String> = rules::vendored(root, &code_ext, &settings.vendored).into_iter().collect();
     vendored.sort();
     let untraced: Vec<String> = code_ext.into_iter().filter(|p| !vendored.contains(p)).collect();
-    let all_tests: Vec<&str> = idx.files.iter().map(|f| f.path.as_str()).filter(|p| runnable(p)).collect();
+    let running = if untraced.is_empty() || settings.commands.is_empty() {
+        BTreeSet::new()
+    } else {
+        let all = idx.files.iter().map(|f| f.path.as_str()).filter(|p| runnable(p));
+        commands::folders_running(&settings.commands, &mut pk, all)
+    };
     let mut uncovered = untraced.clone();
     let mut suites: Vec<String> = Vec::new();
-    for (dir, (command, files)) in commands::suites_for(&untraced, &settings.commands, &all_tests) {
+    for (dir, (command, files)) in commands::suites_for(&untraced, &settings.commands, &running) {
         uncovered.retain(|p| !files.contains(p));
         suites.push(command.clone());
         if plan.iter().all(|p| p.command != command) {
@@ -886,7 +891,7 @@ pub fn analyze(root: &Path, idx: &CodeIndex, req: &Request) -> anyhow::Result<Im
                 files.len(),
                 files[0]
             );
-            plan.push(Planned { command, package: Some(dir), tests: vec![], why });
+            plan.push(Planned { command, package: Some(dir), tests: vec![], why, own: true });
         }
     }
     let commands: Vec<String> = plan.iter().map(|p| p.command.clone()).collect();

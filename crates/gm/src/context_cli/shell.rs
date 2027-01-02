@@ -203,6 +203,15 @@ pub(crate) fn is_test_command(cmd: &str) -> bool {
     })
 }
 
+/// Whether the last command of a line, whose exit code is the line's, is `gm test`.
+pub(crate) fn ends_with_gm_test(cmd: &str) -> bool {
+    commands(cmd).last().is_some_and(|words| {
+        let w: Vec<&str> = words.iter().map(String::as_str).skip_while(|x| x.contains('=')).collect();
+        let name = |p: &str| matches!(p.rsplit('/').next(), Some("gm" | "gittem"));
+        test_runner(&w).is_some_and(|r| name(r[0]) && r.get(1) == Some(&"test"))
+    })
+}
+
 /// The test command in a simple command's words, without what runs it (`uv run`, `npx`), when it
 /// is one.
 pub(crate) fn test_runner<'a, 'b>(w: &'b [&'a str]) -> Option<&'b [&'a str]> {

@@ -613,7 +613,8 @@ fn a_step_that_ran_none_of_its_tests_is_not_verified() {
 /// `gm test --affected` in CI, with nothing to run for the change: not verified, and not a failure.
 #[test]
 fn a_step_with_nothing_to_run_for_the_change_is_not_verified() {
-    let said = format!("{} (exit code {})", crate::impact::NOTHING_TESTED, crate::impact::UNTESTED);
+    let said = crate::impact::NOTHING_TESTED;
+    assert!(said.contains(&crate::impact::UNTESTED.to_string()));
     let run = format!("echo '{said}' && exit {}", crate::impact::UNTESTED);
     let ci = format!("on: pull_request\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: {run:?}\n");
     let repo = Repo::new(&[(".github/workflows/ci.yml", ci.as_str()), ("src/Cart.java", "class Cart {}\n")]);

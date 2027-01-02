@@ -929,7 +929,7 @@ fn code_without_test_selection_runs_its_own_command_or_says_nothing_tested_it() 
     let run = |plan: bool| affected_tests(&r.0, None, None, None, 3, plan, false).unwrap();
     let selected = |rep: &ImpactReport| {
         let command = rep.test_command(&r.0, None);
-        (rep.selection(&rep.runnable_tests(&r.0), command.as_deref()).untested.is_some(), command)
+        (rep.selection(&rep.runnable_tests(&r.0), None, command.as_deref()).untested.is_some(), command)
     };
 
     r.write("README.md", "the shop\n");
@@ -949,6 +949,16 @@ fn code_without_test_selection_runs_its_own_command_or_says_nothing_tested_it() 
     assert_eq!(rep.plan[0].package.as_deref(), Some("server"));
     assert_eq!(run(false), 3);
 
+    // A command of one's own runs instead: it covers nothing of that folder.
+    let own = |rep: &ImpactReport, cmd: &str| {
+        let command = rep.test_command(&r.0, Some(cmd));
+        let sel = rep.selection(&rep.runnable_tests(&r.0), Some(cmd), command.as_deref());
+        (command, sel.uncovered, sel.untested.is_some())
+    };
+    assert_eq!(own(&rep, "pytest {tests}"), (None, 1, true));
+    let full = ImpactReport { full_suite: Some("x".into()), ..rep.clone() };
+    assert_eq!(own(&full, "pytest {tests}"), (Some("pytest".into()), 1, false));
+
     // The root's command is for the Python tests: it says nothing about other code.
     r.write("tools/Report.swift", "func report() -> Int { return 2 }\n");
     let rep = r.analyze(None, false);
@@ -963,4 +973,18 @@ fn code_without_test_selection_runs_its_own_command_or_says_nothing_tested_it() 
     r.write("lib/price.py", "def price():\n    return 2\n");
     let rep = r.analyze(None, false);
     assert_eq!((selected(&rep).0, rep.uncovered.len()), (false, 2));
+
+    // Each runs by itself: one that changes the folder, or exits, leaves the next alone.
+    let config =
+        "[test.commands]\nserver = \"cd server && touch ran && exit 0\"\ntools = \"cd tools && touch ran && exit 5\"\n";
+    r.write("gittem.toml", config);
+    r.git(&["checkout", "-q", "lib"]);
+    assert_eq!(run(false), 5);
+    assert!(r.0.join("server/ran").exists() && r.0.join("tools/ran").exists());
+    // pytest without a test is a failure when it is a whole suite's command.
+    r.write("gittem.toml", "[test.commands]\nserver = \"pytest -q\"\n");
+    assert_eq!(r.analyze(None, false).test_command(&r.0, None).as_deref(), Some("pytest -q"));
+    // The tests of a folder without a package of its own run with the root's command.
+    r.write("gittem.toml", "[test.commands]\n\".\" = \"pytest -q {tests}\"\ntests = \"make check\"\n");
+    assert_eq!(r.analyze(None, false).uncovered.len(), 2);
 }

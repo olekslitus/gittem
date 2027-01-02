@@ -883,7 +883,7 @@ gm test --affected [OPTIONS]
 | `--repo <PATH>` | Repository to test (default `.`) |
 | `--base <REV>` | Base revision (default: the merge-base with [the base branch](#the-base-branch)) |
 | `--rev <REV>` | Select for this one commit (against its parent), or for a range `A..B` (what B changed since A), instead of the working tree |
-| `--cmd <CMD>` | Command to run, with `{tests}` replaced by the selected paths, e.g. `"uv run pytest -n 8 {tests}"`. Default: `pytest`, `cargo test -p`, `pnpm --filter`, `go test` as fits. |
+| `--cmd <CMD>` | Command to run, with `{tests}` replaced by the selected paths, e.g. `"uv run pytest -n 8 {tests}"`. It runs instead of the project's own [`test.commands`](config.md#test). Default: `pytest`, `cargo test -p`, `pnpm --filter`, `go test` as fits. |
 | `--depth <N>` | How many files to follow the change through, 1 to 6 (default: 2, and up to 5 while few tests are reached; see [the guide](../guide/tests.md)) |
 | `--plan` | Print the plan, don't run it |
 | `--json` | With `--plan`, print the plan as JSON |
