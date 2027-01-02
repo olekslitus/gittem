@@ -54,7 +54,7 @@ export function Panel({
 }
 
 const FLAT =
-  "*:data-[slot=card]:rounded-none *:data-[slot=card]:bg-transparent *:data-[slot=card]:ring-0 " +
+  "*:data-[slot=card]:rounded-none *:data-[slot=card]:bg-transparent *:data-[slot=card]:border-0 *:data-[slot=card]:shadow-none " +
   "*:data-[slot=empty-state]:min-h-full *:data-[slot=empty-state]:rounded-none *:data-[slot=empty-state]:border-0"
 
 function subscribe(query: string) {

@@ -28,12 +28,15 @@ export function Mark({
   )
 }
 
-/** The mark with the name beside it. `size` is the mark's height in pixels. */
+/** The mark with the name beside it, for 20 to 32 px: `size` is the mark's height. Larger ones are in
+ * brand/. `decorative` inside a link that has a name of its own. */
 export function Logo({
-  size = 22,
+  size = 24,
+  decorative,
   className,
 }: {
   size?: number
+  decorative?: boolean
   className?: string
 }) {
   const m = markFor(size)
@@ -43,8 +46,9 @@ export function Logo({
       width={(size * WORD.width) / 24}
       height={(size * 28) / 24}
       className={cn("shrink-0 text-foreground", className)}
-      role="img"
-      aria-label="gittem"
+      {...(decorative
+        ? { "aria-hidden": true }
+        : { role: "img", "aria-label": "gittem" })}
       fill="currentColor"
     >
       <g className="dark:hidden">

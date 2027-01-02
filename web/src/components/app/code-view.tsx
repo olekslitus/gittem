@@ -25,8 +25,8 @@ function tokenize(line: string): Tok[] {
     let c: string | undefined
     if (s.startsWith("//") || s.startsWith("#"))
       c = "text-muted-foreground italic"
-    else if (/^["'`]/.test(s)) c = "text-success/80"
-    else if (/^\d/.test(s)) c = "text-warning/80"
+    else if (/^["'`]/.test(s)) c = "text-success"
+    else if (/^\d/.test(s)) c = "text-warning"
     else if (KEYWORDS.has(s)) c = "text-foreground font-medium"
     else if (/^[A-Z]/.test(s)) c = "text-foreground"
     else if (line[m.index + s.length] === "(") c = "text-foreground/95"
