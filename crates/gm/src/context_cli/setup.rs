@@ -227,12 +227,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_installed_command_runs_from_a_folder_with_a_space() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("gm ctx it's {}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let (gm, f) = (dir.join("gm"), dir.join("settings.json"));
-        std::fs::write(&gm, "#!/bin/sh\necho \"ran $*\"\n").unwrap();
-        std::fs::set_permissions(&gm, PermissionsExt::from_mode(0o755)).unwrap();
+        crate::files::write_program(&gm, "#!/bin/sh\necho \"ran $*\"\n").unwrap();
         let quoted = crate::impact::shell_quote(gm.to_str().unwrap());
         install(&f, Dialect::Claude, &quoted, false).unwrap();
         install(&f, Dialect::Claude, &quoted, false).unwrap();
