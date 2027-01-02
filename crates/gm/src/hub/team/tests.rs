@@ -186,6 +186,39 @@ fn a_remote_added_later_is_seen() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_private_repo_is_private_however_its_address_is_written() {
+    let hub = crate::hub::Hub::new("t".into(), "tok".into(), None);
+    let private = |list: &[&str], repo: &str| {
+        hub.team.settings.lock().unwrap().private_repos = list.iter().map(|r| r.to_string()).collect();
+        hub.team.is_private(repo)
+    };
+    for r in [
+        "github.com/acme/app",
+        "GitHub.com/Acme/App",
+        "https://github.com/Acme/App.git",
+        "https://me@github.com/acme/app/",
+        "git@github.com:acme/app.git",
+        "ssh://git@github.com/acme/app",
+        "git@GitHub.com:Acme/App.GIT",
+        "github.com/acme/app.Git/",
+        " github.com/acme/app ",
+    ] {
+        assert!(private(&["github.com/acme/other", r], "github.com/acme/app"), "{r}");
+    }
+    for r in ["github.com/acme/app2", "github.com/acme", "gitlab.com/acme/app", "app", ""] {
+        assert!(!private(&[r], "github.com/acme/app"), "{r}");
+    }
+    for r in [
+        "git.acme.example:8443/acme/app",
+        "Git.acme.example:8443/Acme/App.GIT",
+        "https://git.acme.example:8443/Acme/App.git",
+    ] {
+        assert!(private(&[r], "git.acme.example:8443/acme/app"), "{r}");
+    }
+    assert!(!private(&[], "github.com/acme/app"));
+}
+
 #[tokio::test]
 async fn a_message_reaches_another_branch_of_the_same_hub() {
     let dir = std::env::temp_dir().join(format!("gm-team-branch-{}", uuid::Uuid::new_v4().simple()));
@@ -222,7 +255,7 @@ async fn a_message_reaches_another_branch_of_the_same_hub() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-pub(super) fn peer(id: &str, user: &str, introduced_by: Option<&str>) -> Peer {
+pub(in crate::hub) fn peer(id: &str, user: &str, introduced_by: Option<&str>) -> Peer {
     Peer {
         id: id.into(),
         user: user.into(),
@@ -304,6 +337,18 @@ fn committed_paths_are_shared_too() {
     let l = crate::hub::worktrees::list(&t).remove(0);
     let w = crate::hub::worktrees::inspect(&l, Some("main"), None);
     assert_eq!(super::sync::shared_paths(&w), ["b.txt", "a.txt"]);
+
+    // In presence: that of the repositories the person doesn't keep to themselves.
+    git(&["remote", "add", "origin", "git@example.com:Work/Flight.GIT"]);
+    let hub = crate::hub::Hub::new("t".into(), "tok".into(), None);
+    let p = hub.add_project(t.to_str().unwrap(), Some("flight".into()), true).unwrap();
+    hub.worktrees.lock().unwrap().insert(p.id.clone(), vec![w]);
+    let work = |private: &[&str]| {
+        hub.team.settings.lock().unwrap().private_repos = private.iter().map(|r| r.to_string()).collect();
+        super::sync::my_presence(&hub).work.into_iter().map(|w| w.repo).collect::<Vec<_>>()
+    };
+    assert_eq!(work(&["example.com/work/other"]), ["example.com/work/flight.git"]);
+    assert!(work(&["https://example.com/Work/Flight.git"]).is_empty());
     let _ = std::fs::remove_dir_all(&t);
 
     let day = 24 * 3600 * 1000;

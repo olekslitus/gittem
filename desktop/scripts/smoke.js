@@ -7,6 +7,7 @@
 //
 // --version X also checks that the app's gm is version X, or a later build of it. --sandbox on
 // fails when Chromium runs without its sandbox (Linux). --out keeps screenshots and logs there.
+// --only <text> runs the steps with that in their name.
 // No dependencies, so it runs on a machine that only has the app and Node.js.
 
 const assert = require("node:assert/strict");
@@ -20,7 +21,7 @@ const { isGm, probe, sleep } = require("../src/hub");
 
 const { values: opt, positionals: command } = parseArgs({
   allowPositionals: true,
-  options: { open: { type: "string" }, out: { type: "string" }, sandbox: { type: "string" }, version: { type: "string" } },
+  options: { open: { type: "string" }, only: { type: "string", default: "" }, out: { type: "string" }, sandbox: { type: "string" }, version: { type: "string" } },
 });
 assert.ok(opt.open || command.length, "say what to start: --open <app>, or -- <command>");
 
@@ -73,6 +74,7 @@ async function ask(devtools, method, params = {}) {
   try {
     return await new Promise((resolve, reject) => {
       ws.onerror = () => reject(new Error("the window's DevTools didn't answer"));
+      ws.onclose = () => reject(new Error("closed"));
       ws.onopen = () => ws.send(JSON.stringify({ id: 1, method, params }));
       ws.onmessage = (m) => {
         const r = JSON.parse(m.data);
@@ -83,6 +85,16 @@ async function ask(devtools, method, params = {}) {
   } finally {
     ws.close();
   }
+}
+
+/** The app's main process, by the port it was given. */
+function appPid(devtools) {
+  const all = execFileSync("ps", ["-axww", "-o", "pid=,args="], { encoding: "utf8" }).split("\n");
+  const ours = all.map((l) => l.trim()).filter((l) => l.includes(`--remote-debugging-port=${devtools}`));
+  // Not its helpers, nor what started it: `open`, or the AppImage around it.
+  const [main, ...more] = ours.filter((l) => !/--type=|^\d+ (\S*\/)?open |\.AppImage /.test(l));
+  assert.ok(main && !more.length, `one main process, in:\n${ours.join("\n")}`);
+  return Number.parseInt(main, 10);
 }
 
 const evaluate = async (devtools, expression) =>
@@ -120,10 +132,17 @@ async function launch(port) {
     devtools,
     quit: async () => {
       apps.delete(app);
-      // The app's own quit, as ⌘Q and the menu do.
-      await ask(devtools, "Browser.close").catch(() => {});
-      const done = await Promise.race([ended.then(() => true), sleep(20_000).then(() => false)]);
-      assert.ok(done, "the app quits within 20 s");
+      let over = false;
+      ended.then(() => (over = true));
+      // A signal is the app's own quit, as ⌘Q and the menu are. DevTools' Browser.close isn't: it
+      // doesn't wait for a page that hangs.
+      const pid = appPid(devtools);
+      const sent = Date.now();
+      process.kill(pid, "SIGTERM");
+      await until("the app quits after it was asked", 20_000, () => over);
+      // Far less than Electron waits for a page, and enough for a busy machine.
+      assert.ok(Date.now() - sent < 8000, `quitting took ${Date.now() - sent} ms`);
+      console.log(`  quit in ${Date.now() - sent} ms`);
     },
   };
   apps.add(app);
@@ -171,6 +190,9 @@ const guiLoaded = (port, app) =>
     return at === `http://127.0.0.1:${port}` && evaluate(app.devtools, "document.querySelector('main h1')?.textContent");
   });
 
+/** As if this repository had been chosen before. */
+const choose = () => fs.writeFileSync(path.join(userData, "config.json"), JSON.stringify({ repo }));
+
 const STEPS = {
   async "the first start asks for a repository"(port) {
     const app = await launch(port);
@@ -182,7 +204,7 @@ const STEPS = {
   },
 
   async "with a repository, the hub runs and its GUI is in the window"(port) {
-    fs.writeFileSync(path.join(userData, "config.json"), JSON.stringify({ repo }));
+    choose();
     const app = await launch(port);
     await guiLoaded(port, app);
     await sleep(1000);
@@ -228,6 +250,7 @@ const STEPS = {
   },
 
   async "another program on the port is named, and a button tries again"(port) {
+    choose();
     const server = require("node:http").createServer((_q, r) => r.end("hello"));
     await new Promise((r) => server.listen(port, "127.0.0.1", r));
     const app = await launch(port);
@@ -250,7 +273,19 @@ const STEPS = {
     await app.quit();
   },
 
+  async "a page that hangs doesn't keep the app from quitting"(port) {
+    choose();
+    const app = await launch(port);
+    await guiLoaded(port, app);
+    const { hub, node } = running();
+    await evaluate(app.devtools, "void setTimeout(() => { for (;;); }, 100)");
+    await sleep(1000);
+    await app.quit();
+    await until("the hub and the node end", 15_000, () => !isGm(hub, "hub") && !isGm(node, "node"));
+  },
+
   async "a hub that a crash of the app left is taken over"(port) {
+    choose();
     const crashed = await launch(port);
     await guiLoaded(port, crashed);
     const { hub } = running();
@@ -273,7 +308,7 @@ const STEPS = {
   git("add", ".");
   git("commit", "-qm", "feat: greet");
 
-  for (const [name, step] of Object.entries(STEPS)) {
+  for (const [name, step] of Object.entries(STEPS).filter(([n]) => n.includes(opt.only))) {
     console.log(`- ${name}`);
     const note = await step(await freePort());
     console.log(`  ${note ?? "ok"}`);

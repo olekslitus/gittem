@@ -88,6 +88,15 @@ pub fn normalize_remote(url: &str) -> String {
     s.to_ascii_lowercase()
 }
 
+/// Whether an address a person wrote, as git has it or normalized, is that of `repo` (a
+/// [`repo_id`]), whatever the letter case. Ids name what is kept of a repository, so they stay as
+/// they are: the one of an origin that ends in `.GIT` keeps that ending, which doesn't count here.
+pub fn is_address_of(written: &str, repo: &str) -> bool {
+    let bare = |s: &str| s.trim().to_ascii_lowercase().trim_end_matches('/').trim_end_matches(".git").to_string();
+    // As written too: normalizing twice takes a port for a folder.
+    [normalize_remote(written).as_str(), written].into_iter().any(|w| bare(w) == bare(repo))
+}
+
 /// Off in unit tests (they must not write to ~/.gittem) and with `GITTEM_PARSE_CACHE=0`.
 fn disabled() -> bool {
     cfg!(test) || std::env::var("GITTEM_PARSE_CACHE").is_ok_and(|v| v == "0")
@@ -349,6 +358,17 @@ pub fn decode(b: &[u8]) -> anyhow::Result<Raw<'_>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_address_is_compared_without_changing_ids() {
+        // What is kept of such a repository is filed under this id.
+        let id = normalize_remote("git@example.com:Acme/App.GIT");
+        assert_eq!(id, "example.com/acme/app.git");
+        for w in ["example.com/acme/app", "https://example.com/Acme/App.git", "git@example.com:Acme/App.GIT", &id] {
+            assert!(is_address_of(w, &id) && is_address_of(w, "example.com/acme/app"), "{w}");
+        }
+        assert!(!is_address_of("example.com/acme/app2", &id) && !is_address_of("", &id));
+    }
 
     #[test]
     fn remotes_normalize_to_one_id() {
