@@ -36,7 +36,7 @@ Read its output. If it lists missing tools, tell the person, and leave it to the
 
 ## 4. Connect yourself
 
-**MCP.** Claude Code, Cursor and others read `.mcp.json` when a session starts. Codex and Gemini CLI need it in their own config:
+**MCP.** Claude Code and others read `.mcp.json` when a session starts. Cursor's editor reads `.cursor/mcp.json` instead: add `"gittem": { "command": "gm", "args": ["mcp"] }` under `mcpServers` there, and keep the other entries. In another agent without `gittem` tools in a new session, add `gm mcp` to its own MCP settings. Codex and Gemini CLI have a command for it:
 
 ```sh
 codex mcp add gittem -- gm mcp      # Codex

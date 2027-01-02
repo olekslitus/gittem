@@ -110,7 +110,7 @@
     /* One function, and what gittem knows about it. */
     .panel { margin: 0; padding: 20px; background: var(--panel); border: var(--edge); border-radius: var(--radius-large); box-shadow: var(--raise-window); }
     .cap { display: flex; justify-content: space-between; gap: 16px; margin: 0 2px 12px; font-size: 13px; color: var(--muted); }
-    .panel pre { margin: 0; padding: 14px 18px; font: 14.5px/1.7 var(--mono); background: var(--surface); border: var(--edge); border-radius: var(--radius); overflow-x: auto; }
+    .panel pre { margin: 0; padding: 14px 18px; white-space: pre-wrap; font: 14.5px/1.7 var(--mono); background: var(--surface); border: var(--edge); border-radius: var(--radius); overflow-x: auto; }
     .panel pre span { color: var(--muted); }
     .knows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 0; }
     .knows div { padding: 9px 15px 11px; background: var(--surface); border: var(--edge); border-radius: var(--radius); font-size: 14.5px; line-height: 1.42; }
@@ -166,6 +166,10 @@
       .asked > div { grid-template-columns: minmax(0, 1fr); }
       .asked dd { grid-column: 1; }
     }
+    @media (max-width: 360px) {
+      nav img { height: 24px; }
+      nav div { gap: 12px; }
+    }
     @media (max-width: 480px) {
       .panel { padding: 14px; }
       .panel pre { padding: 12px 14px; font-size: 13px; }
@@ -197,7 +201,7 @@
       </div>
       <figure class="panel">
         <p class="cap"><span>src/orders.py</span><span>example project</span></p>
-        <pre tabindex="0" aria-label="The function cancel"><span># an agent is about to change this</span>
+        <pre tabindex="0" aria-label="The function cancel"><span># an agent is about to edit this</span>
 def cancel(order):
     order.state = "cancelled"
     return order</pre>
@@ -218,7 +222,7 @@ def cancel(order):
         <li>
           <div><p class="when">When you ask</p><h3>Why the code is this way</h3><p>A refund sent from <code>cancel()</code> could pay customers twice. gittem passes on your note before the agent has opened a file.</p></div>
           <div class="talk">
-            <div class="gittem"><p class="who">gittem</p><p><code>cancel</code> function at src/orders.py:9 […] used in 4 other files that import it: <code>src/account.py</code>, <code>src/nightly.py</code>, <code>src/support.py</code>, <code>tests/test_orders.py</code> […]</p><p>A gotcha note on <code>src/orders.py#cancel</code>: Refunds are sent by the nightly job. Don't send one here. […]</p></div>
+            <div class="gittem"><p class="who">gittem</p><p>[…] <code>cancel</code> function at src/orders.py:9 […] used in 4 other files that import it: <code>src/account.py</code>, <code>src/nightly.py</code>, <code>src/support.py</code>, <code>tests/test_orders.py</code> […]</p><p>A gotcha note on <code>src/orders.py#cancel</code>: Refunds are sent by the nightly job. Don't send one here. […]</p></div>
             <div><p class="who">Claude Code</p><p>The gittem note on <code>cancel</code> says refunds are sent by the nightly job and not from <code>cancel</code>, which conflicts with your request. I'll read the code and the nightly job before changing anything.</p></div>
             <p class="tool">reads the code […]</p>
             <div><p class="who">Claude Code</p><p>[…] So the fix that respects the note is for <code>cancel()</code> to flag the order, and let the nightly job send the money. […]</p></div>
@@ -228,7 +232,7 @@ def cancel(order):
           <div><p class="when">After its edit</p><h3>Who else is changing it</h3><p>Another branch has uncommitted work on the same lines. The agent now knows, and so do you.</p><p class="more"><a href="/docs/guide/conflicts/">How conflicts are found</a></p></div>
           <div class="talk">
             <p class="tool">edits src/orders.py</p>
-            <div class="gittem"><p class="who">gittem</p><p>1 test file uses <code>cancel</code>: <code>tests/test_orders.py</code>. […]</p><p>Other work in flight on <code>src/orders.py</code>: <code>fix/shipped-orders</code> […] changes the same lines (lines 10 yours, 10 theirs). […]</p></div>
+            <div class="gittem"><p class="who">gittem</p><p>[…] 1 test file uses <code>cancel</code>: <code>tests/test_orders.py</code>. […]</p><p>Other work in flight on <code>src/orders.py</code>: <code>fix/shipped-orders</code> […] changes the same lines (lines 10 yours, 10 theirs). […]</p></div>
             <p class="tool">adds two tests, runs them, commits […]</p>
             <div><p class="who">Claude Code</p><p>[…] Another branch, <code>fix/shipped-orders</code>, edits the same lines of <code>src/orders.py</code>, so whichever merges second will have a conflict.</p></div>
           </div>
@@ -236,14 +240,14 @@ def cancel(order):
         <li>
           <div><p class="when">Before it finishes</p><h3>What changed meanwhile</h3><p>The other branch reached <code>main</code> first. The agent resolves the conflict now, while it still knows the task, and not you at the merge.</p></div>
           <div class="talk">
-            <div class="gittem"><p class="who">gittem</p><p>before you stop, this change still has: […]</p><p><code>origin/main</code> moved 1 commit since this branch started and changed the same lines as your change in <code>src/orders.py</code>: merging it conflicts. Bring the branch up to date now: <code>git rebase origin/main</code> […]</p></div>
+            <div class="gittem"><p class="who">gittem</p><p>[…] before you stop, this change still has: […]</p><p><code>origin/main</code> moved 1 commit since this branch started and changed the same lines as your change in <code>src/orders.py</code>: merging it conflicts. Bring the branch up to date now: <code>git rebase origin/main</code> […]</p></div>
             <p class="tool">git rebase origin/main […]</p>
             <div><p class="who">Claude Code</p><p>The upstream commit adds a guard that refuses to cancel shipped orders. I'll keep both: the guard first, then the refund flag.</p></div>
-            <p class="tool">finishes the rebase, runs the tests: 4 passed […]</p>
+            <p class="tool">after a few attempts, finishes the rebase and runs the tests: 4 passed […]</p>
           </div>
         </li>
       </ol>
-      <p class="aside">A real session, recorded on 2 January 2027 with Claude Code 2.1.358, its Haiku 5.5 model and a build of gittem's <code>main</code>. The project is made up, and a script changed the other branch and merged it while the agent worked. […] marks what we left out; the grey lines sum up what the agent ran. One session is an example, not a measurement.</p>
+      <p class="aside">A real session, recorded on 2 January 2027 with Claude Code 2.1.358, its Haiku 5.5 model and a build of gittem's <code>main</code>. The project is made up, and a script changed the other branch and merged it while the agent worked. […] marks what we left out, and the grey lines sum up what the agent ran. One session is an example, not a measurement.</p>
     </section>
 
     <section id="said" class="part wrap">
@@ -253,15 +257,15 @@ def cancel(order):
 
     <section id="notes" class="part wrap">
       <h2>You say it once</h2>
-      <p class="intro">A note is a small file in your repository, reviewed like code. Unlike a comment, it reaches an agent that hasn't opened the file yet, and when the code changes, gittem asks whether the note still holds.</p>
+      <p class="intro">A note is a small file in your repository, reviewed like code. Unlike a comment, it can reach an agent before it opens the file. When the code it describes changes, gittem asks whether it still holds.</p>
 <pre class="term" tabindex="0" aria-label="Command that adds a note">gm notes add src/orders.py#cancel -m "Refunds are sent by the nightly job. Don't send one here."</pre>
       <p class="after">Or ask your agent to write it. The rest needs no writing down: gittem reads it from your code and your branches. <a href="/docs/guide/notes/">How notes work</a>.</p>
     </section>
 
     <section id="see" class="part wrap beside">
       <div>
-        <h2>You see what your agents see</h2>
-        <p class="intro">The work in progress on your machine, where two branches change the same lines, and what each agent was told, in your browser.</p>
+        <h2>You see what they're all working on</h2>
+        <p class="intro">The work in progress on your machine, where two branches change the same lines, and which hints each agent was given and why, in your browser.</p>
       </div>
       <figure class="shot">
         <picture>
@@ -277,8 +281,8 @@ def cancel(order):
     <section id="limits" class="part wrap">
       <h2>What gittem can't see</h2>
       <ul class="cols">
-        <li><b>Work it has no copy of</b>It compares the worktrees of the repositories you add, what paired teammates share, and pull requests whose branch you have fetched. Nothing else.</li>
-        <li><b>Reasons nobody wrote down</b>It doesn't read your conversations or guess why code is the way it is. Without a note, the agent isn't told.</li>
+        <li><b>Work it has no copy of</b>It compares lines in the worktrees of the repositories you add, and in pull requests whose branch you have fetched. Of a paired teammate's work it knows only which files change.</li>
+        <li><b>Reasons nobody wrote down</b>It reads the prompt you type, to find the code you name, but not your chat history. If nobody recorded why the code is this way, gittem can't say.</li>
         <li><b>Whether the agent listens</b>gittem tells it. The agent still decides, and can be wrong. Your review and your CI stay.</li>
       </ul>
     </section>
@@ -287,21 +291,21 @@ def cancel(order):
       <h2>Before you install</h2>
       <dl class="asked">
         <div><dt>Which agents does it work with?</dt>
-          <dd><b>Claude Code</b> is told everything above without asking, through its hooks. <b>Codex</b> and <b>Gemini CLI</b> have hooks too, but we haven't tried them in those agents yet. <b>Cursor</b> and other agents that use MCP can ask gittem, but aren't told by themselves.</dd>
+          <dd><b>Claude Code</b> is told everything above without asking, through its hooks. <b>Codex</b> and <b>Gemini CLI</b> have hooks too, but we haven't tried them in those agents yet. <b>Cursor</b> and other agents that use MCP can ask gittem once it's in their MCP settings, but aren't told by themselves.</dd>
           <dd>gittem itself calls no model, so it needs no subscription of its own.</dd></div>
         <div><dt>Which languages?</dt>
           <dd>Notes, branches and conflicts work with any text file. What uses what, and which tests to run, comes from parsing Rust, Python, TypeScript, JavaScript, Go and C#. In Java, Kotlin, Ruby, PHP and C, uses are matched by name only, and tests aren't picked yet.</dd></div>
         <div><dt>And across my devices?</dt>
-          <dd>Each machine runs its own gittem. Pair two and each shows the other's work, or let one run jobs for another. Nothing is shared until you connect them. <a href="/docs/guide/team/">Pairing</a>, <a href="/docs/guide/system/">running jobs elsewhere</a>.</dd></div>
+          <dd>Each machine can run its own gittem. Pair two that can reach each other, and each shows what the other is working on. Or connect a machine that only runs jobs. Nothing is shared until you connect them. <a href="/docs/guide/team/">Pairing</a>, <a href="/docs/guide/system/">running jobs elsewhere</a>.</dd></div>
         <div><dt>How finished is it?</dt>
           <dd>It's an early proof of concept. Expect rough edges, and settings that change between versions. <a href="https://github.com/olekslitus/gittem/blob/main/docs/FEATURES.md">What works and what is planned</a>.</dd></div>
         <div id="how"><dt>What does it install and change?</dt>
           <dd>The installer checks the download's SHA-256 and puts <code>gm</code> in <code>~/.local/bin</code>. In your repository, gittem writes <code>gittem.toml</code>, adds an entry to <code>.mcp.json</code> and adds hooks to your agent's settings: files you can read, commit or leave out. Its own data is in <code>~/.gittem</code>.</dd>
           <dd>Every 5 minutes it fetches your main branches, and moves the local ones that are only behind and not checked out. <code>GITTEM_FETCH=off</code> turns that off.</dd></div>
         <div><dt>What goes where?</dt>
-          <dd>gittem needs no account or hosted service, and sends its makers nothing. It reads GitHub with your sign-in, and fetches from your git remote.</dd>
+          <dd>gittem needs no account or hosted service, and sends its makers nothing. Its hooks read your prompts on your machine, to find the code you name. It reads GitHub with your sign-in, and fetches from your git remote.</dd>
           <dd>It looks up your packages on deps.dev, OSV, npm and PyPI by name and version, which can include private names. <code>GITTEM_OFFLINE=1</code>, set before gittem starts, turns that off.</dd>
-          <dd>What it tells your agent, code included, goes to that agent's model provider. Teammates and other machines get something only after you connect them. <a href="https://github.com/olekslitus/gittem#what-goes-where">The whole list</a>.</dd></div>
+          <dd>What it tells your agent, code included, goes to that agent's model provider. Machines you connect for jobs can download a copy of your project. Teammates you pair with see your branches, agents and changed paths, and their hubs can fetch names, signatures and doc comments, but not your source files. <a href="https://github.com/olekslitus/gittem#what-goes-where">The whole list</a>.</dd></div>
         <div><dt>How do I remove it?</dt>
           <dd>Run <code>gm down</code> in each repository. It takes gittem out, and lists what is left with the command that removes each. <a href="/docs/guide/install/#remove">All the steps</a>.</dd></div>
         <div><dt>What doesn't it do yet?</dt>
