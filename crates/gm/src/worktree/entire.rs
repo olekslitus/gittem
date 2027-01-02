@@ -162,7 +162,7 @@ fn reduced(from: Result<&str, &str>, own_rules: bool, remotes: &[&str]) -> (Map<
     if !w.stop.is_empty() {
         let o = to.entry("strategy_options").or_insert_with(|| json!({}));
         o["push_sessions"] = false.into();
-        notes.push(not_pushed(&w.stop.join(", ")));
+        notes.push(not_pushed(&format!("doesn't have {}", w.stop.join(", "))));
     }
     (to, notes)
 }
@@ -175,14 +175,14 @@ fn whole(text: &str, own_rules: bool) -> Option<(Map<String, Value>, Vec<String>
     if own_rules {
         let o = to.entry("strategy_options").or_insert_with(|| json!({})).as_object_mut()?;
         o.insert("push_sessions".into(), false.into());
-        notes.push(not_pushed(&format!("your own rules in {RULES}")));
+        notes.push(not_pushed(&format!("may not have your own rules in {RULES}")));
     }
     Some((to, notes))
 }
 
-fn not_pushed(missing: &str) -> String {
+fn not_pushed(why: &str) -> String {
     format!(
-        "Entire doesn't push sessions from this worktree, because it may not have {missing}. To push them anyway, remove `push_sessions` from its {FILE}"
+        "Entire doesn't push sessions from this worktree, because it {why}. To push them anyway, remove `push_sessions` from its {FILE}"
     )
 }
 

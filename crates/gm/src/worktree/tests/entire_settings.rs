@@ -84,6 +84,8 @@ fn entires_settings_come_with_every_worktree() {
     let t = text("listed");
     assert!(t.contains("push_sessions") && t.contains("external_agents"), "{t}");
 
+    std::fs::remove_file(repo.main.join("gittem.toml")).unwrap();
+
     // One that git tracks, which Entire ignores, is the repository's.
     sh(&repo.main, &["add", "-f", FILE]);
     assert!(!Path::new(&make("tracked", true).path).join(FILE).exists());
