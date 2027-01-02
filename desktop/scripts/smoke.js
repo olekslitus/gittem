@@ -131,7 +131,10 @@ async function launch(port) {
 }
 
 /** The processes the app says it runs. */
-const running = () => JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
+const running = () => {
+  const { hub, node } = JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
+  return { hub: hub?.pid, node: node?.pid };
+};
 const heading = (app) => evaluate(app.devtools, "document.querySelector('h1')?.textContent");
 /** Presses a button on one of the app's own pages. */
 const press = (app, action) => evaluate(app.devtools, `document.querySelector('a[href="gittem-app:${action}"]').click()`);

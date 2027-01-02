@@ -39,8 +39,11 @@ function shellPath({ shell = process.env.SHELL || os.userInfo().shell, env = pro
   const script = `echo ${MARK}; printenv PATH; echo ${MARK}`;
   return new Promise((resolve) => {
     let out = "";
+    let ended = false;
     const child = spawn(shell, ["-i", "-l", "-c", script], { env, stdio: ["ignore", "pipe", "ignore"] });
     const done = () => {
+      if (ended) return;
+      ended = true;
       clearTimeout(timer);
       child.stdout.destroy();
       child.kill("SIGKILL");
@@ -52,7 +55,7 @@ function shellPath({ shell = process.env.SHELL || os.userInfo().shell, env = pro
     // Not when the output closes: something the profile started (ssh-agent) can keep it open.
     child.stdout.on("data", (d) => {
       out += d;
-      if (parseShellPath(out) !== null) done();
+      if (parseShellPath(out) !== null || out.length > 1 << 20) done();
     });
   });
 }

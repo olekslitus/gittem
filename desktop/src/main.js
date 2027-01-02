@@ -7,12 +7,11 @@
 const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const { Connection, STARTING } = require("./connection");
 const environment = require("./env");
-const hub = require("./hub");
 const pages = require("./pages");
 
 const MAC = process.platform === "darwin";
-const LINUX = process.platform === "linux";
 const PORT = Number(process.env.GITTEM_PORT) || 7420;
 const HUB = `http://127.0.0.1:${PORT}`;
 /** One picture for the window, the dock and the Linux tray; `pnpm icons` makes it from brand/icon.svg. */
@@ -22,7 +21,7 @@ const ICON = path.join(__dirname, "..", "build", "icon.png");
 if (process.env.GITTEM_USER_DATA) {
   app.setPath("userData", process.env.GITTEM_USER_DATA);
   app.setAppLogsPath(path.join(process.env.GITTEM_USER_DATA, "logs"));
-} else if (LINUX) {
+} else if (process.platform === "linux") {
   // ~/.config/gittem is gm's: it has the person's gittem.toml.
   app.setPath("userData", path.join(app.getPath("appData"), "gittem-desktop"));
 }
@@ -31,31 +30,10 @@ if (process.env.GITTEM_USER_DATA) {
 let win = null;
 /** @type {Tray | null} */
 let tray = null;
-/** The hub and the node this app runs: `{ child }`, or `{ pid }` for one an earlier run left. */
-const own = { hub: null, node: null };
-/** Set once the app starts quitting, so children that exit then aren't reported as failures. */
+/** Set once the app starts quitting. */
 let quitting = false;
-/** What the window shows: the GUI when `url` is set (first at `open`), else one of the app's own pages. */
-let state = { url: null, info: null, page: starting() };
 
-// ---------- config & paths ----------
-
-const configFile = () => path.join(app.getPath("userData"), "config.json");
-/** Which processes this app runs, for the next start after a crash or while they still end. */
-const runningFile = () => path.join(app.getPath("userData"), "running.json");
-
-function readJson(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    return {};
-  }
-}
-
-function writeJson(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(value, null, 2));
-}
+// ---------- the hub ----------
 
 /** The gm binary: bundled in the app, the repo's release build in dev, or GITTEM_GM. */
 function gmPath() {
@@ -79,152 +57,18 @@ async function environmentForGm() {
   return childEnv;
 }
 
-// ---------- hub lifecycle ----------
-
-const pidOf = (p) => p?.child?.pid ?? p?.pid ?? null;
-
-function noteRunning(stopping = false) {
-  writeJson(runningFile(), { hub: pidOf(own.hub), node: pidOf(own.node), stopping });
-}
-
-function stopOwn() {
-  if (!own.hub && !own.node) return;
-  noteRunning(true);
-  for (const what of ["node", "hub"]) {
-    if (own[what]?.child) own[what].child.proc.kill("SIGTERM");
-    else hub.stop(pidOf(own[what]), what);
-    own[what] = null;
-  }
-}
-
-async function start(what, args, extra = {}) {
-  const env = { ...(await environmentForGm()), ...extra };
-  const child = new hub.Child(gmPath(), args, { log: path.join(app.getPath("logs"), `${what}.log`), env });
-  own[what] = { child };
-  noteRunning();
-  child.exit.then((end) => {
-    if (own[what]?.child !== child) return;
-    own[what] = null;
-    if (quitting) return;
-    noteRunning();
-    console.warn(`${what} ended:`, end);
-    if (what === "hub" && state.url) hubEnded(child, end);
-  });
-  return child;
-}
-
-/** The hub this app ran is gone. `gm hub install` replaces it with another one within moments. */
-async function hubEnded(child, { code, signal }) {
-  for (let i = 0; i < 10 && !quitting; i++) {
-    await hub.sleep(500);
-    if ((await hub.probe(HUB, hub.readToken())).status === "up") return connect();
-  }
-  if (quitting) return;
-  // As launchd does for an installed hub: again after a crash, not after a clean stop, and not
-  // when it ends right away.
-  const crashed = code !== 0 && !["SIGTERM", "SIGINT"].includes(signal);
-  if (crashed && Date.now() - child.startedAt > 60_000) return connect();
-  hub.stop(pidOf(own.node), "node");
-  own.node = null;
-  noteRunning();
-  show({
-    page: {
-      title: "The hub stopped",
-      text: crashed ? "It ended by itself. Its last lines:" : "Something stopped it, such as gm hub stop.",
-      details: crashed ? child.lastLines() : "",
-      actions: [["retry", "Start it again"], ["logs", "Open logs folder"]],
-    },
-  });
-}
-
-function starting() {
-  return { title: "Starting gittem", text: "The hub is starting on this machine." };
-}
-
-/** A hub that an earlier run of this app left: taken over after a crash, waited for while it ends. */
-async function leftBehind(probed) {
-  const left = readJson(runningFile());
-  if (!left.hub) return probed;
-  if (left.stopping) {
-    for (let i = 0; i < 50 && hub.isGm(left.hub, "hub"); i++) await hub.sleep(200);
-    return hub.probePatiently(HUB, hub.readToken());
-  }
-  if (probed.info?.pid === left.hub) {
-    own.hub ??= { pid: left.hub };
-    if (hub.isGm(left.node, "node")) own.node ??= { pid: left.node };
-  }
-  return probed;
-}
-
-/** Connects to a running hub, or starts one and this machine's node. `repo`: one just picked. */
-async function findOrStart(repo) {
-  let found = await hub.probePatiently(HUB, hub.readToken());
-  if (!own.hub && found.status !== "down") found = await leftBehind(found);
-  if (found.status === "auth") {
-    throw Object.assign(new Error(`A hub runs on ${HUB}, but it has another token than the one in ${hub.dataDir()}.`), {
-      details: "Stop it with `gm hub stop`, or start the app with GITTEM_TOKEN set to its token.",
-    });
-  }
-  if (found.status === "other" || found.status === "silent") {
-    throw Object.assign(new Error(`Port ${PORT} is taken by something that isn't a gittem hub.`), {
-      details: `To see what it is:\nlsof -nP -iTCP:${PORT} -sTCP:LISTEN`,
-    });
-  }
-
-  let { info } = found;
-  let token = hub.readToken();
-  if (found.status === "down") {
-    const cfg = readJson(configFile());
-    const folder = [repo, cfg.repo, hub.knownProject()].find((r) => r && fs.existsSync(r));
-    if (!folder) return null;
-    show({ page: starting() });
-    const { PATH } = await environmentForGm();
-    const fix = environment.missingGit(PATH);
-    if (fix) throw Object.assign(new Error("gittem needs git, and there is none on this machine."), { details: fix });
-    const child = await start("hub", ["hub", "--listen", `127.0.0.1:${PORT}`, "--repo", folder]);
-    ({ token, info } = await hub.waitForHub(HUB, child));
-    writeJson(configFile(), { ...cfg, repo: folder });
-    // In the environment: a command line shows in `ps`.
-    await start("node", ["node", "--hub", HUB, "--workdir", folder], { GITTEM_TOKEN: token });
-  }
-  const project = repo ? await hub.addProject(HUB, token, repo) : null;
-  const url = `${HUB}/?${new URLSearchParams({ token })}`;
-  return { info, url, open: project ? `${url}&project=${encodeURIComponent(project)}` : url };
-}
-
-/** One at a time: a second hub on the port would only fail. */
-let connecting = Promise.resolve();
-function connect({ repo } = {}) {
-  connecting = connecting.then(async () => {
-    if (quitting) return;
-    try {
-      const found = await findOrStart(repo);
-      show(
-        found ?? {
-          page: {
-            title: "Choose a repository",
-            text: "gittem indexes it and runs jobs in it, on this machine. You can add more later.",
-            actions: [["choose", "Choose repository…"]],
-          },
-        },
-      );
-    } catch (err) {
-      // A hub that runs but couldn't add the folder keeps its window.
-      if (repo && state.url) return void dialog.showErrorBox("gittem couldn't add the repository", err.message);
-      // One that is still trying would take the port from the next.
-      stopOwn();
-      show({
-        page: {
-          title: "gittem has no hub to show",
-          text: err?.message || String(err),
-          details: err?.details,
-          actions: [["retry", "Try again"], ["choose", "Choose repository…"], ["logs", "Open logs folder"]],
-        },
-      });
-    }
-  });
-  return connecting;
-}
+const connection = new Connection({
+  port: PORT,
+  gm: gmPath(),
+  dir: app.getPath("userData"),
+  logs: app.getPath("logs"),
+  env: environmentForGm,
+  onShow: () => {
+    updateMenus();
+    load();
+  },
+  onError: (message) => dialog.showErrorBox("gittem couldn't add the repository", message),
+});
 
 async function chooseRepo() {
   const options = {
@@ -249,14 +93,15 @@ async function chooseRepo() {
     if (response === 2) return;
   }
   showWindow();
-  await connect({ repo });
+  await connection.connect({ repo });
 }
 
 const ACTIONS = {
   choose: chooseRepo,
   retry: () => {
-    show({ page: starting() });
-    return connect();
+    // At once, for a hub that takes its time. The GUI stays until there is something else to show.
+    if (connection.state.page) win?.loadURL(pages.url(STARTING)).catch(() => {});
+    return connection.connect();
   },
   logs: () => shell.openPath(app.getPath("logs")),
 };
@@ -293,38 +138,46 @@ function createWindow() {
 
   // Only the hub and the app's own pages run inside the window. Everything else opens in the browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
+    openOutside(url);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (e, url) => {
-    if (url.startsWith(`${HUB}/`)) return;
+  const stay = (e, url) => {
+    if (URL.canParse(url) && new URL(url).origin === HUB) return;
     e.preventDefault();
     const action = pages.action(url);
-    if (action) {
-      const onOwnPage = !state.url && win?.webContents.getURL().startsWith("data:");
-      if (onOwnPage && Object.hasOwn(ACTIONS, action)) ACTIONS[action]();
-    } else if (/^https?:/.test(url)) shell.openExternal(url);
-  });
+    if (!action) return openOutside(url);
+    const onOwnPage = connection.state.page && win?.webContents.getURL().startsWith("data:");
+    if (onOwnPage && Object.hasOwn(ACTIONS, action)) ACTIONS[action]();
+  };
+  win.webContents.on("will-navigate", stay);
+  win.webContents.on("will-redirect", stay);
   // The hub went away between two pages.
   win.webContents.on("did-fail-load", (_e, code, _what, _url, isMainFrame) => {
     const ABORTED = -3;
-    if (isMainFrame && code !== ABORTED) setTimeout(() => connect(), 1000);
+    const { shown } = connection;
+    if (isMainFrame && code !== ABORTED) setTimeout(() => connection.reconnectIfStill(shown), 1000);
   });
 }
 
-/** Sets what the window shows, and loads it in the window when there is one. */
-function show({ open, ...next }) {
-  state = { url: null, info: null, page: null, ...next };
-  updateMenus();
+function openOutside(url) {
+  if (/^https?:/.test(url)) shell.openExternal(url);
+}
+
+/** Loads what the connection says to show, when there is a window. */
+function load() {
+  if (!win) return;
+  const { state } = connection;
+  const first = state.open ?? state.url ?? pages.url(state.page);
+  state.open = null; // picks the project once, not each time the window opens
   // Rejects when the next load cuts this one short; `did-fail-load` has the real failures.
-  win?.loadURL(open ?? state.url ?? pages.url(state.page)).catch(() => {});
+  win.loadURL(first).catch(() => {});
 }
 
 function showWindow() {
   if (quitting) return;
   if (!win) {
     createWindow();
-    show(state);
+    load();
     return;
   }
   if (win.isMinimized()) win.restore();
@@ -335,6 +188,7 @@ function showWindow() {
 // ---------- menus & tray ----------
 
 function hubLabel() {
+  const { state, own } = connection;
   if (!state.url) return "Hub: not connected";
   // The hub serves its own GUI, so another version than this app's works; say which one it is.
   const where = own.hub ? "running in this app" : `connected · ${HUB.replace("http://", "")}`;
@@ -347,14 +201,15 @@ function hubMenuItems() {
     { type: "separator" },
     { label: "Open gittem", click: showWindow },
     { label: "Choose repository…", click: chooseRepo },
-    { label: "Reconnect", click: () => connect() },
+    { label: "Reconnect", click: ACTIONS.retry },
     { label: "Open logs folder", click: ACTIONS.logs },
   ];
 }
 
 function updateMenus() {
   if (tray) {
-    tray.setToolTip(state.url ? "gittem · this machine is a node" : "gittem · not connected");
+    const { state, own } = connection;
+    tray.setToolTip(`gittem · ${!state.url ? "not connected" : own.node ? "this machine is a node" : "connected"}`);
     tray.setContextMenu(
       Menu.buildFromTemplate([...hubMenuItems(), { type: "separator" }, { role: "quit", label: "Quit gittem" }]),
     );
@@ -421,9 +276,9 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     createWindow();
     updateMenus();
-    connect();
+    connection.connect();
     // Connecting to a hub takes a moment; say so only when it takes longer.
-    setTimeout(() => win && !win.isVisible() && state.page && show(state), 700);
+    setTimeout(() => connection.state.page === STARTING && win && !win.isVisible() && load(), 700);
     app.on("activate", showWindow);
   });
   // On macOS it stays in the menu bar, so this machine stays a node. Many Linux desktops show no
@@ -432,5 +287,5 @@ if (!app.requestSingleInstanceLock()) {
     if (!MAC) app.quit();
   });
   app.on("before-quit", () => (quitting = true));
-  app.on("will-quit", stopOwn);
+  app.on("will-quit", () => connection.close());
 }
