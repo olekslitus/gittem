@@ -265,6 +265,15 @@ impl View {
             out.push_str(&format!("Reading agents' files: {done} of {of}.\n"));
         }
         if with + held + without == 0 {
+            if self.settings.collect && self.reading.is_none() {
+                out.push_str(&format!(
+                    "Counting is on, but no agent of the last {} days is counted yet. An agent is counted an hour after its last action. Only Claude Code's files are read so far.\n",
+                    self.days
+                ));
+            }
+            if self.short > 0 {
+                out.push_str(&format!("{} with under 20 tool calls are left out.\n", self.short));
+            }
             return out;
         }
         out.push_str(&format!("Last {} days: {with} agents with gittem, {without} without it", self.days));
@@ -301,6 +310,25 @@ impl View {
         }
         out
     }
+}
+
+/// What turning the count on or off did, for the person who did: it names the projects left out.
+pub fn turned(s: &Settings) -> String {
+    if !s.collect {
+        let heard = if s.hold_back > 0 { "The hooks speak to every agent again.\n" } else { "" };
+        return format!("Counting has stopped. What was counted stays: gm stats\n{heard}");
+    }
+    let projects = match s.skip.as_slice() {
+        [] => "every project of this hub".to_string(),
+        skip => format!("every project of this hub except {}", skip.join(", ")),
+    };
+    let held = match s.hold_back {
+        0 => "The hooks can stay silent for a share of agents picked by chance, the only fair way to see whether gittem helps: gm stats on --hold-back 10".to_string(),
+        n => format!("The hooks stay silent for {n}% of agents, picked by chance, to compare fairly."),
+    };
+    format!(
+        "Counting is on, for {projects}. Numbers only, kept on this machine.\nReading the files your agents still have, up to {READ_DAYS} days back. See the result in a few minutes: gm stats\n{held}\n"
+    )
 }
 
 fn skipped(s: &Settings, p: &Project) -> bool {

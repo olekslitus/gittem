@@ -249,8 +249,12 @@ export function StatsTab() {
         s.collect &&
         !s.reading && (
           <EmptyState icon={ScaleIcon} title="Nothing counted yet">
-            An agent is counted an hour after its last action. In a shell:{" "}
-            <Mono>gm stats</Mono>
+            Counting is on, but no agent of the last {s.days} days is counted
+            yet. An agent is counted an hour after its last action, and only
+            Claude Code's files are read so far.
+            {s.agents.short > 0 &&
+              ` ${num(s.agents.short)} with under 20 tool calls are left out.`}{" "}
+            In a shell: <Mono>gm stats</Mono>
           </EmptyState>
         )
       )}

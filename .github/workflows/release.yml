@@ -1,6 +1,7 @@
 # A pushed version tag (v1.2.3) becomes a GitHub release: gm and gittem built for Linux and
 # macOS, a SHA-256 for each archive, and the version's CHANGELOG.md section as the notes.
 # Cut a release with `gm changelog release` (see CONTRIBUTING.md#releases), then push the tag.
+# Only a commit on main that passed CI is released, and a published version isn't replaced.
 name: Release
 
 on:
@@ -11,6 +12,10 @@ on:
       tag:
         description: An existing tag to build and publish again, e.g. v0.2.0
         required: true
+      replace:
+        description: Replace the files of a release that is already published
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,29 +26,53 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
+  REPLACE: ${{ inputs.replace || false }}
   CARGO_TERM_COLOR: always
 
 jobs:
   prepare:
     name: Check the tag
     runs-on: ubuntu-latest
+    # CI may still run: the commit and its tag are pushed together.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read # CI's result
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     outputs:
       version: ${{ steps.check.outputs.version }}
+      sha: ${{ steps.check.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Not published yet
+        run: |
+          # People may have pinned the checksums of a published file.
+          case "$REPLACE $(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" in
+            *" true") why="$TAG has a draft release, as a run that was interrupted leaves. Delete the draft, then run this again." ;;
+            "false false") why="$TAG is published already. Cut a new version, or run this workflow with \`replace\`." ;;
+            *) exit 0 ;;
+          esac
+          echo "::error::$why"
+          exit 1
       - id: check
         run: |
           version=$(scripts/release/check-tag.sh "$TAG")
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           scripts/release/notes.sh "$version" > notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notes
           path: notes.md
           if-no-files-found: error
+      - name: On main, and CI passed
+        run: scripts/release/check-commit.sh 70
 
   web:
     name: Web GUI
@@ -54,10 +83,19 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
+      # By tag, because gm takes its version from it; a tag that was moved meanwhile stops here.
+      - &same-commit
+        name: The commit that was checked
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          echo "$(git rev-parse HEAD), checked: $SHA"
+          [ "$(git rev-parse HEAD)" = "$SHA" ]
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12
@@ -92,10 +130,8 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.TAG }}
-          persist-credentials: false
+      - *checkout
+      - *same-commit
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-dist
@@ -106,8 +142,8 @@ jobs:
           rustup target add "$TARGET"
       - name: Build
         run: cargo build --release --locked --target "$TARGET" --bin gm --bin gittem
+      # The Intel Mac one too: macOS runs it under Rosetta.
       - name: Check the version it reports
-        if: (runner.arch == 'ARM64' && startsWith(matrix.target, 'aarch64')) || (runner.arch == 'X64' && startsWith(matrix.target, 'x86_64'))
         run: |
           out=$("target/$TARGET/release/gittem" --version)
           echo "$out"
@@ -140,11 +176,19 @@ jobs:
         with:
           name: notes
       - name: Create or update the release
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
+          now=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+          [ "$now" = "$SHA" ] || { echo "::error::$TAG was moved to $now after $SHA was checked and built"; exit 1; }
           cat dist/*.sha256 > dist/SHA256SUMS
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          # Drafts show only to a token that may write, so the first job may have missed one.
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          [ "$draft" != true ] || { echo "::error::$TAG has a draft release, as a run that was interrupted leaves. Delete the draft, then run this job again."; exit 1; }
+          # Without `replace`, creating one that exists fails.
+          if [ "$REPLACE" = true ] && [ "$draft" = false ]; then
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
