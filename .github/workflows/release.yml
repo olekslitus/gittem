@@ -16,9 +16,12 @@ on:
     inputs:
       tag:
         description: An existing tag to build and publish again, e.g. v0.2.0
-        required: true
       replace:
         description: Replace the files of a release that is already published
+        type: boolean
+        default: false
+      dry_run:
+        description: Build, sign and try everything from the chosen branch, and publish nothing
         type: boolean
         default: false
 
@@ -32,6 +35,8 @@ concurrency:
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
   REPLACE: ${{ inputs.replace || false }}
+  DRY_RUN: ${{ inputs.dry_run || false }}
+  REF: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -52,10 +57,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.REF }}
           fetch-depth: 0
           persist-credentials: false
       - name: Not published yet
+        if: ${{ !inputs.dry_run }}
         run: |
           # People may have pinned the checksums of a published file.
           case "$REPLACE $(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" in
@@ -67,16 +73,22 @@ jobs:
           exit 1
       - id: check
         run: |
-          version=$(scripts/release/check-tag.sh "$TAG")
+          if [ "$DRY_RUN" = true ]; then
+            version=$(node -p 'require("./desktop/package.json").version')
+            echo "A dry run: nothing is published." | tee notes.md
+          else
+            version=$(scripts/release/check-tag.sh "$TAG")
+            scripts/release/notes.sh "$version" > notes.md
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          scripts/release/notes.sh "$version" > notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notes
           path: notes.md
           if-no-files-found: error
       - name: On main, and CI passed
+        if: ${{ !inputs.dry_run }}
         run: scripts/release/check-commit.sh 70
 
   web:
@@ -91,7 +103,7 @@ jobs:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.REF }}
           persist-credentials: false
       # By tag, because gm takes its version from it; a tag that was moved meanwhile stops here.
       - &same-commit
@@ -152,7 +164,8 @@ jobs:
         run: |
           out=$("target/$TARGET/release/gittem" --version)
           echo "$out"
-          [ "$out" = "gm $VERSION" ]
+          # Between releases gm also says which commit it is.
+          case "$DRY_RUN $out" in "false gm $VERSION" | "true gm $VERSION"*) ;; *) exit 1 ;; esac
       - name: Package
         run: scripts/release/package.sh "$TARGET" "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -169,7 +182,7 @@ jobs:
 
   linux-app:
     name: Linux app (${{ matrix.arch }})
-    needs: build
+    needs: [prepare, build]
     strategy:
       matrix:
         include:
@@ -178,10 +191,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.TAG }}
-          persist-credentials: false
+      - *checkout
+      - *same-commit
       - uses: ./.github/actions/desktop-setup
         with:
           platform: linux-${{ matrix.arch }}
@@ -195,20 +206,18 @@ jobs:
 
   macos-app:
     name: macOS app (${{ matrix.arch }})
-    needs: build
+    needs: [prepare, build]
     strategy:
       matrix:
         arch: [arm64, x86_64]
     runs-on: macos-latest
     # Apple's notary service mostly answers within minutes, and sometimes takes longer.
     timeout-minutes: 90
-    # Holds the signing secrets, for version tags only, and waits for a person to approve.
+    # Holds the signing secrets, for version tags and main only, and waits for a person to approve.
     environment: release
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.TAG }}
-          persist-credentials: false
+      - *checkout
+      - *same-commit
       - uses: ./.github/actions/desktop-setup
         with:
           platform: macos-${{ matrix.arch }}
@@ -234,6 +243,7 @@ jobs:
           (umask 077 && printf '%s\n' "$NOTARY_KEY" > "$APPLE_API_KEY")
           # Some of them missing is a mistake: this names which, and fails.
           [ -n "$NOTARY_KEY" ] || unset APPLE_API_KEY
+          unset NOTARY_KEY
           pnpm dist --arch "$ARCH" --gm gm/gm --sign
       - name: Check the signature
         run: |
@@ -254,10 +264,11 @@ jobs:
     needs: [prepare, linux-app, macos-app]
     uses: ./.github/workflows/desktop-try.yml
     with:
-      ref: ${{ inputs.tag || github.ref_name }}
+      ref: ${{ needs.prepare.outputs.sha }}
 
   publish:
     name: Publish
+    if: ${{ !inputs.dry_run }}
     needs: [prepare, build, try]
     runs-on: ubuntu-latest
     permissions:

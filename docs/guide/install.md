@@ -59,13 +59,7 @@ A hub can serve several projects (repositories). Add them in any of these ways:
 
 ## Desktop app
 
-A window of its own for the GUI, with `gm` inside. Releases don't have it yet; build it from a clone, after [`gm`](#build-from-source):
-
-```sh
-cd desktop && pnpm install
-pnpm start   # without packaging it
-pnpm dist    # an installer for this machine, in desktop/dist/
-```
+A window of its own for the GUI, with `gm` inside. Releases after 0.2.0 have installers for it on the [releases page](https://github.com/olekslitus/gittem/releases/latest):
 
 | System | File | Install |
 |---|---|---|
@@ -73,7 +67,11 @@ pnpm dist    # an installer for this machine, in desktop/dist/
 | Debian, Ubuntu 22.04 or later | `gittem-desktop-<version>-linux-<arm64 or x86_64>.deb` | `sudo apt install ./gittem-desktop-*.deb` |
 | Other Linux desktops | `gittem-desktop-<version>-linux-<arm64 or x86_64>.AppImage` | `chmod +x` it and open it |
 
+Each file has its SHA-256 beside it and in `SHA256SUMS`. To check where one was built: `gh attestation verify <file> --repo olekslitus/gittem`.
+
 On Ubuntu take the `.deb`. Since 24.04, Ubuntu gives Chromium's sandbox only to programs that were installed with permission for it, which the `.deb` has; an AppImage there runs without the sandbox around the page it shows.
+
+To build it from a clone, see [CONTRIBUTING.md](../../CONTRIBUTING.md#desktop-app).
 
 The app uses the hub that already runs on `127.0.0.1:7420`, whatever its version, and leaves it running when you quit. If there is none, it asks for a repository the first time, starts `gm hub`, and joins this machine as a node. What the app started stops when you quit it. To keep a hub for your agents whether the app is open or not, run [`gm hub install`](#start-the-hub-at-login) once: the app then uses that one.
 
