@@ -188,17 +188,17 @@ pub(super) fn setup_in(
         }
     }
     mark("relocate", &mut phases);
-    let files = copy_files(repo, &top, &cfg);
-    mark("local files", &mut phases);
-    if files > 0 {
-        notes.push(format!("{files} local file(s) copied from the main checkout"));
-    }
     if top != repo.main
         && let Some(c) = Choices::of(repo, &cfg)?
     {
         notes.extend(c.give(repo, &top).map_err(|e| {
             anyhow!("this worktree doesn't have your settings for Entire ({e}), so a push from it can publish agents' sessions. Before you push, run `entire configure --local --skip-push-sessions` here, or fix this and run `gm worktree setup` again")
         })?);
+    }
+    let files = copy_files(repo, &top, &cfg);
+    mark("local files", &mut phases);
+    if files > 0 {
+        notes.push(format!("{files} local file(s) copied from the main checkout"));
     }
     let ran = run_steps(repo, &top, &cfg, &top_steps, template.as_ref().filter(|_| copied > 0), log);
     mark("setup steps", &mut phases);

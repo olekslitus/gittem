@@ -57,16 +57,21 @@ fn mtime(p: &Path) -> Option<u128> {
     std::fs::symlink_metadata(p).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok().map(|d| d.as_nanos())
 }
 
-/// Files under `root` (relative paths) whose path matches one of `patterns`. `cache` is where the
-/// folder times are kept between calls.
-pub fn find(root: &Path, patterns: &[String], cache: &Path) -> Vec<PathBuf> {
+/// What `patterns` match, by relative path. A pattern that isn't valid matches nothing.
+pub(super) fn matcher(patterns: &[String]) -> globset::GlobSet {
     let mut b = globset::GlobSetBuilder::new();
     for p in patterns {
         if let Ok(g) = globset::GlobBuilder::new(p).literal_separator(true).build() {
             b.add(g);
         }
     }
-    let Ok(set) = b.build() else { return Vec::new() };
+    b.build().unwrap_or_default()
+}
+
+/// Files under `root` (relative paths) whose path matches one of `patterns`. `cache` is where the
+/// folder times are kept between calls.
+pub fn find(root: &Path, patterns: &[String], cache: &Path) -> Vec<PathBuf> {
+    let set = matcher(patterns);
     let old: Cache = std::fs::read(cache)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())

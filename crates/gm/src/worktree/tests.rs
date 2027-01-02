@@ -705,6 +705,15 @@ fn entires_settings_come_with_every_worktree() {
     std::fs::write(repo.main.join("gittem.toml"), "[secrets]\n").unwrap();
     off(Path::new(&make("secrets", true).path));
 
+    // A list that names the file takes all of it. `*` doesn't cross folders, here as in the copy.
+    let text = |branch: &str| std::fs::read_to_string(Path::new(&make(branch, true).path).join(FILE)).unwrap();
+    std::fs::write(repo.main.join("gittem.toml"), "[worktrees]\ncopy = [\"*.local.json\"]\n").unwrap();
+    let t = text("unlisted");
+    assert!(t.contains("push_sessions") && !t.contains("external_agents"), "{t}");
+    std::fs::write(repo.main.join("gittem.toml"), "[worktrees]\ncopy = [\".entire/*.json\"]\n").unwrap();
+    let t = text("listed");
+    assert!(t.contains("push_sessions") && t.contains("external_agents"), "{t}");
+
     // One that git tracks, which Entire ignores, is the repository's.
     sh(&repo.main, &["add", "-f", FILE]);
     assert!(!Path::new(&make("tracked", true).path).join(FILE).exists());
@@ -742,9 +751,18 @@ fn entires_settings_are_there_before_a_hook_runs() {
     let c = make("plain", true).unwrap();
     assert_eq!(hooks(), [format!("{} 1 there", "0".repeat(at.len()))], "{:?}", c.notes);
     assert_eq!(sh(Path::new(&c.path), &["status", "--porcelain"]), "");
-    // A copy of the template, where copies work (the template's own checkout runs the hook too).
-    make("copied", false).unwrap();
-    assert!(hooks().last().unwrap().ends_with("1 there"), "{:?}", hooks());
+    // A copy of the template, where copies work.
+    let before = hooks().len();
+    let c = make("copied", false).unwrap();
+    let old = if c.how == "copy" { at.clone() } else { "0".repeat(at.len()) };
+    assert_eq!(hooks()[before..], [format!("{old} 1 there")], "{:?}", c.notes);
+    // The whole file, for a project whose list names it.
+    let list = || std::fs::write(repo.main.join("gittem.toml"), "[worktrees]\ncopy = [\".entire/*.json\"]\n").unwrap();
+    list();
+    let before = hooks().len();
+    make("listed", true).unwrap();
+    assert_eq!(hooks().len(), before + 1, "{:?}", hooks());
+    std::fs::remove_file(repo.main.join("gittem.toml")).unwrap();
 
     // The repository wants the file committed: nothing is left of the worktree.
     std::fs::write(repo.main.join(".entire/.gitignore"), "!settings.local.json\n").unwrap();
@@ -752,9 +770,14 @@ fn entires_settings_are_there_before_a_hook_runs() {
     sh(&repo.main, &["commit", "-qm", "unignore"]);
     sh(&repo.main, &["push", "-q", "origin", "main"]);
     sh(&repo.main, &["fetch", "-q", "origin"]);
-    let e = make("refused", true).unwrap_err().to_string();
-    assert!(e.contains("no worktree made") && e.contains("git doesn't ignore"), "{e}");
-    assert!(!repo.root(&Config::default()).join("refused").exists());
-    assert_eq!(sh(&repo.main, &["branch", "--list", "refused"]), "");
+    for listed in [false, true] {
+        if listed {
+            list();
+        }
+        let e = make("refused", true).unwrap_err().to_string();
+        assert!(e.contains("no worktree made") && e.contains("git doesn't ignore"), "{e}");
+        assert!(!repo.root(&Config::default()).join("refused").exists());
+        assert_eq!(sh(&repo.main, &["branch", "--list", "refused"]), "");
+    }
     let _ = std::fs::remove_dir_all(&base);
 }

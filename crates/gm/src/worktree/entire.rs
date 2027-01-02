@@ -3,9 +3,9 @@
 //! Entire reads per worktree: without it, a new worktree publishes as the committed settings say,
 //! which can be to the code's own remote.
 //!
-//! A worktree gets the part that holds publishing back, never the file: the rest can have an
+//! A worktree gets the part that holds publishing back, not the file: the rest can have an
 //! agent's tokens in it (`review_profiles`), and permissions that Entire takes from this file only
-//! (`external_agents`). Where that part isn't enough, or can't be read, sessions aren't pushed.
+//! (`external_agents`). Only a project whose `copy` list names the file gets all of it. Where that part isn't enough, or can't be read, sessions aren't pushed.
 //!
 //! Checkpoints wait in a queue that all worktrees of a clone share, so the file has to be there
 //! before anything can push from a new one, a post-checkout hook included.
@@ -20,7 +20,7 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
-use super::{Config, Repo, image};
+use super::{Config, Repo, image, local};
 use crate::git;
 
 const FILE: &str = ".entire/settings.local.json";
@@ -161,12 +161,28 @@ fn reduced(from: Result<&str, &str>, own_rules: bool, remotes: &[&str]) -> (Map<
     if !w.stop.is_empty() {
         let o = to.entry("strategy_options").or_insert_with(|| json!({}));
         o["push_sessions"] = false.into();
-        notes.push(format!(
-            "Entire doesn't push sessions from this worktree, because it doesn't have {}. To push them anyway, remove `push_sessions` from its {FILE}",
-            w.stop.join(", ")
-        ));
+        notes.push(not_pushed(&w.stop.join(", ")));
     }
     (to, notes)
+}
+
+/// All of the person's settings, for a project whose `copy` list names the file. `None` when they
+/// can't be read.
+fn whole(text: &str, own_rules: bool) -> Option<(Map<String, Value>, Vec<String>)> {
+    let mut to: Map<String, Value> = serde_json::from_str(text).ok()?;
+    let mut notes = vec![format!("all of your {FILE} is here too: this project's `copy` list names it")];
+    if own_rules {
+        let o = to.entry("strategy_options").or_insert_with(|| json!({})).as_object_mut()?;
+        o.insert("push_sessions".into(), false.into());
+        notes.push(not_pushed(&format!("your own rules in {RULES}")));
+    }
+    Some((to, notes))
+}
+
+fn not_pushed(missing: &str) -> String {
+    format!(
+        "Entire doesn't push sessions from this worktree, because it may not have {missing}. To push them anyway, remove `push_sessions` from its {FILE}"
+    )
 }
 
 /// The person's file in the main checkout: `None` without one, and why when it can't be read.
@@ -189,27 +205,27 @@ pub(super) struct Choices {
 }
 
 impl Choices {
-    /// Those of the main checkout, when it has any. Nothing when the project's own `copy` list takes
-    /// the whole file, or when Entire doesn't read it: behind a link, or tracked by git.
+    /// Those of the main checkout, when it has any. Nothing when Entire doesn't read
+    /// the file: behind a link, or tracked by git.
     pub(super) fn of(repo: &Repo, cfg: &Config) -> Result<Option<Choices>> {
         let (file, rules) = (repo.main.join(FILE), repo.main.join(RULES));
         let text = read(&file);
         if repo.main.join(".entire").is_symlink() || text.is_none() && rules.symlink_metadata().is_err() {
             return Ok(None);
         }
-        let listed = |p: &String| globset::Glob::new(p).is_ok_and(|g| g.compile_matcher().is_match(FILE));
-        if text.is_some() && cfg.copy.iter().flatten().any(listed) {
-            return Ok(None);
-        }
         let lines = |args: &[&str]| git::try_read(&repo.main, args).context("reading your settings for Entire");
-        let tracked = text.is_some() && !lines(&["ls-files", "--", FILE])?.trim().is_empty();
+        let there = text.is_some();
+        let tracked = there && !lines(&["ls-files", "--", FILE])?.trim().is_empty();
         // Rules git doesn't track, or that the person changed.
         let changed = ["status", "--porcelain", "--ignored=matching", "--untracked-files=all", "--", RULES];
         let own_rules = rules.symlink_metadata().is_ok() && !lines(&changed)?.trim().is_empty();
         let text = text.filter(|_| !tracked).unwrap_or_else(|| Ok("{}".to_string()));
         let remotes = lines(&["remote"])?;
         let remotes: Vec<&str> = remotes.lines().collect();
-        let (settings, notes) = reduced(text.as_deref().map_err(|e| *e), own_rules, &remotes);
+        let text = text.as_deref().map_err(|e| *e);
+        let listed = there && !tracked && cfg.copy.as_ref().is_some_and(|p| local::matcher(p).is_match(FILE));
+        let all = text.ok().filter(|_| listed).and_then(|t| whole(t, own_rules));
+        let (settings, notes) = all.unwrap_or_else(|| reduced(text, own_rules, &remotes));
         Ok((!notes.is_empty()).then_some(Choices { settings, notes }))
     }
 
@@ -225,7 +241,8 @@ impl Choices {
             return Ok(self.notes.clone());
         }
         ensure!(!dir.is_symlink(), ".entire is a link");
-        if to.symlink_metadata().is_ok() {
+        // Settings of its own, or the branch's: Entire doesn't read a file that git tracks.
+        if to.symlink_metadata().is_ok() || tracked(path) {
             return Ok(vec![]);
         }
         // So that nobody commits it: Entire's own .gitignore usually names it.
@@ -249,11 +266,14 @@ impl Choices {
     }
 }
 
+/// Whether the branch in the worktree at `path` has the file.
+fn tracked(path: &Path) -> bool {
+    git::run(path, &["ls-files", "--error-unmatch", "--", FILE]).is_ok()
+}
+
 /// Whether git leaves the file alone in the worktree at `path`.
 pub(super) fn ensure_ignored(path: &Path) -> Result<()> {
-    // A branch that tracks it has its own, which Entire ignores.
-    let tracked = || git::run(path, &["ls-files", "--error-unmatch", "--", FILE]).is_ok();
-    ensure!(git::run(path, &["check-ignore", "-q", "--", FILE]).is_ok() || tracked(), "git doesn't ignore {FILE}");
+    ensure!(git::run(path, &["check-ignore", "-q", "--", FILE]).is_ok() || tracked(path), "git doesn't ignore {FILE}");
     Ok(())
 }
 
