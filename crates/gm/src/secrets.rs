@@ -57,7 +57,7 @@ pub use sync::sync;
 pub use view::view;
 
 /// How messages name the policy.
-pub const POLICY: &str = "`secrets` in gittem.toml";
+pub const POLICY: &str = "`secrets` in gittem.toml (or .gittem/secrets.yaml)";
 
 // ---------------------------------------------------------------- policy
 
@@ -254,7 +254,9 @@ impl Policy {
     /// with a typo, such as `agent:`.
     fn parse_for_agents(text: &str) -> Result<Policy> {
         let p = Policy::parse(text)?;
-        let unknown = Policy::unknown_keys(text);
+        // Reading the policy passes over what it doesn't know, also a key that is there twice.
+        let top = Policy::top(text).with_context(|| format!("agents get no secrets until {POLICY} is fixed"))?;
+        let unknown = Policy::unknown(&top);
         if !unknown.is_empty() {
             bail!("agents get no secrets until it is fixed: {}", unknown.join("; "));
         }
@@ -262,13 +264,25 @@ impl Policy {
     }
     /// The top-level keys gm doesn't know, each with the nearest one it does.
     pub fn unknown_keys(text: &str) -> Vec<String> {
+        Policy::top(text).map(|top| Policy::unknown(&top)).unwrap_or_default()
+    }
+    /// What is at the top of a policy; nothing in an empty one.
+    fn top(text: &str) -> Result<serde_yaml_ng::Mapping> {
+        match crate::config::yaml(text).map_err(|e| anyhow!(e))? {
+            serde_yaml_ng::Value::Mapping(m) => Ok(m),
+            serde_yaml_ng::Value::Null => Ok(Default::default()),
+            _ => bail!("it isn't a list of keys with their values"),
+        }
+    }
+    fn unknown(here: &serde_yaml_ng::Mapping) -> Vec<String> {
         use serde_yaml_ng::Value;
-        let Ok(Value::Mapping(here)) = serde_yaml_ng::from_str(text) else { return Vec::new() };
         let Ok(Value::Mapping(all)) = serde_yaml_ng::to_value(Policy::default()) else { return Vec::new() };
         let known: Vec<&str> = all.keys().filter_map(Value::as_str).collect();
-        let strange = here.keys().filter(|k| !k.as_str().is_some_and(|k| known.contains(&k)));
+        // `as_str` would take a key with a tag for the one without.
+        let is_known = |k: &Value| matches!(k, Value::String(k) if known.contains(&k.as_str()));
+        let strange = here.iter().filter(|(k, v)| !is_known(k) && !crate::config::is_first_version(k, v));
         strange
-            .map(|k| {
+            .map(|(k, _)| {
                 let k = k.as_str().map(crate::text::visible).unwrap_or_else(|| "(not a name)".into());
                 let hint = crate::text::nearest(&k, &known).map(|n| format!(", did you mean `{n}`?"));
                 format!("{POLICY} has the key `{k}`, which gm doesn't know{}", hint.unwrap_or_default())
@@ -424,7 +438,8 @@ fn plain_path(p: &str) -> String {
 /// Say it at a terminal.
 pub fn warn_about_policy(root: &Path) {
     for w in policy_warnings(root) {
-        eprintln!("warning: {w} It is ignored, and agents get no secrets from this copy.");
+        let end = if w.ends_with('?') { "" } else { "." };
+        eprintln!("warning: {w}{end} It is ignored, and agents get no secrets from this copy.");
     }
     for w in missing_apps(root) {
         eprintln!("warning: {w}");
