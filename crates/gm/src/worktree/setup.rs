@@ -192,6 +192,7 @@ pub(super) fn setup_in(
     if files > 0 {
         notes.push(format!("{files} local file(s) copied from the main checkout"));
     }
+    notes.extend(super::entire::carry(repo, &top));
     let ran = run_steps(repo, &top, &cfg, &top_steps, template.as_ref().filter(|_| copied > 0), log);
     mark("setup steps", &mut phases);
     let branch = git::read_trimmed(&top, &["symbolic-ref", "--quiet", "--short", "HEAD"]);

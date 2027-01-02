@@ -633,3 +633,76 @@ fn ignored_generated_files_come_with_a_worktree() {
     assert_eq!(of(&c), "title\n");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The person's choice not to publish sessions with Entire holds in every worktree gittem makes or
+/// sets up, whatever local files the project copies.
+#[test]
+fn entires_settings_come_with_every_worktree() {
+    const FILE: &str = ".entire/settings.local.json";
+    let (base, repo) = fixture("entire");
+    let nolog = |_: &str| {};
+    let off = |p: &Path| {
+        let t = std::fs::read_to_string(p.join(FILE)).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+        assert_eq!(v, serde_json::json!({ "strategy_options": { "push_sessions": false } }), "{}", p.display());
+        assert_eq!(sh(p, &["status", "--porcelain"]), "", "git ignores it");
+    };
+    let make = |branch: &str, no_setup: bool| {
+        new(&repo, &NewOpts { branch: branch.into(), no_setup, ..Default::default() }, &nolog).unwrap()
+    };
+    // Nothing to carry on.
+    let c = make("without", false);
+    assert!(!Path::new(&c.path).join(".entire").exists());
+
+    std::fs::create_dir_all(repo.main.join(".entire")).unwrap();
+    std::fs::write(repo.main.join(FILE), r#"{"external_agents": true, "strategy_options": {"push_sessions": false}}"#)
+        .unwrap();
+    // A copy of the template (or a checkout, where copies don't work), a plain checkout, and the ready copy.
+    let c = make("copy", false);
+    off(Path::new(&c.path));
+    assert!(c.notes.iter().any(|n| n.contains("main checkout: external_agents")), "{:?}", c.notes);
+    off(Path::new(&make("bare", true).path));
+    if copies_work(&base) && spare::spare_enabled() {
+        assert!(fill_spare(&repo).unwrap());
+        let c = make("spare", false);
+        assert!(c.notes.iter().any(|n| n.contains("ready copy")), "{:?}", c.notes);
+        off(Path::new(&c.path));
+    }
+    // One another tool made: set up by a person, and by the hub.
+    let add = |name: &str| {
+        let p = base.join(name);
+        sh(&repo.main, &["worktree", "add", "-q", "-b", name, p.to_str().unwrap()]);
+        p
+    };
+    let other = add("other");
+    setup_in(&repo, &other.canonicalize().unwrap(), None, false, &nolog).unwrap();
+    off(&other);
+    let found = add("found");
+    setup_new(&repo, &found, "hub").unwrap().expect("set up");
+    off(&found);
+
+    // A choice made in the worktree stays.
+    let own = add("own");
+    std::fs::create_dir_all(own.join(".entire")).unwrap();
+    std::fs::write(own.join(FILE), "{}").unwrap();
+    setup_in(&repo, &own.canonicalize().unwrap(), None, false, &nolog).unwrap();
+    assert_eq!(std::fs::read_to_string(own.join(FILE)).unwrap(), "{}");
+    // Nothing is written through a link.
+    let (link, away) = (add("link"), base.join("away"));
+    std::fs::create_dir_all(&away).unwrap();
+    std::os::unix::fs::symlink(&away, link.join(".entire")).unwrap();
+    let c = setup_in(&repo, &link.canonicalize().unwrap(), None, false, &nolog).unwrap();
+    assert!(!away.join("settings.local.json").exists());
+    assert!(c.notes.iter().any(|n| n.contains("couldn't be copied")), "{:?}", c.notes);
+
+    // With no local files copied: a list of the project's own, and secrets kept in gittem.
+    std::fs::write(repo.main.join("gittem.toml"), "[worktrees]\ncopy = []\n").unwrap();
+    off(Path::new(&make("list", true).path));
+    std::fs::write(repo.main.join("gittem.toml"), "[secrets]\n").unwrap();
+    off(Path::new(&make("secrets", true).path));
+
+    // One that git tracks, which Entire ignores, is the repository's.
+    sh(&repo.main, &["add", "-f", FILE]);
+    assert!(!Path::new(&make("tracked", true).path).join(FILE).exists());
+    let _ = std::fs::remove_dir_all(&base);
+}

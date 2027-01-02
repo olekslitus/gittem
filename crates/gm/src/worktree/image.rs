@@ -372,18 +372,24 @@ pub const VOLUME_FILES: &[&str] = &[
 const EXCLUDE_MARK: &str = "# gittem: files macOS keeps at the root of a worktree's volume";
 
 pub fn exclude_volume_files(common: &Path) {
+    exclude(common, EXCLUDE_MARK, VOLUME_FILES);
+}
+
+/// Have git ignore `files` (from the root) in every worktree, in the repository's `info/exclude`:
+/// once, under the comment `mark`.
+pub(super) fn exclude(common: &Path, mark: &str, files: &[&str]) {
     let p = common.join("info").join("exclude");
     let cur = std::fs::read_to_string(&p).unwrap_or_default();
-    if cur.contains(EXCLUDE_MARK) {
+    if cur.contains(mark) {
         return;
     }
     let mut s = cur;
     if !s.is_empty() && !s.ends_with('\n') {
         s.push('\n');
     }
-    s.push_str(EXCLUDE_MARK);
+    s.push_str(mark);
     s.push('\n');
-    for f in VOLUME_FILES {
+    for f in files {
         s.push_str(&format!("/{f}\n"));
     }
     let _ = std::fs::create_dir_all(p.parent().unwrap_or(common));

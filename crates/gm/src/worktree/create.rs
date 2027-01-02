@@ -251,6 +251,7 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
     if copied > 0 {
         notes.push(format!("{copied} local file(s) copied from the main checkout"));
     }
+    notes.extend(super::entire::carry(repo, &path));
     let ran = if o.no_setup {
         Vec::new()
     } else {
