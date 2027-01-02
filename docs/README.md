@@ -51,7 +51,7 @@ Everything is one binary, `gm` (also installed as `gittem`):
 gittem needs no account and has no server of its own. You run the hub, and it keeps its index on your machine. Depending on what you use, gittem contacts:
 
 - GitHub, with your own sign-in or a GitHub App you connect;
-- your git remote: by default, the hub fetches the default branch, `main`, `master`, `develop`, `dev` and `staging` about every 5 minutes. `GITTEM_FETCH=off` stops that, and [`[branches]`](reference/config.md#branches) changes it;
+- your git remote: by default, the hub fetches the default branch and any of `main`, `master`, `develop`, `dev` and `staging` it knows about every 5 minutes. `GITTEM_FETCH=off` stops that, and [`[branches]`](reference/config.md#branches) changes it;
 - deps.dev, OSV, npm and PyPI, with the names and versions of your dependencies, to look up versions, licenses and vulnerabilities. It leaves out packages it recognizes as private, but some private names can be among them, such as those in Go, NuGet and pinned Python requirements files. `GITTEM_OFFLINE=1` stops all of it;
 - toolchain installers and your project's package registries, when `gm up` installs something you're missing; `--no-install` stops that;
 - AWS, in a project that keeps its secrets there: when you sync them, and when `gm up` runs without `--no-install`;
