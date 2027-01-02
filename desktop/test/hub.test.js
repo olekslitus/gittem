@@ -76,10 +76,10 @@ test("a hub that ends at once is reported with what it said", async () => {
   const log = path.join(tmp(), "logs", "hub.log");
   const child = new hub.Child("/bin/sh", ["-c", "echo before; exit 0"], { log, env: {} });
   await child.exit;
-  const failing = new hub.Child("/bin/sh", ["-c", "printf '\\033[31maddress in use\\033[0m\\n' >&2; exit 1"], { log, env: {} });
+  const failing = new hub.Child("/bin/sh", ["-c", "printf '\\033[31maddress in use\\033[0m gt_0a1b2c\\n' >&2; exit 1"], { log, env: {} });
   await assert.rejects(hub.waitForHub("http://127.0.0.1:1", failing, 5000), (e) => {
     assert.match(e.message, /didn't start: it ended with code 1/);
-    assert.equal(e.details, "address in use");
+    assert.equal(e.details, "address in use gt_…");
     return true;
   });
   assert.equal(fs.statSync(log).mode & 0o777, 0o600);
