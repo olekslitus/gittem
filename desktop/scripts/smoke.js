@@ -8,7 +8,7 @@
 // --version X also checks that the app's gm is version X, or a later build of it. --sandbox on
 // fails when Chromium runs without its sandbox (Linux). --out keeps screenshots and logs there.
 // --only <text> runs the steps with that in their name. --gm <path> is where the app's gm must run from.
-// No dependencies, so it runs on a machine that only has the app and Node.js.
+// No packages: it needs Node.js, git, and on Linux xwininfo.
 
 const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
@@ -304,7 +304,8 @@ const STEPS = {
     await guiLoaded(port, app);
     const { hub, node } = running();
     await evaluate(app.devtools, "void setTimeout(() => { for (;;); }, 100)");
-    const answers = () => Promise.race([evaluate(app.devtools, "1").catch(() => 0), sleep(3000).then(() => 0)]);
+    // Only silence counts: an error would say that there is no page, not that it hangs.
+    const answers = () => Promise.race([evaluate(app.devtools, "1"), sleep(3000).then(() => 0)]);
     await until("the page hangs", 30_000, async () => !(await answers()));
     await app.quit();
     await until("the hub and the node end", 15_000, () => !isGm(hub, "hub") && !isGm(node, "node"));
@@ -350,6 +351,9 @@ const STEPS = {
   .finally(async () => {
     for (const app of apps) await app.quit().catch((e) => console.error(`still to quit: ${e.message}`));
     // What a failed step left, known by its id and when it started.
+    try {
+      running();
+    } catch {} // it never got as far as running anything
     for (const noted of notes) {
       for (const what of ["node", "hub"]) {
         if (!isSame(noted[what], what)) continue;

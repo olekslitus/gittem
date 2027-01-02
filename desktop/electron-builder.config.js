@@ -66,7 +66,7 @@ module.exports = {
     icon: "build/icons",
     category: "Development",
     synopsis: "Agentic Codebase",
-    // Debian wants an address here. This one reaches nobody: the homepage says where to write.
+    // Debian wants an address here. Questions go to the issue tracker, which the homepage links.
     maintainer: "gittem contributors <noreply@gittem.com>",
     vendor: "gittem",
     // The .desktop file, its window class and package.json's desktopName agree, so that a desktop
