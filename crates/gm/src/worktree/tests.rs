@@ -116,12 +116,11 @@ fn new_checks_out_when_the_template_cant_be_copied() {
     assert_eq!(runs(&base), 1);
     let hook = repo.common.join("hooks/post-checkout");
     std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-    std::fs::write(
+    crate::files::write_program(
         &hook,
-        format!("#!/bin/sh\necho \"$3 $(git symbolic-ref --short HEAD)\" >> {}\n", base.join("hook.log").display()),
+        &format!("#!/bin/sh\necho \"$3 $(git symbolic-ref --short HEAD)\" >> {}\n", base.join("hook.log").display()),
     )
     .unwrap();
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let c = new(&repo, &NewOpts { branch: "feat/plain".into(), ..Default::default() }, &nolog).unwrap();
     assert_eq!(c.how, "checkout");
     assert!(c.notes.iter().any(|n| n.starts_with("plain checkout: copies are off")), "says why: {:?}", c.notes);
@@ -147,15 +146,14 @@ fn post_checkout_hook_runs_without_a_checkout() {
     build_template(&repo, &repo.config(false).unwrap().0, &nolog).unwrap();
     let hook = repo.common.join("hooks/post-checkout");
     std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
-    std::fs::write(
+    crate::files::write_program(
         &hook,
-        format!(
+        &format!(
             "#!/bin/sh\necho \"$1 $2 $3 $(git symbolic-ref --short HEAD)\" >> {}\n",
             base.join("hook.log").display()
         ),
     )
     .unwrap();
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let c = new(&repo, &NewOpts { branch: "hooked".into(), ..Default::default() }, &nolog).unwrap();
     let at = sh(&repo.main, &["rev-parse", "origin/main"]).trim().to_string();
     assert_eq!(
@@ -165,7 +163,7 @@ fn post_checkout_hook_runs_without_a_checkout() {
     );
     assert!(!c.notes.iter().any(|n| n.contains("hook failed")), "{:?}", c.notes);
     // A failing hook is reported; the worktree stays.
-    std::fs::write(&hook, "#!/bin/sh\necho nope >&2\nexit 3\n").unwrap();
+    crate::files::write_program(&hook, "#!/bin/sh\necho nope >&2\nexit 3\n").unwrap();
     let c = new(&repo, &NewOpts { branch: "hooked-2".into(), ..Default::default() }, &nolog).unwrap();
     assert!(c.notes.iter().any(|n| n.starts_with("the post-checkout hook failed")), "{:?}", c.notes);
     assert_eq!(sh(Path::new(&c.path), &["symbolic-ref", "--short", "HEAD"]).trim(), "hooked-2");

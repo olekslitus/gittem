@@ -202,8 +202,7 @@ mod tests {
             "#!/bin/sh\ncase $1 in\n--version) echo 9.0.1;;\n--list-sdks) echo '8.0.4 [/old]'; echo '9.0.1 [{0}/sdk]';;\nexec) echo x >> {0}/starts; : > /tmp/${{3#-pipename:}}; exec sleep 60;;\nesac\n",
             t.display()
         );
-        std::fs::write(&dotnet, script).unwrap();
-        std::fs::set_permissions(&dotnet, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        crate::files::write_program(&dotnet, &script).unwrap();
         let starts = || std::fs::read_to_string(t.join("starts")).unwrap_or_default().lines().count();
 
         // Two worktrees at once.
