@@ -45,9 +45,9 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq xvfb dbus-x11 desktop-file-utils x11-utils
-          # Ubuntu 24.04 and later let only programs with an AppArmor profile make the namespaces
-          # Chromium's sandbox needs. Runners may have that turned off.
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+          # Ubuntu 24.04 and later, which have AppArmor 4, let only programs with a profile make the
+          # namespaces Chromium's sandbox needs. Runners may have that turned off.
+          if [ -e /etc/apparmor.d/abi/4.0 ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           fi
       - name: Checksums
@@ -64,7 +64,7 @@ jobs:
           # Every library the app is linked with comes with a package it depends on.
           if ldd /opt/gittem/gittem-desktop | grep "not found"; then exit 1; fi
           # Where Ubuntu limits Chromium's sandbox, the package's AppArmor profile permits it.
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+          if [ -e /etc/apparmor.d/abi/4.0 ]; then
             sudo grep -x "gittem-desktop (unconfined)" /sys/kernel/security/apparmor/profiles
           fi
       - name: Start the installed app
