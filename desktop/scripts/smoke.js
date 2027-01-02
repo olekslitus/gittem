@@ -7,7 +7,7 @@
 //
 // --version X also checks that the app's gm is version X, or a later build of it. --sandbox on
 // fails when Chromium runs without its sandbox (Linux). --out keeps screenshots and logs there.
-// --only <text> runs the steps with that in their name.
+// --only <text> runs the steps with that in their name. --gm <path> is where the app's gm must run from.
 // No dependencies, so it runs on a machine that only has the app and Node.js.
 
 const assert = require("node:assert/strict");
@@ -17,11 +17,12 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
-const { isGm, probe, sleep } = require("../src/hub");
+const { joinPaths, usualDirs, which } = require("../src/env");
+const { Adopted, isGm, isSame, probe, sleep } = require("../src/hub");
 
 const { values: opt, positionals: command } = parseArgs({
   allowPositionals: true,
-  options: { open: { type: "string" }, only: { type: "string", default: "" }, out: { type: "string" }, sandbox: { type: "string" }, version: { type: "string" } },
+  options: { open: { type: "string" }, gm: { type: "string" }, only: { type: "string", default: "" }, out: { type: "string" }, sandbox: { type: "string" }, version: { type: "string" } },
 });
 assert.ok(opt.open || command.length, "say what to start: --open <app>, or -- <command>");
 
@@ -38,7 +39,8 @@ for (const d of [out, home, userData, repo, tools]) fs.mkdirSync(d, { recursive:
 const exe = (file, text) => fs.writeFileSync(file, text, { mode: 0o755 });
 exe(path.join(tools, "goose"), "#!/bin/sh\n");
 const shell = path.join(dir, "shell");
-exe(shell, `#!/bin/sh\necho "a line the profile prints"\nexport PATH="${tools}:$PATH"\nexec /bin/sh "$3" "$4"\n`);
+const asked = path.join(dir, "shell-was-asked");
+exe(shell, `#!/bin/sh\ntouch "${asked}"\necho "a line the profile prints"\nexport PATH="${tools}:$PATH"\nexec /bin/sh "$3" "$4"\n`);
 /** Development runs take PATH from the terminal. */
 const packaged = !process.env.GITTEM_GM;
 
@@ -97,8 +99,17 @@ function appPid(devtools) {
   return Number.parseInt(main, 10);
 }
 
-const evaluate = async (devtools, expression) =>
-  (await ask(devtools, "Runtime.evaluate", { expression, returnByValue: true })).result.value;
+async function evaluate(devtools, expression) {
+  const r = await ask(devtools, "Runtime.evaluate", { expression, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(`in the page: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+  return r.result.value;
+}
+
+/** Signals one process. 0 and below would be whole groups, this script's own among them. */
+function signal(pid, name) {
+  assert.ok(Number.isSafeInteger(pid) && pid > 1, `a process id, not ${pid}`);
+  process.kill(pid, name);
+}
 
 async function shot(devtools, name) {
   const { data } = await ask(devtools, "Page.captureScreenshot", { format: "png" });
@@ -131,28 +142,31 @@ async function launch(port) {
   const app = {
     devtools,
     quit: async () => {
-      apps.delete(app);
       let over = false;
       ended.then(() => (over = true));
       // A signal is the app's own quit, as ⌘Q and the menu are. DevTools' Browser.close isn't: it
       // doesn't wait for a page that hangs.
       const pid = appPid(devtools);
       const sent = Date.now();
-      process.kill(pid, "SIGTERM");
+      signal(pid, "SIGTERM");
       await until("the app quits after it was asked", 20_000, () => over);
+      apps.delete(app);
       // Far less than Electron waits for a page, and enough for a busy machine.
       assert.ok(Date.now() - sent < 8000, `quitting took ${Date.now() - sent} ms`);
       console.log(`  quit in ${Date.now() - sent} ms`);
     },
   };
+  app.ended = ended;
   apps.add(app);
   return app;
 }
 
 /** The processes the app says it runs. */
+const notes = [];
 const running = () => {
-  const { hub, node } = JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
-  return { hub: hub?.pid, node: node?.pid };
+  const noted = JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
+  notes.push(noted); // to stop them at the end, should a step fail before the app does
+  return { hub: noted.hub?.pid, node: noted.node?.pid };
 };
 const heading = (app) => evaluate(app.devtools, "document.querySelector('h1')?.textContent");
 /** Presses a button on one of the app's own pages. */
@@ -172,12 +186,17 @@ function ps(pid, field) {
 
 /** What the system says of the app's window and processes (Linux). */
 function checkLinux() {
-  const all = execFileSync("ps", ["-eo", "args"], { encoding: "utf8" }).split("\n");
+  const all = execFileSync("ps", ["-ewwo", "pid=,args="], { encoding: "utf8" }).split("\n").map((l) => l.trim());
   const renderers = all.filter((l) => l.includes("--type=renderer") && l.includes(userData));
   assert.ok(renderers.length, "the window's process is listed");
-  const off = renderers.some((l) => l.includes("--no-sandbox"));
-  console.log(`  Chromium's sandbox: ${off ? "off" : "on"}`);
-  if (opt.sandbox === "on") assert.ok(!off, "the sandbox is on");
+  // What the system says of the process: its system calls are filtered, and it sees process ids of
+  // its own (a second number). The flag alone would only say what Chromium was told.
+  const confined = renderers.every((l) => {
+    const status = fs.readFileSync(`/proc/${Number.parseInt(l, 10)}/status`, "utf8");
+    return /^Seccomp:\s+2$/m.test(status) && /^NSpid:\s+\d+\s+\d+/m.test(status) && !l.includes("--no-sandbox");
+  });
+  console.log(`  Chromium's sandbox: ${confined ? "on" : "off"}`);
+  if (opt.sandbox === "on") assert.ok(confined, `the page's process is confined:\n${renderers.join("\n")}`);
   const windows = execFileSync("xwininfo", ["-root", "-tree"], { encoding: "utf8" });
   // As in the .desktop file, so that the desktop knows whose window it is.
   assert.match(windows, /\("gittem-desktop" "gittem-desktop"\)/, `the window's class, in:\n${windows}`);
@@ -213,11 +232,17 @@ const STEPS = {
     const info = await get(port, "/api/hub");
     assert.ok(info.projects.some((p) => p.path === repo), "the repository is a project");
     if (opt.version) assert.equal(info.version.split("-")[0], opt.version.split("-")[0], "the hub's version");
+    const program = ps(running().hub, "command");
+    const gm = process.env.GITTEM_GM ?? opt.gm;
+    if (gm) assert.ok(program.startsWith(`${path.resolve(gm)} hub `), `the hub is ${gm}, not: ${program}`);
     const nodes = await until("this machine as a node", 20_000, async () => {
       const list = await get(port, "/api/nodes");
       return list.some((n) => n.workdir === repo) && list;
     });
     if (packaged) {
+      assert.ok(fs.existsSync(asked), "the login shell was asked for its PATH");
+      const without = which("goose", joinPaths("/usr/bin:/bin:/usr/sbin:/sbin", usualDirs()));
+      assert.ok(!without, `this test needs a machine without ${without}`);
       const { agents } = nodes.find((n) => n.workdir === repo);
       assert.ok(agents.includes("goose"), `the agent on the shell's PATH is found; found: ${agents.join(", ") || "none"}`);
       if (process.platform === "linux") checkLinux();
@@ -265,7 +290,7 @@ const STEPS = {
     await press(app, "retry");
     await guiLoaded(port, app);
 
-    process.kill(running().hub, "SIGKILL");
+    signal(running().hub, "SIGKILL");
     await until("a hub that dies is reported", 30_000, async () => (await heading(app)) === "The hub stopped");
     await shot(app.devtools, "4-hub-stopped");
     await press(app, "retry");
@@ -279,7 +304,8 @@ const STEPS = {
     await guiLoaded(port, app);
     const { hub, node } = running();
     await evaluate(app.devtools, "void setTimeout(() => { for (;;); }, 100)");
-    await sleep(1000);
+    const answers = () => Promise.race([evaluate(app.devtools, "1").catch(() => 0), sleep(3000).then(() => 0)]);
+    await until("the page hangs", 30_000, async () => !(await answers()));
     await app.quit();
     await until("the hub and the node end", 15_000, () => !isGm(hub, "hub") && !isGm(node, "node"));
   },
@@ -289,9 +315,9 @@ const STEPS = {
     const crashed = await launch(port);
     await guiLoaded(port, crashed);
     const { hub } = running();
-    process.kill(Number(ps(hub, "ppid")), "SIGKILL");
+    signal(appPid(crashed.devtools), "SIGKILL");
+    await until("the app is gone", 10_000, () => Promise.race([crashed.ended.then(() => true), sleep(50)]));
     apps.delete(crashed);
-    await sleep(2000);
     assert.ok(isGm(hub, "hub"), "the hub outlives the app");
     const app = await launch(port);
     await guiLoaded(port, app);
@@ -308,7 +334,9 @@ const STEPS = {
   git("add", ".");
   git("commit", "-qm", "feat: greet");
 
-  for (const [name, step] of Object.entries(STEPS).filter(([n]) => n.includes(opt.only))) {
+  const steps = Object.entries(STEPS).filter(([n]) => n.includes(opt.only));
+  assert.ok(steps.length, `no step has "${opt.only}" in its name`);
+  for (const [name, step] of steps) {
     console.log(`- ${name}`);
     const note = await step(await freePort());
     console.log(`  ${note ?? "ok"}`);
@@ -320,10 +348,19 @@ const STEPS = {
     process.exitCode = 1;
   })
   .finally(async () => {
-    for (const app of apps) await app.quit().catch(() => {});
+    for (const app of apps) await app.quit().catch((e) => console.error(`still to quit: ${e.message}`));
+    // What a failed step left, known by its id and when it started.
+    for (const noted of notes) {
+      for (const what of ["node", "hub"]) {
+        if (!isSame(noted[what], what)) continue;
+        const left = new Adopted(noted[what], what);
+        left.signal("SIGTERM");
+        if (!(await Promise.race([left.exit.then(() => true), sleep(8000)]))) left.signal("SIGKILL");
+      }
+    }
     const logs = path.join(userData, "logs");
     if (fs.existsSync(logs)) fs.cpSync(logs, path.join(out, "logs"), { recursive: true });
+    if (opt.out || !process.exitCode) fs.rmSync(dir, { recursive: true, force: true });
     if (opt.out || process.exitCode) console.log(`Screenshots and logs: ${out}`);
-    else fs.rmSync(dir, { recursive: true, force: true });
     process.exit();
   });

@@ -284,7 +284,7 @@ if (!app.requestSingleInstanceLock()) {
   // On macOS it stays in the menu bar, so this machine stays a node. Many Linux desktops show no
   // tray, where an app without a window couldn't be found again: there, closing quits.
   app.on("window-all-closed", () => {
-    if (!MAC) app.quit();
+    if (!MAC && !quitting) app.quit();
   });
   app.on("before-quit", () => {
     quitting = true;
