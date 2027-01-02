@@ -182,8 +182,6 @@ const STEPS = {
     const info = await get(port, "/api/hub");
     assert.ok(info.projects.some((p) => p.path === repo), "the repository is a project");
     if (opt.version) assert.equal(info.version.split("-")[0], opt.version.split("-")[0], "the hub's version");
-    const program = ps(info.pid, "command");
-    console.log(`  hub ${info.version}: ${program}`);
     const nodes = await until("this machine as a node", 20_000, async () => {
       const list = await get(port, "/api/nodes");
       return list.some((n) => n.workdir === repo) && list;
@@ -194,11 +192,12 @@ const STEPS = {
       if (process.platform === "linux") checkLinux();
     }
 
-    const { node } = JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
-    assert.ok(isGm(info.pid, "hub") && isGm(node, "node"), "hub and node run");
+    const run = JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
+    console.log(`  hub ${info.version}: ${ps(run.hub, "command")}`);
+    assert.ok(isGm(run.hub, "hub") && isGm(run.node, "node"), "hub and node run");
     assert.ok(fs.existsSync(path.join(userData, "logs", "hub.log")), "the hub's log is in the logs folder");
     await app.quit();
-    await until("quitting stops the hub and the node", 15_000, () => !isGm(info.pid, "hub") && !isGm(node, "node"));
+    await until("quitting stops the hub and the node", 15_000, () => !isGm(run.hub, "hub") && !isGm(run.node, "node"));
   },
 
   async "a hub that runs already is used, and left running"(port) {
@@ -208,12 +207,12 @@ const STEPS = {
     const env = { ...process.env, GITTEM_HOME: home };
     const own = spawn(gm, ["hub", "--listen", `127.0.0.1:${port}`], { env, stdio: ["ignore", log, log] });
     try {
-      await until("a hub of our own", 30_000, async () => (await get(port, "/api/hub")).pid === own.pid);
+      const { started_at } = await until("a hub of our own", 30_000, () => get(port, "/api/hub"));
       const app = await launch(port);
       await guiLoaded(port, app);
       await app.quit();
       await sleep(1000);
-      assert.equal((await get(port, "/api/hub")).pid, own.pid, "the same hub still runs");
+      assert.equal((await get(port, "/api/hub")).started_at, started_at, "the same hub still runs");
     } finally {
       own.kill();
     }
