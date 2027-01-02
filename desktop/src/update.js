@@ -26,4 +26,38 @@ async function latestVersion(url = LATEST) {
 /** Whether a day has gone by since `last` (ms), also when the clock was set back. */
 const isDue = (last, now = Date.now()) => !last || Math.abs(now - last) >= DAY;
 
-module.exports = { LATEST, isDue, isNewer, latestVersion };
+/** Looks once a day, and remembers in the app's settings what it found and what it told. */
+class Updates {
+  /** The newer version there is, or null. */
+  newer = null;
+
+  /** `config()` and `configure(change)` are the app's settings; `tell(version)` is called once for each version. */
+  constructor({ version, config, configure, tell, latest = latestVersion }) {
+    Object.assign(this, { version, config, configure, tell, latest });
+  }
+
+  get on() {
+    return this.config().updateNotices !== false;
+  }
+
+  set on(on) {
+    this.configure({ updateNotices: on, updateCheckedAt: 0 });
+    if (!on) this.newer = null;
+  }
+
+  async look() {
+    if (!this.on) return;
+    if (isDue(this.config().updateCheckedAt)) {
+      const found = await this.latest();
+      if (!found || !this.on) return; // offline, or turned off meanwhile
+      this.configure({ updateCheckedAt: Date.now(), latest: found });
+    }
+    const { latest, toldOf } = this.config();
+    this.newer = isNewer(latest, this.version) ? latest : null;
+    if (!this.newer || toldOf === this.newer) return;
+    this.configure({ toldOf: this.newer });
+    this.tell(this.newer);
+  }
+}
+
+module.exports = { LATEST, Updates, isDue, isNewer, latestVersion };

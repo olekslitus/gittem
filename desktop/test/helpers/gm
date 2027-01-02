@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// A stand-in for gm in the tests: `gm hub` answers as the real one does for the routes the app
+// uses, and `gm node` only runs. FAKE_GM=fail makes it end at once, FAKE_GM=slow takes a while to end.
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+
+const args = process.argv.slice(2);
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const mode = process.env.FAKE_GM;
+if (mode === "fail") {
+  console.error("Error: something is wrong here");
+  process.exit(1);
+}
+process.on("SIGTERM", () => setTimeout(() => process.exit(0), mode === "slow" ? 1500 : 0));
+
+if (args[0] === "node") {
+  setInterval(() => {}, 1000);
+} else {
+  const file = path.join(process.env.GITTEM_HOME, "hub.token");
+  if (!fs.existsSync(file)) fs.writeFileSync(file, `gt_${process.pid}`);
+  const token = fs.readFileSync(file, "utf8");
+  const repo = option("--repo");
+  const projects = repo ? [{ id: path.basename(repo), path: fs.realpathSync(repo) }] : [];
+  const started_at = Date.now();
+  const server = http.createServer(async (req, res) => {
+    const say = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (req.headers.authorization !== `Bearer ${token}`) return say(401, { error: "missing or invalid token" });
+    if (req.method === "GET") return say(200, { version: "0.0.0-fake", pid: process.pid, started_at, projects });
+    let body = "";
+    for await (const d of req) body += d;
+    const p = { id: path.basename(JSON.parse(body).path), path: JSON.parse(body).path };
+    if (p.id === "refused") return say(400, { error: "your home folder can't be a project" });
+    projects.push(p);
+    say(201, p);
+  });
+  const [host, port] = option("--listen").split(":");
+  server.on("error", (e) => {
+    console.error(`Error: ${e.message} (the token is ${token})`);
+    process.exit(1);
+  });
+  server.listen(Number(port), host, () => console.log("listening"));
+}
