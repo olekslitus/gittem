@@ -182,7 +182,7 @@ The **Checks** tab shows them under **This repository's own checks**, with **Cop
 
 ## Type and lint errors: `gm diag` and `diagnostics`
 
-`gm diag` runs the project's own type checkers and linters on the change and on its base commit, and shows only the problems the change introduced. A problem is matched by tool, rule, file, message and the line's text, not by line number, so code that only moved isn't new. It exits `1` when the change added an error. `--jobs typecheck,lint` picks the jobs, and `--base none` shows every problem. The base's result is cached per commit, and teammates' hubs share it.
+`gm diag` runs the project's own type checkers and linters on the change and on its base commit, and shows only the problems the change introduced. A problem is matched by tool, rule, file, message and the line's text, not by line number, so code that only moved isn't new. It exits `1` when the change added an error, and `2` when it found none but a checker failed, so nothing says that the change is fine. `--jobs typecheck,lint` picks the jobs, and `--base none` shows every problem. The base's result is cached per commit, and teammates' hubs share it.
 
 The hub does the same for every worktree it watches, with the type checkers kept running while there is [memory for them](system.md#memory-for-checkers), and rechecks 400 ms after an edit. An agent reads the result with `diagnostics` instead of running the checker:
 
