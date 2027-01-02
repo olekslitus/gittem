@@ -283,6 +283,7 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
     let on_stop = hub.clone();
     let served = std::sync::Arc::new(tokio::sync::Notify::new());
     let done = served.clone();
+    let port = args.listen.port();
     tokio::spawn(async move {
         let term = async {
             #[cfg(unix)]
@@ -293,9 +294,9 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
             std::future::pending::<()>().await
         };
         let anew = tokio::select! {
-            _ = tokio::signal::ctrl_c() => false,
-            _ = term => false,
-            () = handover::wanted() => true,
+            _ = tokio::signal::ctrl_c() => None,
+            _ = term => None,
+            next = handover::wanted(port) => Some(next),
         };
         // A language server in the middle of an answer is held until it is done, which can take
         // most of a minute.
@@ -305,23 +306,28 @@ pub async fn run(args: HubArgs) -> anyhow::Result<()> {
             h.lsp.stop_all();
             crate::compiler_server::stop_all();
         });
-        if anew {
+        if anew.is_some() {
             handover::finish(&done).await;
             on_stop.watches.pass_on();
         }
         on_stop.feedback.close();
         on_stop.previews.stop_all().await;
         on_stop.procs.stop_all();
+        if anew.is_some() {
+            // The next hub starts them again, on the same ports.
+            on_stop.procs.stopped().await;
+        }
         let _ = tokio::time::timeout(std::time::Duration::from_secs(2), checkers).await;
         // The guard over each process stops it if this takes too long.
         let _ = tokio::time::timeout(std::time::Duration::from_secs(4), on_stop.extensions.shut_down()).await;
-        if anew {
-            tracing::error!("couldn't start anew: {}", handover::replace());
+        if let Some(next) = anew {
+            tracing::error!("couldn't start anew: {:#}", handover::replace(next).await);
             // launchd or systemd starts it again.
             std::process::exit(1);
         }
         std::process::exit(0);
     });
+    handover::ready();
     axum::serve(listener, app).with_graceful_shutdown(handover::stopping()).await?;
     // Only a handover ends it: the task above replaces this process.
     served.notify_one();
