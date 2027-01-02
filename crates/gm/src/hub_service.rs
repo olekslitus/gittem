@@ -40,31 +40,65 @@ pub struct HubArgs {
     pub mcp_listen: Option<SocketAddr>,
 }
 
+/// Which hub of this machine a command is about.
+#[derive(Args, Debug)]
+pub struct PortArg {
+    /// The hub's port [default: the one in GITTEM_HUB, else 7420]
+    #[arg(long)]
+    port: Option<u16>,
+}
+
+impl PortArg {
+    fn get(&self) -> u16 {
+        let hub = std::env::var("GITTEM_HUB").unwrap_or_default();
+        let (port, elsewhere) = port_of(self.port, &hub);
+        if elsewhere {
+            eprintln!("GITTEM_HUB ({hub}) isn't a hub on this machine, so this is about the one here on port {port}.");
+        }
+        port
+    }
+}
+
+/// The port a command is about, given its flag and GITTEM_HUB; and whether that one names a hub
+/// these commands can't reach, on another machine.
+fn port_of(flag: Option<u16>, hub: &str) -> (u16, bool) {
+    match (flag, local_port(hub)) {
+        (Some(p), _) | (None, Some(p)) => (p, false),
+        (None, None) => (7420, !hub.is_empty()),
+    }
+}
+
+/// The port in a hub's address, when the address is this machine's.
+pub fn local_port(url: &str) -> Option<u16> {
+    let (host, port) = url.trim_end_matches('/').strip_prefix("http://")?.rsplit_once(':')?;
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]").then(|| port.parse().ok())?
+}
+
 #[derive(Subcommand, Debug)]
 pub enum HubCmd {
     /// Start the hub now and at every login, with these flags (launchd on macOS, systemd on Linux).
     Install(HubArgs),
     /// Stop the hub and don't start it at login any more. Its data stays.
     Uninstall {
-        #[arg(long, default_value_t = 7420)]
-        port: u16,
+        #[command(flatten)]
+        port: PortArg,
     },
     /// Stop the hub on this machine. An installed one starts again at the next login.
     Stop {
-        #[arg(long, default_value_t = 7420)]
-        port: u16,
+        #[command(flatten)]
+        port: PortArg,
     },
     /// Start the hub anew with the gm now installed: run it after updating gm. Its ports stay open,
     /// and requests wait a moment; only a hub that launchd runs (macOS) closes them for that moment.
     Restart {
-        #[arg(long, default_value_t = 7420)]
-        port: u16,
+        #[command(flatten)]
+        port: PortArg,
     },
     /// Whether a hub runs here, since when, with which projects, and whether it starts at login.
     /// Exits 1 when none runs.
     Status {
-        #[arg(long, default_value_t = 7420)]
-        port: u16,
+        #[command(flatten)]
+        port: PortArg,
     },
     /// Keys that let a coding agent on another machine or in a container read code from this
     /// hub over MCP, without a gm of its own.
@@ -156,6 +190,7 @@ pub async fn run(cmd: HubCmd) -> anyhow::Result<i32> {
         HubCmd::Install(a) => install(a).await?,
         HubCmd::Key { cmd, hub, token } => key(cmd, hub, token).await?,
         HubCmd::Uninstall { port } => {
+            let port = port.get();
             let stopped = stop(port).await?;
             match uninstall(port)? {
                 Some(file) => println!("The hub no longer starts at login (removed {}).", file.display()),
@@ -166,6 +201,7 @@ pub async fn run(cmd: HubCmd) -> anyhow::Result<i32> {
             }
         }
         HubCmd::Stop { port } => {
+            let port = port.get();
             if !stop(port).await? {
                 println!("No hub runs on port {port}.");
             } else {
@@ -175,8 +211,8 @@ pub async fn run(cmd: HubCmd) -> anyhow::Result<i32> {
                 }
             }
         }
-        HubCmd::Restart { port } => restart(port).await?,
-        HubCmd::Status { port } => return status(port).await,
+        HubCmd::Restart { port } => restart(port.get()).await?,
+        HubCmd::Status { port } => return status(port.get()).await,
     }
     Ok(0)
 }
@@ -578,6 +614,17 @@ mod tests {
         assert_eq!(says(Some(0), listed, 41), Some(false), "a program it started");
         assert_eq!(says(Some(113), "", 412), Some(false), "a service that was removed");
         assert_eq!((says(Some(1), "", 412), says(None, "", 412)), (None, None), "launchd didn't say");
+    }
+
+    #[test]
+    fn the_hub_in_gittem_hub_is_meant() {
+        assert_eq!(port_of(None, ""), (7420, false));
+        assert_eq!(port_of(None, "http://127.0.0.1:7499"), (7499, false));
+        assert_eq!(port_of(None, "http://localhost:7499/"), (7499, false));
+        assert_eq!(port_of(Some(7500), "http://127.0.0.1:7499"), (7500, false), "the flag wins");
+        assert_eq!(port_of(None, "http://100.64.0.1:7499"), (7420, true));
+        assert_eq!(port_of(None, "https://hub.example.com"), (7420, true));
+        assert_eq!(port_of(Some(7500), "https://hub.example.com"), (7500, false));
     }
 
     #[test]

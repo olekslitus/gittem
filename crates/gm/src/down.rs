@@ -248,8 +248,7 @@ impl Hub {
 
     /// The hub's port, when its address is this machine.
     fn local_port(&self) -> Option<u16> {
-        let (host, port) = self.url.strip_prefix("http://")?.rsplit_once(':')?;
-        matches!(host, "127.0.0.1" | "localhost" | "[::1]").then(|| port.parse().ok())?
+        crate::hub_service::local_port(&self.url)
     }
 }
 

@@ -205,7 +205,7 @@ The hub prints the GUI URL with the token. Anyone with the token can run command
 | `gm hub key revoke <KEY>` | Takes a key back, by name or id. It stops working at once. People only. |
 | `gm hub status` | The version, address, process and projects of the hub running here, and whether it starts at login. Exits 1 when none runs. |
 
-`uninstall`, `stop`, `restart` and `status` take `--port` (default 7420). `key` takes `--hub` and `--token` like other commands.
+`uninstall`, `stop`, `restart` and `status` are about a hub on this machine: the one `--port` names, else the one in `GITTEM_HUB`, else port 7420. When `GITTEM_HUB` names a hub on another machine, they say that they use 7420 here. `key` takes `--hub` and `--token` like other commands.
 
 ```sh
 gm hub install                                  # the hub gm up started, from now on at every login
