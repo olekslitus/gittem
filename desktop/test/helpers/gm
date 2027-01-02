@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for gm in the tests: `gm hub` answers as the real one does for the routes the app
 // uses, and `gm node` only runs. FAKE_GM=fail makes it end at once, FAKE_GM=slow takes a while to end.
+// After SIGUSR2 its next answer is its last, as of a hub that is ending.
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -23,9 +24,12 @@ if (args[0] === "node") {
   const repo = option("--repo");
   const projects = repo ? [{ id: path.basename(repo), path: fs.realpathSync(repo) }] : [];
   const started_at = Date.now();
+  let last = false;
+  process.on("SIGUSR2", () => (last = true));
   const server = http.createServer(async (req, res) => {
     const say = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (req.headers.authorization !== `Bearer ${token}`) return say(401, { error: "missing or invalid token" });
+    if (last) res.on("finish", () => process.exit(0));
     if (req.method === "GET") return say(200, { version: "0.0.0-fake", pid: process.pid, started_at, projects });
     let body = "";
     for await (const d of req) body += d;
