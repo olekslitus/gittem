@@ -4,12 +4,13 @@
 // `gm hub` for a repository you pick and joins this machine as a node. What it started stops when
 // the app quits; a hub you started yourself is left alone.
 
-const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, session } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, shell, nativeImage, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const environment = require("./env");
 const hub = require("./hub");
 const pages = require("./pages");
+const update = require("./update");
 
 const MAC = process.platform === "darwin";
 const LINUX = process.platform === "linux";
@@ -183,7 +184,7 @@ async function findOrStart(repo) {
     if (fix) throw Object.assign(new Error("gittem needs git, and there is none on this machine."), { details: fix });
     const child = await start("hub", ["hub", "--listen", `127.0.0.1:${PORT}`, "--repo", folder]);
     ({ token, info } = await hub.waitForHub(HUB, child));
-    writeJson(configFile(), { ...cfg, repo: folder });
+    writeJson(configFile(), { ...readJson(configFile()), repo: folder });
     // In the environment: a command line shows in `ps`.
     await start("node", ["node", "--hub", HUB, "--workdir", folder], { GITTEM_TOKEN: token });
   }
@@ -332,6 +333,38 @@ function showWindow() {
   win.focus();
 }
 
+// ---------- newer versions ----------
+
+/** A newer version than this app, once one is known. */
+let newer = null;
+const openRelease = () => shell.openExternal(update.LATEST);
+
+/** Once a day: is there a newer release? Says so in the menus, and once per version aloud. */
+async function lookForUpdate() {
+  const cfg = readJson(configFile());
+  if (cfg.updateNotices === false) return;
+  if (update.isDue(cfg.updateCheckedAt)) {
+    const latest = await update.latestVersion();
+    if (!latest) return; // offline: the next hour tries again
+    writeJson(configFile(), { ...readJson(configFile()), updateCheckedAt: Date.now(), latest });
+  }
+  const { latest, toldOf } = readJson(configFile());
+  newer = latest && update.isNewer(latest, app.getVersion()) ? latest : null;
+  updateMenus();
+  if (!newer || toldOf === newer || !Notification.isSupported()) return;
+  const n = new Notification({ title: `gittem ${newer} is out`, body: `This is ${app.getVersion()}. Click for the download.` });
+  n.on("click", openRelease);
+  n.show();
+  writeJson(configFile(), { ...readJson(configFile()), toldOf: newer });
+}
+
+function setUpdateNotices(on) {
+  writeJson(configFile(), { ...readJson(configFile()), updateNotices: on, updateCheckedAt: 0 });
+  newer = null;
+  updateMenus();
+  if (on) lookForUpdate();
+}
+
 // ---------- menus & tray ----------
 
 function hubLabel() {
@@ -343,6 +376,7 @@ function hubLabel() {
 
 function hubMenuItems() {
   return [
+    ...(newer ? [{ label: `gittem ${newer} is out: download…`, click: openRelease }] : []),
     { label: hubLabel(), enabled: false },
     { type: "separator" },
     { label: "Open gittem", click: showWindow },
@@ -383,6 +417,13 @@ function updateMenus() {
         submenu: [
           { label: "gittem.com", click: () => shell.openExternal("https://gittem.com") },
           { label: "Source on GitHub", click: () => shell.openExternal("https://github.com/olekslitus/gittem") },
+          { type: "separator" },
+          {
+            label: "Tell me about new versions",
+            type: "checkbox",
+            checked: readJson(configFile()).updateNotices !== false,
+            click: (item) => setUpdateNotices(item.checked),
+          },
         ],
       },
     ]),
@@ -425,6 +466,10 @@ if (!app.requestSingleInstanceLock()) {
     // Connecting to a hub takes a moment; say so only when it takes longer.
     setTimeout(() => win && !win.isVisible() && state.page && show(state), 700);
     app.on("activate", showWindow);
+    if (app.isPackaged) {
+      setTimeout(lookForUpdate, 10_000);
+      setInterval(lookForUpdate, 60 * 60 * 1000);
+    }
   });
   // On macOS it stays in the menu bar, so this machine stays a node. Many Linux desktops show no
   // tray, where an app without a window couldn't be found again: there, closing quits.

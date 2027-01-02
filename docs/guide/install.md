@@ -73,7 +73,10 @@ The app uses the hub that already runs on `127.0.0.1:7420`, whatever its version
 - **Tools.** An app opened from Finder or a launcher doesn't get your shell's `PATH`. The app asks your login shell for it, so that the hub finds git, language tools and agents where you do. After changing your shell's `PATH`, quit the app and open it again.
 - **Commands.** The `gm` in the app is for the app. For `gm` in a terminal, and for your agents, [install a release](#install-a-release) too.
 - **Logs.** **Hub → Open logs folder**: `~/Library/Logs/gittem/` on macOS, `~/.config/gittem-desktop/logs/` on Linux.
+- **New versions.** Once a day the app asks GitHub for the number of the latest release, and says when it is newer than its own. It installs nothing by itself. **Help → Tell me about new versions** turns this off.
 - **Port taken.** If another program has port 7420, the app says so and starts nothing.
+
+To update it, install the new version over the old one and start it again. The hub that the app runs stops in between, and agents that use it wait for it or go on without. A hub from `gm hub install` runs on: update `gm` too, then `gm hub restart` changes it over [without a gap](#update).
 
 To remove it, quit it and delete the app. Its own settings are in `~/Library/Application Support/gittem/` on macOS and `~/.config/gittem-desktop/` on Linux. The hub's data in `~/.gittem` is shared with the commands; see [Remove](#remove).
 
