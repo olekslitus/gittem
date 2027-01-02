@@ -145,7 +145,7 @@ Types are those of Keep a Changelog: `added`, `changed`, `deprecated`, `removed`
 | Desktop app | the tests in `desktop/test/` |
 | gittem checks | `gm check` on the change (enforced rules and commit messages), the pull request title, the docs (`scripts/site/build.py --check`), `gm changelog check` |
 
-[`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) runs when a change touches `desktop/`. It builds `gm` and the [desktop app](#desktop-app)'s installers for each platform, then installs, starts and removes each one on its own system.
+[`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) runs when a change touches `desktop/`. It builds `gm` and the [desktop app](#desktop-app)'s installers for each platform, then installs, starts and removes each one on its own system ([`desktop-try.yml`](.github/workflows/desktop-try.yml)). The installers and screenshots stay with the run for a week.
 
 The Rust toolchain is pinned in [rust-toolchain.toml](rust-toolchain.toml), which rustup reads here and in CI, so everyone builds with the same compiler and a new clippy release can't fail CI by surprise. Raise it in its own commit.
 
