@@ -270,7 +270,7 @@ def build(out, draft=False):
     (docs / "search.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     (docs / "llms-full.txt").write_text("\n\n---\n\n".join(full))
     (out / "llms.txt").write_text(llms_txt(sections))
-    urls = ["/", "/benchmarks/", "/walkthrough/"] + [PAGES[p].url for p in order]
+    urls = ["/", "/benchmarks/"] + [PAGES[p].url for p in order]
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{ORIGIN}{u}</loc></url>\n" for u in urls)

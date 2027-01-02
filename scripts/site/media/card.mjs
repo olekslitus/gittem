@@ -24,7 +24,7 @@ body { width: 1200px; height: 630px; padding: 48px; background: ${grain}, #ecece
 svg { height: 56px; width: auto; align-self: flex-start; }
 h1 { font: 400 125px/0.9 "Jersey 25"; }
 p { font: 400 50px/1 "Jersey 25"; color: #606060; }
-</style><div class="panel">${wordmark}<div><h1>Agentic Codebase</h1></div><p>Many agents, one repository, no collisions</p></div>`
+</style><div class="panel">${wordmark}<div><h1>Agents can't see<br />each other</h1></div><p>Warnings about merge conflicts, before the merge</p></div>`
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })

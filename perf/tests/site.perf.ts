@@ -39,30 +39,16 @@ test("site · first load", async ({ page }) => {
   record("site · page weight (HTML incl. inline CSS/SVG)", bytes, 30, "kB", false)
 })
 
-test("site · nav links and scrolling", async ({ page }) => {
+test("site · links down the page and scrolling", async ({ page }) => {
   await page.goto(base + "/")
-  for (const [name, target] of [
-    ["Why", "#why"],
-    ["How it works", "#how"],
-  ]) {
-    const t = await interaction(
-      page,
-      () => page.getByRole("link", { name, exact: true }).click(),
-      (h) => location.hash === h,
-      target,
-    )
-    recordInteraction(`site · nav → ${name}`, t, 50)
-  }
+  const t = await interaction(
+    page,
+    () => page.getByRole("link", { name: "install it by hand", exact: true }).click(),
+    (h) => location.hash === h,
+    "#start",
+  )
+  recordInteraction("site · link → install it by hand", t, 50)
   await page.evaluate(() => scrollTo(0, 0))
   await page.mouse.move(700, 400)
   record("site · scroll · worst frame", await scrollJank(page, 2500), 34)
-})
-
-test("site · walkthrough", async ({ page }) => {
-  await page.goto(base + "/walkthrough/")
-  const m = await loadMetrics(page)
-  record("walkthrough · load · first contentful paint", m.fcp, 300)
-  record("walkthrough · load · layout shift (CLS)", m.cls, 0.01, "score", false)
-  await page.mouse.move(700, 400)
-  record("walkthrough · scroll · worst frame", await scrollJank(page, 2500), 34)
 })

@@ -1,10 +1,9 @@
-// Plays the story of gittem.com/walkthrough/ on a hub of its own and saves each scene: a picture of the
-// real GUI in both themes, and where the things the cards point at are.
+// Plays the problems on gittem.com's front page on a hub of its own and saves each: pictures of the
+// real app in light and dark, for a wide screen and a phone (site/img/), and where the front page's
+// frame goes (each scene's --x, --y, --w and --h in site/index.html). The pull request and its CI
+// run are sample data; gittem really catches the conflict, the break, the note and the wiped work.
 //
-//   node scripts/site/media/walkthrough.mjs   (needs target/release/gm, perf's Playwright and cwebp)
-//
-// The project, its agents and people are made up. The pull requests, CI, leftovers and inbox are
-// sample data given to the GUI here; worktrees, conflicts, the teammate, the note and the snapshot are real.
+//   node scripts/site/media/scenes.mjs   (needs target/release/gm, perf's Playwright and cwebp)
 import { execFileSync, spawn } from "node:child_process"
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -14,7 +13,7 @@ import { fileURLToPath } from "node:url"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, "../../..")
-const page = join(root, "site/walkthrough")
+const page = join(root, "site")
 const gm = join(root, "target/release/gm")
 const tmp = realpathSync(mkdtempSync("/tmp/gittem-tour-"))
 const port = 7471
@@ -72,31 +71,19 @@ try {
   put(mails, "src/emails.py", "from src.orders import cancel\n\n\ndef cancel_and_tell(order, mail):\n    cancel(order)\n    mail.send(order.customer, \"Your order is cancelled.\")\n")
 
   const api = (p) => fetch(hubUrl + p, { headers: { authorization: "Bearer tour" } })
-  const start = async (e, dir, at) => {
-    running.push(spawn(gm, ["hub", "--listen", `127.0.0.1:${at}`, "--team-listen", `127.0.0.1:${at + 1}`, "--repo", dir, "--name", "laptop"], { env: e, cwd: dir, stdio: "ignore" }))
+  const start = async () => {
+    running.push(spawn(gm, ["hub", "--listen", `127.0.0.1:${port}`, "--repo", repo, "--name", "laptop"], { env, cwd: repo, stdio: "ignore" }))
     for (let i = 0; i < 100; i++) {
-      if (await fetch(`http://127.0.0.1:${at}/api/overview`, { headers: { authorization: `Bearer ${e.GITTEM_TOKEN}` } }).then((r) => r.ok, () => false)) return
+      if (await api("/api/overview").then((r) => r.ok, () => false)) return
       await sleep(200)
     }
-    throw new Error(`the hub on ${at} didn't start`)
+    throw new Error(`the hub on ${port} didn't start`)
   }
-  // A teammate with a hub of their own, on the same file.
-  const home = join(tmp, "maya")
-  mkdirSync(home)
-  writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = Maya\n\temail = maya@example.invalid\n")
-  const maya = { ...env, HOME: home, GITTEM_HOME: join(home, ".gittem"), GITTEM_TOKEN: "tour-maya", GITTEM_HUB: `http://127.0.0.1:${port + 2}` }
-  const theirs = join(home, "shop")
-  run("git", ["clone", "-q", repo, theirs], { env: maya })
-  git(theirs, "remote", "set-url", "origin", "https://git.example.invalid/demo/shop.git")
-  git(theirs, "switch", "-qc", "feat/partial-refunds")
-  edit(theirs, "src/refunds.py", "def refund(order):\n    return -total(order)", "def refund(order, share=1):\n    return -total(order) * share")
   run(gm, ["notes", "add", "src/orders.py#cancel", "-m", "Refunds are sent by the nightly job. Don't send one here."], { cwd: repo })
   git(repo, "add", "-A")
   git(repo, "commit", "-qm", "docs: note who sends refunds")
   pushed()
-  await Promise.all([start(env, repo, port), start(maya, theirs, port + 2)])
-  const invite = run(gm, ["team", "invite"]).match(/gittem-invite:[^\s'"]+/)[0]
-  run(gm, ["team", "join", invite], { env: maya })
+  await start()
 
   const { chromium } = createRequire(join(root, "perf/package.json"))("@playwright/test")
   const browser = await chromium.launch({ channel: "chrome" })
@@ -111,41 +98,29 @@ try {
     runs: [{ id: 1, workflow: "CI", title: "feat: pay with a gift card", url: "#", branch: "feat/gift-cards", event: "pull_request", status: "completed", conclusion: checks, no_runner: false, actor: "sam", sha: "0".repeat(40), started_at: iso(4), updated_at: iso(1), number: 118 }],
   })
   const why = "Job `test` failed at step `Run tests`\nFailing test: `tests/test_refunds.py::test_refund_of_a_gift_card`\n\n    def test_refund_of_a_gift_card():\n        order = Order(price=30, gift_card=10)\n>       assert refund(order) == -30\nE       assert -20 == -30\n\ntests/test_refunds.py:18: AssertionError\n\nThe whole log: 2,214 lines"
-  const item = (id, kind, priority, title, detail, link, min) => ({ id, kind, priority, project: pid, title, detail, link, url: null, branches: [], at: now - min * 60e3, changed_at: now - min * 60e3, read: false, snoozed_until: null, done_at: null, closed_at: null, state: "open" })
-  const left = (id, kind, what, undo, agent, min) => ({ id: `fx-${id}`, at: now - min * 60e3, session: null, agent, project: pid, cwd: null, kind, what, undo, url: null, here: true, closed_at: null, closed_by: null, open: true })
-  const inbox = () => [
-    item("a1", "credential", "urgent", "Revoke a credential that was pushed to `feat/cancel-email`", "a mail API key in src/emails.py, line 3", "/worktrees", 3),
-    item("a2", "ready_to_merge", "normal", "#42 is ready to merge: feat: pay with a gift card", "CI passed, approved by maya, no conflict with main", "/pulls?q=42", 1),
-  ]
-  const effects = () => [
-    left(1, "background", "`npm run dev` on port 3000", "kill 48213", "Claude Code", 190),
-    left(2, "container", "Postgres `shop-test-db`", "docker rm -f shop-test-db", "Codex", 340),
-    left(3, "worktree", "`~/code/shop-old-search`", "git worktree remove ~/code/shop-old-search", "Cursor", 2900),
-  ]
-  const pid = (await (await api("/api/projects")).json()).default
-
-  const pages = {}
-  for (const theme of ["light", "dark"]) {
-    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })
+  const SIZES = { wide: { width: 1120, height: 700 }, phone: { width: 390, height: 440 } }
+  const pages = []
+  for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
+    const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 2, hasTouch: size === "phone" })
     await ctx.addInitScript((t) => localStorage.setItem("gittem.theme", t), theme)
     const p = await ctx.newPage()
     const json = (fn) => (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(fn()) })
     await p.route(/\/api\/forge/, json(forge))
     await p.route(/\/api\/ci\/failure/, json(() => ({ text: why, error: null })))
-    await p.route(/\/api\/effects/, json(() => ({ effects: effects(), total: 3, text: "" })))
-    await p.route(/\/api\/inbox/, json(() => ({ items: inbox(), counts: {} })))
     await p.goto(`${hubUrl}/?token=tour`)
-    pages[theme] = p
+    pages.push({ p, size, theme })
   }
   const scenes = {}
-  /** One scene: a page, what to do on it, and the things cards point at. */
-  async function scene(name, path, spots, act) {
-    scenes[name] = {}
-    for (const [theme, p] of Object.entries(pages)) {
+  /** One scene: a page, what to do on it, and what the front page's frame goes round. */
+  async function scene(name, path, find, act) {
+    for (const { p, size, theme } of pages) {
       await p.goto(hubUrl + path)
       await p.locator("[data-slot=page-header], h1").first().waitFor()
       await sleep(1500)
       if (act) await act(p)
+      const spot = find(p).first()
+      await spot.waitFor({ timeout: 8000 })
+      if (size === "phone") await spot.evaluate((e) => e.scrollIntoView({ block: "center" }))
       await sleep(500)
       await p.mouse.move(0, 0)
       // The scratch folder's path says nothing: show the project's.
@@ -155,12 +130,10 @@ try {
       }, tmp)
       const png = join(tmp, `${name}.png`)
       await p.screenshot({ path: png, animations: "disabled" })
-      run("cwebp", ["-quiet", "-q", "84", "-m", "6", png, "-o", join(page, "img", `${name}-${theme}.webp`)], { env: process.env })
-      for (const [spot, find] of Object.entries(spots)) {
-        const b = await find(p).first().boundingBox({ timeout: 4000 }).catch(() => null)
-        if (!b) { console.log(`! ${name}: no ${spot}`); continue }
-        scenes[name][spot] = [b.x / W, b.y / H, b.width / W, b.height / H].map((n) => +n.toFixed(4))
-      }
+      run("cwebp", ["-quiet", "-q", "84", "-m", "6", png, "-o", join(page, "img", `${name}-${size}-${theme}.webp`)], { env: process.env })
+      if (size === "phone") continue
+      const b = await spot.boundingBox()
+      scenes[name] = [b.x / W, b.y / H, b.width / W, b.height / H].map((n) => +n.toFixed(4))
     }
     console.log(name, JSON.stringify(scenes[name]))
   }
@@ -174,28 +147,36 @@ try {
     throw new Error(`the hub never had ${n} conflicts`)
   }
   const row = (branch) => (p) => p.locator("main").getByText(branch, { exact: true })
-  const text = (t) => (p) => p.locator("main").getByText(t)
   const li = (t) => (p) => p.locator("main li").filter({ hasText: t })
 
   await pairs(1)
+  await scene("conflict", "/conflicts", li("src/orders.py"))
+  await scene("break", "/conflicts?tab=breaks", li("cancel"))
+  await scene("ci", "/pulls", (p) => p.locator("main pre"), (p) => p.getByText("Why failed?").click())
+  await scene("notes", "/context?tab=notes", li(/nightly job/), (p) => p.getByRole("tab", { name: /^Notes/ }).click())
   // An agent throws its work away: the hook keeps it first.
   const hook = (dir, more) => run(gm, ["context", "hook"], { cwd: dir, input: JSON.stringify({ session_id: "5d2c91aa-tour", cwd: dir, tool_name: "Bash", tool_input: { command: "git reset --hard" }, ...more }) })
-  await scene("agents", "/worktrees", { first: row("feat/gift-cards"), second: row("fix/refund-rounding"), third: row("refactor/order-state"), fourth: row("feat/cancel-email") })
-  await scene("conflict", "/conflicts", { pair: li("src/orders.py") })
-  await scene("break", "/conflicts?tab=breaks", { pair: li("cancel") })
-  await scene("team", "/team", { maya: (p) => p.locator("main").getByText("feat/partial-refunds") })
-  await scene("ci", "/pulls", { why: (p) => p.locator("main pre") }, async (p) => { await p.getByText("Why failed?").click(); await p.locator("main pre").waitFor() })
-  await scene("notes", "/context?tab=notes", { note: text(/nightly job/), anchor: text("src/orders.py#cancel") }, async (p) => { await p.getByRole("tab", { name: /^Notes/ }).click(); await p.locator("main").getByText(/nightly job/).first().waitFor({ timeout: 5000 }).catch(() => console.log("! no note")) })
-  await scene("left", "/effects", { one: li("npm run dev"), two: li("shop-test-db"), three: li("shop-old-search") })
-  await scene("inbox", "/inbox", { key: (p) => p.locator("[data-item]").first(), ready: (p) => p.locator("[data-item]").nth(1) })
   hook(gift, { hook_event_name: "PreToolUse" })
   git(gift, "reset", "-q", "--hard")
   hook(gift, { hook_event_name: "PostToolUse", tool_response: "HEAD is now at 1" })
   await sleep(2500)
-  await scene("lost", "/worktrees?q=gift-cards", { snapshot: li("reset --hard") }, async (p) => { await row("feat/gift-cards")(p).first().click(); await li("reset --hard")(p).first().waitFor({ timeout: 5000 }).catch(() => console.log("! no snapshot")); await li("reset --hard")(p).first().evaluate((e) => e.scrollIntoView({ block: "center" })) })
+  await scene("lost", "/worktrees?q=gift-cards", li("reset --hard"), async (p) => {
+    await row("feat/gift-cards")(p).first().click()
+    await li("reset --hard")(p).first().waitFor({ timeout: 5000 })
+    // A phone has no room for the command's name: open the snapshot, which says more.
+    if (p.viewportSize().width < 600) await li("reset --hard")(p).first().locator("[aria-expanded]").first().click()
+    await li("reset --hard")(p).first().evaluate((e) => e.scrollIntoView({ block: "center" }))
+  })
   await browser.close()
-  const html = join(page, "index.html")
-  writeFileSync(html, readFileSync(html, "utf8").replace(/const SCENES = .*/, () => `const SCENES = ${JSON.stringify(scenes)}`))
+
+  const file = join(page, "index.html")
+  let html = readFileSync(file, "utf8")
+  for (const [name, [x, y, w, h]] of Object.entries(scenes)) {
+    const was = new RegExp(`(data-scene="${name}" style=")[^"]*`)
+    if (!was.test(html)) throw new Error(`site/index.html has no scene ${name}`)
+    html = html.replace(was, `$1--x: ${x}; --y: ${y}; --w: ${w}; --h: ${h}`)
+  }
+  writeFileSync(file, html)
 } finally {
   for (const child of running) child.kill()
   await sleep(500)
