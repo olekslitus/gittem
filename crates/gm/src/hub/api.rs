@@ -212,6 +212,7 @@ async fn hub_info(State(hub): State<SharedHub>) -> Response {
         "started_at": hub.started_at,
         // `gm hub restart` can ask this one to hand over.
         "hands_over": cfg!(unix),
+        "restart_failed": super::handover::failed(),
         "token_hint": format!("{}…", &hub.token[..hub.token.len().min(7)]),
     }))
     .into_response()
