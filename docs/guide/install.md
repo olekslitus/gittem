@@ -146,4 +146,4 @@ gm down --purge     # also delete gittem's own files there, after asking
 gm hub uninstall    # if you had it start at login
 ```
 
-`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, such as the hub's data in `~/.gittem`, with the command that removes each. A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`, and the [desktop app](#desktop-app) if you have it.
+`gm down` makes the hub forget the repository, and takes gittem's entries out of `.mcp.json` and the agent settings. The hub stops when that was its last project. The command lists what is left, such as the hub's data in `~/.gittem`, with the command that removes each. A Claude Code plugin is removed with `/plugin`. Last, delete `gm` and `gittem` from `~/.local/bin`.

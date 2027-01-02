@@ -116,12 +116,12 @@ class Child {
     return this.proc.pid;
   }
 
-  /** What it last said, without the colors. */
+  /** What it last said, without the colors, and without the token, which gm 0.1 logged. */
   lastLines(n = 8) {
     try {
       const text = fs.readFileSync(this.log).subarray(this.from).toString("utf8");
       // eslint-disable-next-line no-control-regex
-      const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+      const plain = text.replace(/\x1b\[[0-9;]*m/g, "").replace(/gt_[0-9a-f]+/g, "gt_…");
       return plain.trimEnd().split("\n").slice(-n).join("\n").trim();
     } catch {
       return "";
