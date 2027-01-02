@@ -22,7 +22,7 @@ export function lookedUp(
 ): { value: string | null; why: string | null } {
   if (l.total === 0) return { value: null, why: "no packages found" }
   if (l.public === 0)
-    return { value: null, why: "private packages aren't looked up" }
+    return { value: null, why: "no packages that gittem looks up online" }
   const unchecked = l.unchecked ?? 0
   if (!unchecked) return { value: num(count), why: null }
   if (l.public !== undefined && unchecked < l.public)

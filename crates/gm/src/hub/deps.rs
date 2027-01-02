@@ -3,7 +3,8 @@
 //! latest versions, vulnerabilities) are looked up in the background, cached on disk under
 //! ~/.gittem/cache/deps, and announced with a `deps` event when they arrive.
 //!
-//! Set GITTEM_OFFLINE=1 to never look anything up. Only public-registry packages are looked up.
+//! GITTEM_OFFLINE=1 turns the lookups off. Otherwise names of private packages can be sent too (see
+//! `crate::deps`).
 
 use std::collections::HashMap;
 use std::path::PathBuf;

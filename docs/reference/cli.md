@@ -1264,7 +1264,7 @@ Rust needs `cargo install cargo-llvm-cov` and LLVM tools matching rustc (`rustup
 
 ## `gm deps`
 
-Every package the lockfiles pin, with licenses, the license check against the project license and `[licenses]` in `gittem.toml`, and (online) release dates, latest versions and known vulnerabilities. Only public-registry packages are looked up. See the [Dependencies guide](../guide/codebase.md#dependencies).
+Every package the lockfiles pin, with licenses, the license check against the project license and `[licenses]` in `gittem.toml`, and (online) release dates, latest versions and known vulnerabilities. The lookups send package names and versions, which can include [names of private packages](../guide/codebase.md#dependencies); `--offline` or `GITTEM_OFFLINE=1` turns them off. See the [Dependencies guide](../guide/codebase.md#dependencies).
 
 ```
 gm deps [OPTIONS]
