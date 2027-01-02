@@ -1286,4 +1286,4 @@ The job runs in the node's checkout of the project, or in a snapshot synced from
  "output_tail":"…last 200 lines of output…"}
 ```
 
-With `affected: true` and nothing affected, no job runs and the result is `{"skipped":true,"reason":…,"selection":…}`. When `selection.untested` isn't `null`, that isn't a pass: the changed code is in a language gittem doesn't select tests for, and nothing tested it. `gm test --affected` exits with `77` then.
+With `affected: true` and nothing affected, no job runs and the result is `{"skipped":true,"reason":…,"selection":…}`. When `selection.untested` isn't `null`, that isn't a pass: nothing tested the change, and it says why. `gm test --affected` exits with `77` then.

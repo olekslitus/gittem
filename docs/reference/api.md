@@ -226,7 +226,7 @@ Diffs the working tree against the base (`base`, default the base branch as in [
 
 Each selected test has a **reason chain** in `reasons` (`api/schema.py:order_status → tests/ops.py:STATUS_QUERY → tests/test_status.py`), each command a `why`, and a full-suite decision names what reached it. `shortlist` names the 5 most relevant tests (changed tests, then the most directly reached, tests named after the change first) with commands that run just them, pytest by node id where only some of a file's tests use the change. `estimate` counts the test files and test cases selected against the suite's, and once gittem has recorded runs that print their time and test count (pytest, cargo test, vitest, jest), gives `seconds`: the selection's tests at the recorded time per test, with `seconds_from` saying what that rests on.
 
-With `rev`, a commit that isn't what's checked out (or with uncommitted changes) is traced through an index of the commit's own tree, read from git; `graph` says which tree the graph came from. Changed code in languages gittem doesn't select tests for is listed in `uncovered`, unless a `test.commands` command covers its folder, which then runs as a whole; `selection.untested` (jobs, and `gm test --affected --plan --json`) says why nothing tests the change, when there is such code and no command runs; otherwise it is `null`. Left out are vendored and built files (build folders, `.xcframework` bundles, Carthage and CocoaPods checkouts, `.gitattributes` `linguist-vendored` or `linguist-generated`, `test.vendored`): they are in `vendored`.
+With `rev`, a commit that isn't what's checked out (or with uncommitted changes) is traced through an index of the commit's own tree, read from git; `graph` says which tree the graph came from. Changed code in languages gittem doesn't select tests for is listed in `uncovered`, unless a `test.commands` command covers its folder, which then runs as a whole; `selection.untested` (jobs, and `gm test --affected --plan --json`) says why nothing tests the change, when no command runs and there is such code or every test should run; otherwise it is `null`. Left out are vendored and built files (build folders, `.xcframework` bundles, Carthage and CocoaPods checkouts, `.gitattributes` `linguist-vendored` or `linguist-generated`, `test.vendored`): they are in `vendored`.
 
 `deploys=true` adds `deploys`, the deployables the change ships in, those it edits first: `{ id, name, kind, deploy, root, why: "changed" | "uses" | "includes", files, files_total }` (see [`gm deploy`](cli.md#gm-deploy)). It reads the repository's deployables, so it is off by default.
 
@@ -902,7 +902,7 @@ Watches are kept in `hub-watches.json` and expire after `hours` (default 24, max
 - 2 if it was a failure (CI failed, changes requested, a conflict)
 - 124 on `--timeout`
 
-It survives hub restarts, and what happened while the hub was down fires once it is back. Run it as a background command and the agent is resumed when it exits. Measured: a job failure woke `gm wait` in 0.21 s, and watching an already-merged monorepo PR fired at once.
+It survives hub restarts, and what happened while the hub was down fires once it is back. Run it as a background command and the agent is resumed when it exits. For a pull request that already merged, it returns at once. The hub asks GitHub about every 30 seconds for watched projects, so an event can take longer than that to arrive.
 
 ## Inbox (`/api/inbox`)
 

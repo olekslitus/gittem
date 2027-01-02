@@ -98,8 +98,6 @@ A branch deletes `src/parse.py`; meanwhile someone fixes a bug in it on `main`. 
 
 Watches live in `~/.gittem/hub-watches.json`. They expire after `hours` (default 24, max 168), or after the first event with `once`.
 
-**Measured:** a job failure woke `gm wait` in 0.21 s.
-
 **Agent and CLI:** MCP `watch` and `wait_for`, CLI `gm wait`. API: `POST/GET /api/watches`, `GET /api/watch/events` ([reference](../reference/api.md#watches-wake-an-agent-when-something-happens-apiwatches)).
 
-**Limits:** GitHub events can arrive up to about 30 seconds late, because they come from polling.
+**Limits:** the hub asks GitHub about every 30 seconds for projects that have a watch, so an event can take longer than that to arrive.

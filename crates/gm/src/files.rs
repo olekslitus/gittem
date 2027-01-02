@@ -141,6 +141,24 @@ pub fn save(path: &Path, bytes: impl AsRef<[u8]>) {
     }
 }
 
+/// Write a program that can be started at once, for this person only. Linux doesn't start a file
+/// that any process has open for writing ("Text file busy"), and a program another thread starts
+/// while this process writes one has the file open too, for a moment. So another process writes it.
+#[cfg(unix)]
+pub fn write_program(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::process::{Command, Stdio};
+    let mut sh = Command::new("/bin/sh")
+        .args(["-c", r#"umask 077; cat > "$1" && chmod 700 "$1""#, "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()?;
+    // Dropped, and so closed, before the wait.
+    let wrote = sh.stdin.take().map_or(Ok(()), |mut i| i.write_all(text.as_bytes()));
+    let ended = sh.wait()?;
+    wrote?;
+    if ended.success() { Ok(()) } else { Err(std::io::Error::other(format!("writing {}: {ended}", path.display()))) }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
