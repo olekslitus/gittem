@@ -139,7 +139,9 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
     // Read before there is a worktree, and given to it before a hook runs there.
     let choices = Choices::of(repo, &cfg)?;
     let not_made = |e: anyhow::Error| {
-        anyhow!("no worktree made: it can't have your settings for Entire ({e}), and without them a push from it can publish agents' sessions")
+        anyhow!(
+            "no worktree made: it can't have your settings for Entire ({e}), and without them a push from it can publish agents' sessions"
+        )
     };
     let mut notes = vec![format!("configuration: {from}")];
     let mut phases: Vec<(String, u64)> = Vec::new();
@@ -287,7 +289,8 @@ pub fn new(repo: &Repo, o: &NewOpts, log: &dyn Fn(&str)) -> Result<Created> {
                 notes.extend(run_post_checkout(&path, &"0".repeat(head.len()), &head));
             }
         } else {
-            notes.extend(choices.iter().map(|c| c.give(repo, &path)).collect::<Result<Vec<_>>>()?.into_iter().flatten());
+            notes
+                .extend(choices.iter().map(|c| c.give(repo, &path)).collect::<Result<Vec<_>>>()?.into_iter().flatten());
         }
         mark("checkout", &mut phases);
     }
