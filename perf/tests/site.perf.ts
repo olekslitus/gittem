@@ -43,11 +43,11 @@ test("site · links down the page and scrolling", async ({ page }) => {
   await page.goto(base + "/")
   const t = await interaction(
     page,
-    () => page.getByRole("link", { name: "install it by hand", exact: true }).click(),
+    () => page.getByRole("link", { name: "See which agents, and what it installs", exact: true }).click(),
     (h) => location.hash === h,
-    "#start",
+    "#questions",
   )
-  recordInteraction("site · link → install it by hand", t, 50)
+  recordInteraction("site · link → see which agents", t, 50)
   await page.evaluate(() => scrollTo(0, 0))
   await page.mouse.move(700, 400)
   record("site · scroll · worst frame", await scrollJank(page, 2500), 34)

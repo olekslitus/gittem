@@ -1,6 +1,6 @@
 # Set up gittem: instructions for a coding agent
 
-You are a coding agent (Claude Code, Codex, Gemini CLI, Cursor or another) and a person asked you to set up gittem in the repository you're working in. gittem warns people and their coding agents about likely merge conflicts, before anyone merges. A local hub watches the repository's worktrees and pull requests and indexes its code, and tells you what matters as you work: who else is changing the same lines, which tests your change reaches, why CI failed. It is open source (MIT) and an early proof of concept. Source: https://github.com/olekslitus/gittem.
+You are a coding agent (Claude Code, Codex, Gemini CLI, Cursor or another) and a person asked you to set up gittem in the repository you're working in. gittem tells coding agents what the code can't: why it is the way it is, and who else is changing it right now. A local hub indexes the repository's code, and compares its worktrees and the pull requests whose branches are in this clone. It tells you what matters as you work: the notes people left on the code, what uses it, who else is changing the same lines, which tests your change reaches, why CI failed. It is open source (MIT) and an early proof of concept. Source: https://github.com/olekslitus/gittem.
 
 Follow the steps in order. Each says what it changes. Ask the person before any step marked **ask**, and before anything this page doesn't describe. Don't print the hub token (`~/.gittem/hub.token`) or paste it anywhere.
 
@@ -12,7 +12,7 @@ Run `git rev-parse --show-toplevel`. Set gittem up there, not in a subfolder. If
 
 Check first: `gm --version`. If it prints 0.2.0 or later, go to step 3. These steps need 0.2.0: for an older one, **ask** before you update it with the command below. A hub that is still running is then the old version: **ask** before you interrupt it, run `gm hub stop`, and start it as it was started before (`gm hub install` if it starts at login, else step 3 starts it).
 
-On Linux or macOS (x86_64 or arm64), **ask**, then run:
+On macOS, or on Linux with glibc 2.34 or newer (Ubuntu 22.04 or Debian 12, not Alpine), on x86_64 or arm64, **ask**, then run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh

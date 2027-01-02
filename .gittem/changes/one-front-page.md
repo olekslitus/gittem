@@ -2,4 +2,4 @@
 type: changed
 scope: site
 ---
-gittem.com has one front page, based on the walkthrough: what gittem does and how to try it on the first screen, five problems it catches, then how finished it is, what it changes and sends, and how to remove it. `/walkthrough/` leads there.
+gittem.com has one front page in a new look. It shows one function and what gittem knows about it, a recorded Claude Code session where that mattered, what gittem can't see, then which agents it works with, what it changes and sends, and how to remove it. `/walkthrough/` leads there.

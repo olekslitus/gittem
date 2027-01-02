@@ -3,303 +3,287 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>gittem: warns your coding agents about likely merge conflicts</title>
-  <meta name="description" content="gittem warns you and your coding agents about likely merge conflicts, before anyone merges. It runs on your own machine. Open source, early proof of concept." />
-  <meta property="og:title" content="gittem" />
-  <meta property="og:description" content="Warns you and your coding agents about likely merge conflicts, before anyone merges." />
+  <title>gittem: what your code can't tell an agent</title>
+  <meta name="description" content="gittem follows your notes, your branches and what uses what, and tells each coding agent while it works. It runs on your own machines. Open source, early proof of concept." />
+  <meta property="og:title" content="gittem: what your code can't tell an agent" />
+  <meta property="og:description" content="Why it is the way it is, and who else is changing it right now. gittem tells each coding agent while it works." />
   <meta property="og:url" content="https://gittem.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="gittem" />
   <meta property="og:image" content="https://gittem.com/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="gittem: agents can't see each other. Warnings about likely merge conflicts, before anyone merges" />
+  <meta property="og:image:alt" content="gittem: what your code can't tell an agent" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="https://gittem.com/" />
-  <link rel="icon" href="favicon.svg?v=3" type="image/svg+xml" />
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="preload" href="fonts/jersey25.woff2" as="font" type="font/woff2" crossorigin />
-  <!-- scripts/site/media/scenes.mjs takes the pictures in img/ and writes each scene's --x, --y, --w and --h. -->
+  <link rel="icon" href="favicon.svg?v=5" type="image/svg+xml" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=5" />
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
   <style>
-    @font-face { font-family: "Jersey 25"; src: url("fonts/jersey25.woff2") format("woff2"); font-display: swap; }
+    @font-face { font-family: Geist; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Geist Mono"; src: url("fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     /* The look: colours, type, corners, edges and spacing. Everything below uses these. */
     :root {
       color-scheme: light dark;
-      --canvas: #ececec;
-      --surface: #f7f7f7;
-      --surface-2: #e2e2e2;
-      --line: #c6c6c6;
-      --ink: #0a0a0a;
-      --ink-2: #3a3a3a;
-      --muted: #606060;
-      --term: #0a0a0a;
-      --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 -.03'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
-      --term-ink: #e8e8e8;
-      --term-muted: #9a9a9a;
-      --shade: rgb(0 0 0 / 0.34);
+      --canvas: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f2f2f1;
+      --panel: #fafaf9;
+      --line: #e6e6e4;
+      --ink: #161615;
+      --ink-2: #474745;
+      --muted: #6a6a67;
 
-      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-      --sans: -apple-system, "SF Pro Text", "Segoe UI", "Inter", system-ui, sans-serif;
-      --display: 400 1em/1 "Jersey 25", var(--mono);
-      --h1: 100px;
-      --h2: 50px;
-      --label: 12px/1.3 var(--mono);
-      --label-case: uppercase;
-      --label-space: 0.08em;
+      --mark: url("mark.svg");
+      --sans: Geist, -apple-system, system-ui, sans-serif;
+      --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+      --h1: 62px;
+      --h2: 38px;
+      --h3: 22px;
 
-      --radius: 0;
-      --radius-small: 0;
-      --radius-dot: 0;
-      --edge: 1px solid var(--ink);
-      --hair: 1px solid var(--line);
-      --raise: 4px 4px 0 var(--ink);
-      --raise-card: 6px 6px 0 var(--ink);
-      --raise-window: 8px 8px 0 color-mix(in srgb, var(--ink) 22%, transparent);
-      --ease: steps(4);
+      --radius-large: 18px;
+      --radius: 12px;
+      --radius-small: 8px;
+      --edge: 1px solid var(--line);
+      --raise: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px -8px rgb(0 0 0 / 0.1);
+      --raise-window: 0 2px 6px rgb(0 0 0 / 0.05), 0 30px 70px -24px rgb(0 0 0 / 0.22);
+      --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 
-      --width: 1080px;
-      --gutter: 24px;
-      --pad: 24px;
-      --section: 96px;
+      --width: 1152px;
+      --gutter: 32px;
+      --section: 128px;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --canvas: #111111;
-        --surface: #1a1a1a;
-        --surface-2: #242424;
-        --line: #353535;
-        --ink: #fafafa;
-        --ink-2: #c8c8c8;
-        --muted: #969696;
-        --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 -.02'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
+        --canvas: #0d0d0c;
+        --surface: #181817;
+        --surface-2: #262625;
+        --panel: #121211;
+        --line: #2c2c2a;
+        --ink: #fafaf9;
+        --ink-2: #bcbcb8;
+        --muted: #969692;
+        --mark: url("mark-dark.svg");
+        --raise: none;
+        --raise-window: 0 0 0 1px rgb(255 255 255 / 0.03);
       }
     }
-    @media (max-width: 860px) { :root { --h1: 50px; --section: 64px; } }
-    @media (max-width: 360px) { :root { --h1: 46px; --gutter: 16px; } }
+    @media (max-width: 960px) { :root { --h1: 44px; --h2: 30px; --h3: 20px; --gutter: 20px; --section: 80px; } }
+    @media (max-width: 360px) { :root { --h1: 38px; --gutter: 16px; } }
 
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
-    body { margin: 0; background: var(--grain), var(--canvas); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
-    a { color: inherit; text-underline-offset: 3px; }
-    :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; transition: text-decoration-color 0.15s var(--ease); }
+    a:hover { text-decoration-color: currentColor; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+    p { margin: 0; }
+    code { padding: 1px 5px; font: 0.88em/1.4 var(--mono); background: var(--surface-2); border-radius: 5px; overflow-wrap: anywhere; }
     .wrap { max-width: calc(var(--width) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
     .skip { position: absolute; left: -999px; }
     .skip:focus { left: 24px; top: 8px; z-index: 2; padding: 8px 12px; background: var(--surface); }
+    h1, h2, h3 { margin: 0; font-weight: 600; text-wrap: balance; }
+    h1 { font-size: var(--h1); line-height: 1.02; letter-spacing: -0.045em; }
+    h2 { font-size: var(--h2); line-height: 1.1; letter-spacing: -0.03em; }
+    h3 { font-size: var(--h3); line-height: 1.25; letter-spacing: -0.02em; }
 
-    nav.wrap { display: flex; align-items: center; justify-content: space-between; padding-top: 24px; padding-bottom: 24px; }
-    nav svg { height: 24px; width: auto; display: block; }
-    nav div { display: flex; gap: 24px; font: var(--label); letter-spacing: var(--label-space); text-transform: var(--label-case); line-height: 1; color: var(--muted); }
-    nav div a { text-decoration: none; padding: 8px 0; }
+    nav.wrap { display: flex; align-items: center; justify-content: space-between; height: 80px; }
+    nav img { display: block; width: auto; height: 28px; }
+    nav div { display: flex; gap: 24px; font-size: 15px; color: var(--muted); }
+    nav div a { padding: 8px 0; text-decoration: none; transition: color 0.15s var(--ease); }
     nav div a:hover { color: var(--ink); }
 
-    h1, h2 { margin: 0; font: var(--display); text-wrap: balance; }
-    h1 { font-size: var(--h1); line-height: 0.9; }
-    h2 { font-size: var(--h2); }
-    .label { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--label); letter-spacing: var(--label-space); text-transform: var(--label-case); color: var(--muted); }
-    .label::before { content: ""; width: 8px; height: 8px; background: currentColor; border-radius: var(--radius-dot); flex: none; }
+    .hero { display: grid; grid-template-columns: minmax(0, 504px) minmax(0, 1fr); gap: 60px; align-items: center; padding-top: 48px; padding-bottom: 32px; }
+    .lede { margin-top: 22px; font-size: 20px; line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
+    .try { margin: 30px 0 8px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .prompt { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; background: var(--surface); border: var(--edge); border-radius: var(--radius); box-shadow: var(--raise); }
+    .prompt p { flex: 1; font: 13px/1.55 var(--mono); overflow-wrap: anywhere; }
+    .prompt button { flex: none; min-width: 84px; min-height: 40px; padding: 0 16px; font: 500 14px/1 var(--sans); color: var(--canvas); background: var(--ink); border: 0; border-radius: var(--radius-small); cursor: pointer; transition: opacity 0.15s var(--ease), transform 0.15s var(--ease); }
+    .prompt button:hover { opacity: 0.86; }
+    .prompt button:active { transform: scale(0.97); }
+    .works { margin-top: 16px; font-size: 15px; color: var(--ink-2); text-wrap: balance; }
+    .early { margin-top: 6px; font-size: 14px; color: var(--muted); }
+    .early a { color: var(--ink); }
 
-    .hero { padding-top: 48px; padding-bottom: 48px; text-align: center; }
-    .lede { max-width: 680px; margin: 24px auto 0; font-size: 21px; line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
-    .prompt { display: flex; align-items: center; gap: 16px; max-width: 760px; margin: 12px auto 0; padding: 16px 16px 16px 20px; background: var(--surface); border: var(--edge); border-radius: var(--radius); box-shadow: var(--raise); text-align: left; }
-    .prompt p { flex: 1; margin: 0; font: 14px/1.6 var(--mono); }
-    .prompt button { flex: none; min-width: 88px; padding: 12px 16px; font: 600 15px/1.2 var(--sans); color: var(--surface); background: var(--ink); border: var(--edge); border-radius: var(--radius-small); cursor: pointer; }
-    .prompt button:hover { background: var(--ink-2); }
-    .try { margin-top: 40px; }
-    .try .label { justify-content: center; }
-    .facts { margin: 20px 0 0; font-size: 15px; color: var(--ink-2); }
+    /* One function, and what gittem knows about it. */
+    .panel { margin: 0; padding: 20px; background: var(--panel); border: var(--edge); border-radius: var(--radius-large); box-shadow: var(--raise-window); }
+    .cap { display: flex; justify-content: space-between; gap: 16px; margin: 0 2px 12px; font-size: 13px; color: var(--muted); }
+    .panel pre { margin: 0; padding: 14px 18px; font: 14.5px/1.7 var(--mono); background: var(--surface); border: var(--edge); border-radius: var(--radius); overflow-x: auto; }
+    .panel pre span { color: var(--muted); }
+    .knows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 0; }
+    .knows div { padding: 9px 15px 11px; background: var(--surface); border: var(--edge); border-radius: var(--radius); font-size: 14.5px; line-height: 1.42; }
+    .knows dt { margin-bottom: 2px; font-size: 13px; color: var(--muted); }
+    .knows dd { margin: 0; }
+    .panel figcaption { margin: 12px 2px 0; font-size: 14px; color: var(--muted); }
 
-    /* One problem at a time: words, and the gittem screen that shows it. */
-    .scenes { margin: 0; padding: 0; list-style: none; }
-    .scene { max-width: calc(var(--width) + 2 * var(--gutter)); margin: 0 auto; padding: 32px var(--gutter); }
-    .frame { position: relative; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 40px; align-items: center; }
-    .scene h2 { margin: 12px 0 8px; font: 650 22px/1.2 var(--sans); letter-spacing: -0.01em; }
-    .scene p:not(.label) { margin: 0; color: var(--ink-2); }
-    .scene .more { margin-top: 8px !important; font-size: 14px; }
-    .window { overflow: hidden; border: var(--edge); border-radius: var(--radius); background: var(--surface); }
-    .bar { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-bottom: var(--hair); font: 12px/1 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; }
-    .bar i { width: 9px; height: 9px; flex: none; border: 1px solid var(--muted); border-radius: var(--radius-dot); }
-    .bar span { margin-left: 8px; }
-    .view { position: relative; overflow: hidden; }
-    .view img { display: block; width: 100%; height: auto; }
-    .ring { position: absolute; left: calc(var(--x) * 100% - 8px); top: calc(var(--y) * 100% - 7px); width: calc(var(--w) * 100% + 16px); height: calc(var(--h) * 100% + 14px); border: 2px solid var(--ink); border-radius: var(--radius-small); }
-    .dots { display: none; }
-    .sample { max-width: 720px; margin: 24px auto 0; padding: 0 var(--gutter); text-align: center; font-size: 14px; color: var(--muted); }
+    section.part { padding-top: var(--section); }
+    .intro { max-width: 680px; margin-top: 14px; font-size: 18px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 
-    /* With scripts, room and motion, the window stays in place and the problems go by (see the script). */
-    .live { position: relative; height: calc((var(--n) * 0.8 + 1.2) * 100vh); }
-    .live .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
-    .live .scene { position: absolute; inset: 0; max-width: none; padding: 0; opacity: 0; pointer-events: none; transition: opacity 0.3s var(--ease); }
-    .live .scene.on { opacity: 1; pointer-events: auto; }
-    .live .frame { --fw: min(1120px, 100vw - 120px, (100svh - 112px) * 1.6); display: block; position: absolute; left: 50%; top: 50%; width: var(--fw); height: calc(var(--fw) * 0.625 + 34px); transform: translate(-50%, -50%); }
-    .live .window { box-shadow: var(--raise-window); }
-    .live .card { position: absolute; z-index: 1; left: calc(var(--x) * 100% + 32px); top: calc((var(--y) + var(--h)) * 100% + 40px); width: 352px; padding: 20px 24px; background: var(--surface); border: var(--edge); border-radius: var(--radius); box-shadow: var(--raise-card); transition: opacity 0.3s var(--ease), transform 0.3s var(--ease); }
-    .live .above .card { top: auto; bottom: calc((1 - var(--y)) * 100% + 16px); }
-    .live .ring { box-shadow: 0 0 0 3000px var(--shade); transition: opacity 0.3s var(--ease); }
-    .live:not(.begun) .ring { opacity: 0; }
-    .live:not(.begun) .card { opacity: 0; transform: translateY(24px); }
-    .live .dots { position: absolute; right: 16px; top: 50%; display: flex; flex-direction: column; transform: translateY(-50%); }
-    .dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
-    .dots button::before { content: ""; display: block; width: 8px; height: 8px; margin: auto; border: 1px solid var(--muted); border-radius: var(--radius-dot); }
-    .dots button[aria-current]::before { width: 12px; height: 12px; background: var(--ink); border-color: var(--ink); }
+    /* The recorded session: each moment in words, and beside it what was said. */
+    .moments { margin: 56px 0 0; padding: 0; list-style: none; display: grid; gap: 72px; }
+    .moments > li { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 60px; align-items: start; }
+    .moments .when { margin-bottom: 8px; font-size: 14px; color: var(--muted); }
+    .moments h3 + p { margin-top: 10px; color: var(--ink-2); }
+    .moments .more { margin-top: 12px; font-size: 15px; }
+    .talk { display: grid; gap: 16px; padding: 22px 24px; background: var(--surface); border: var(--edge); border-radius: var(--radius); box-shadow: var(--raise); font-size: 15px; }
+    .talk .who { margin-bottom: 3px; font-size: 13px; font-weight: 500; color: var(--muted); }
+    .talk .tool { font: 13px/1.6 var(--mono); color: var(--muted); }
+    .talk .gittem { padding: 13px 16px 14px; background: var(--surface-2); border-radius: 10px; }
+    .talk .gittem .who { display: flex; align-items: center; gap: 7px; color: var(--ink); }
+    .talk .gittem .who::before { content: ""; width: 14px; height: 14px; background: var(--mark) center / contain no-repeat; }
+    .talk .gittem code { padding: 0; background: none; }
+    .talk .gittem p + p:not(.who) { margin-top: 6px; }
+    .aside { max-width: 720px; margin-top: 40px; font-size: 14px; color: var(--muted); }
 
-    section.plain { padding-top: var(--section); }
-    .plain h2 { margin: 16px 0 32px; }
-    .asked { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; overflow: hidden; background: var(--line); border: var(--hair); border-radius: var(--radius); }
-    .asked > div { padding: var(--pad); background: var(--surface); }
-    .asked dt { margin: 0 0 8px; font-size: 17px; font-weight: 650; }
-    .asked dd { margin: 0; font-size: 15px; color: var(--ink-2); }
-    .asked dd + dd { margin-top: 8px; }
-    code { font: 13px var(--mono); background: var(--surface-2); border-radius: var(--radius-small); padding: 2px 6px; overflow-wrap: anywhere; }
-    .term { margin: 0; padding: var(--pad); background: var(--term); color: var(--term-ink); border: var(--hair); border-radius: var(--radius); overflow-x: auto; font: 14px/1.8 var(--mono); }
-    .term span { color: var(--term-muted); }
-    .after { margin: 24px 0 0; color: var(--ink-2); }
+    .shot { margin: 40px 0 0; overflow: hidden; background: var(--surface); border: var(--edge); border-radius: var(--radius-large); box-shadow: var(--raise-window); }
+    .shot img { display: block; width: 100%; height: auto; }
+    .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin: 40px 0 0; padding: 0; list-style: none; color: var(--ink-2); }
+    .cols b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); }
 
-    footer.wrap { margin-top: 96px; padding-top: 32px; padding-bottom: 48px; display: flex; flex-wrap: wrap; gap: 16px 24px; font-size: 14px; color: var(--muted); }
+    .asked { margin: 32px 0 0; }
+    .asked > div { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 8px 60px; padding: 22px 0; border-top: var(--edge); scroll-margin-top: 16px; }
+    .asked dt { font-weight: 600; }
+    .asked dd { grid-column: 2; max-width: 680px; margin: 0; color: var(--ink-2); }
+    .term { margin: 28px 0 0; padding: 20px 24px; font: 14px/1.75 var(--mono); background: var(--panel); border: var(--edge); border-radius: var(--radius); overflow-x: auto; }
+    .term span { color: var(--muted); }
+    .after { max-width: 680px; margin-top: 20px; color: var(--ink-2); }
+    footer.wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: var(--section); padding-top: 28px; padding-bottom: 48px; font-size: 14px; color: var(--muted); }
 
-    @media (max-width: 860px) {
-      nav div { gap: 16px; }
-      .hero { padding-top: 24px; }
-      .lede { font-size: 18px; }
-      .try { margin-top: 32px; }
-      .prompt { flex-direction: column; align-items: stretch; padding: 16px; }
-      .frame { display: block; }
-      .window { margin-top: 20px; }
-      .asked { grid-template-columns: 1fr; }
-      .ring { display: none; }
+    @media (max-width: 960px) {
+      nav.wrap { height: 64px; }
+      nav div { gap: 16px; font-size: 14px; }
+      .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 24px; }
+      .lede { margin-top: 16px; font-size: 18px; }
+      .try { margin-top: 22px; }
+      .moments { margin-top: 40px; gap: 56px; }
+      .moments > li { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .cols { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+      .asked > div { grid-template-columns: minmax(0, 1fr); }
+      .asked dd { grid-column: 1; }
     }
-    @media (max-width: 360px) {
-      nav.wrap { padding-top: 12px; padding-bottom: 12px; }
-      nav div { gap: 10px; }
-      .hero { padding-top: 12px; }
-      .lede { margin-top: 16px; }
-      .try { margin-top: 20px; }
+    @media (max-width: 480px) {
+      .panel { padding: 14px; }
+      .panel pre { padding: 12px 14px; font-size: 13px; }
+      .knows { grid-template-columns: minmax(0, 1fr); }
+      .prompt { padding: 12px; }
+      .talk { padding: 16px; }
     }
-    @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
   </style>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to the content</a>
+  <a class="skip" href="#main">Skip to content</a>
   <nav class="wrap" aria-label="Site">
-    <a href="/" aria-label="gittem home"><svg viewBox="30 -750 2820 930" role="img" aria-label="gittem"><path fill="currentColor" d="M210 -210V-180H330V-210H360V-450H210V-420H180V-210ZM180 0V30H210V60H330V30H360V-90H330V-60H150V-90H90V-120H60V-180H30V-450H60V-510H90V-540H150V-570H510V60H480V120H450V150H390V180H150V150H90V120H60V60H30V0ZM780 -750V-630H630V-750ZM780 -540V0H630V-540ZM1080 -150V-120H1170V0H1020V-30H960V-60H930V-120H900V-420H840V-540H900V-600H930V-630H960V-660H990V-690H1020V-720H1050V-540H1170V-420H1050V-150ZM1440 -150V-120H1530V0H1380V-30H1320V-60H1290V-120H1260V-420H1200V-540H1260V-600H1290V-630H1320V-660H1350V-690H1380V-720H1410V-540H1530V-420H1410V-150ZM1770 -150V-120H1890V-150H1920V-180H2070V-120H2040V-60H2010V-30H1950V0H1710V-30H1650V-60H1620V-120H1590V-450H1620V-510H1650V-540H1710V-570H1950V-540H2010V-510H2040V-450H2070V-240H1740V-150ZM1740 -420V-330H1920V-420H1890V-450H1770V-420ZM2340 -450V-420H2310V0H2160V-570H2310V-540H2340V-570H2490V-540H2520V-510H2550V-540H2580V-570H2730V-540H2790V-510H2820V-450H2850V0H2700V-420H2670V-450H2610V-420H2580V0H2430V-420H2400V-450Z"/></svg></a>
+    <a href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg" /><img src="logo.svg" width="105" height="28" alt="gittem" /></picture></a>
     <div><a href="/docs/">Docs</a><a href="/benchmarks/">Benchmarks</a><a href="https://github.com/olekslitus/gittem">Source</a></div>
   </nav>
 
   <main id="main">
     <header class="hero wrap">
-      <h1>Agents can't see each other</h1>
-      <p class="lede">gittem warns you and your coding agents about likely merge conflicts, before anyone merges.</p>
-      <div class="try">
-        <p class="label">Paste this into your agent to try it</p>
+      <div>
+        <h1>What your code can't tell an agent</h1>
+        <p class="lede">Why it is the way it is, and who else is changing it right now. gittem can: it follows your notes, your branches and what uses what, and tells each agent while it works.</p>
+        <p class="try">Paste this into your agent to try it</p>
         <div class="prompt">
           <p id="setup-prompt">Set up gittem in this repository: read https://gittem.com/setup.md and follow it. Ask me before you install anything.</p>
-          <button type="button" data-copy="setup-prompt" hidden>Copy</button>
+          <button type="button" data-copy="setup-prompt" aria-live="polite" hidden>Copy</button>
         </div>
+        <p class="works">Works with the agents and subscriptions you already have, across your devices.</p>
+        <p class="early">Runs on your own machines, without an account. Early proof of concept.<br /><a href="#questions">See which agents, and what it installs</a></p>
       </div>
-      <p class="facts">An early proof of concept. Open source, on your own machine. Or <a href="#start">install it by hand</a>.</p>
+      <figure class="panel">
+        <p class="cap"><span>src/orders.py</span><span>example project</span></p>
+        <pre tabindex="0" aria-label="The function cancel"><span># an agent is about to change this</span>
+def cancel(order):
+    order.state = "cancelled"
+    return order</pre>
+        <dl class="knows">
+          <div><dt>A note you left on it</dt><dd>“Refunds are sent by the nightly job. Don't send one here.”</dd></div>
+          <div><dt>What uses it</dt><dd>4 other files: account, nightly, support and a test.</dd></div>
+          <div><dt>Who else is changing it</dt><dd>The branch <code>fix/shipped-orders</code>, on the same lines.</dd></div>
+          <div><dt>What to run after</dt><dd><code>tests/test_orders.py</code></dd></div>
+        </dl>
+        <figcaption>gittem tells the agent, and shows you the same.</figcaption>
+      </figure>
     </header>
 
-    <section id="why" class="tour" aria-label="What gittem catches">
-      <div class="stage">
-        <ol class="scenes">
-          <li class="scene" data-scene="conflict" style="--x: 0.2589; --y: 0.4457; --w: 0.7036; --h: 0.1029">
-            <div class="frame">
-              <div class="card"><p class="label">Conflicts</p><h2>Two agents edit the same line</h2><p>gittem's hooks tell each agent when it next edits that file, not at the merge.</p><p class="more"><a href="/docs/guide/conflicts/">How conflicts are found</a></p></div>
-              <div class="window">
-                <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
-                <div class="view">
-                  <picture>
-                    <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/conflict-phone-dark.webp" width="390" height="440" />
-                    <source media="(max-width: 860px)" srcset="img/conflict-phone-light.webp" width="390" height="440" />
-                    <source media="(prefers-color-scheme: dark)" srcset="img/conflict-wide-dark.webp" />
-                    <img src="img/conflict-wide-light.webp" width="1120" height="700" alt="gittem's Conflicts page: feat/gift-cards by Claude Code and fix/refund-rounding by Codex change the same line of src/orders.py" />
-                  </picture>
-                  <span class="ring"></span>
-                </div>
-              </div>
-            </div>
-          </li>
-          <li class="scene" data-scene="break" style="--x: 0.2589; --y: 0.4457; --w: 0.7036; --h: 0.1343">
-            <div class="frame">
-              <div class="card"><p class="label">Broken code</p><h2>One renames what another uses</h2><p>Git merges both without a word. gittem warns you that the result will break.</p><p class="more"><a href="/docs/guide/conflicts/">What counts as a break</a></p></div>
-              <div class="window">
-                <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
-                <div class="view">
-                  <picture>
-                    <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/break-phone-dark.webp" width="390" height="440" />
-                    <source media="(max-width: 860px)" srcset="img/break-phone-light.webp" width="390" height="440" />
-                    <source media="(prefers-color-scheme: dark)" srcset="img/break-wide-dark.webp" />
-                    <img src="img/break-wide-light.webp" width="1120" height="700" loading="lazy" alt="gittem's Breaks list: one branch removes the function cancel, and another starts to use it" />
-                  </picture>
-                  <span class="ring"></span>
-                </div>
-              </div>
-            </div>
-          </li>
-          <li class="scene" data-scene="ci" style="--x: 0.3089; --y: 0.6029; --w: 0.6286; --h: 0.2581">
-            <div class="frame above">
-              <div class="card"><p class="label">Failed checks</p><h2>CI fails</h2><p>From the GitHub Actions log, the agent gets the failing test and its error.</p><p class="more"><a href="/docs/guide/ci/">How it reads CI</a></p></div>
-              <div class="window">
-                <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · sample CI run</span></div>
-                <div class="view">
-                  <picture>
-                    <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/ci-phone-dark.webp" width="390" height="440" />
-                    <source media="(max-width: 860px)" srcset="img/ci-phone-light.webp" width="390" height="440" />
-                    <source media="(prefers-color-scheme: dark)" srcset="img/ci-wide-dark.webp" />
-                    <img src="img/ci-wide-light.webp" width="1120" height="700" loading="lazy" alt="gittem's Pull requests page: why CI failed, with the failing test, its assertion and the line" />
-                  </picture>
-                  <span class="ring"></span>
-                </div>
-              </div>
-            </div>
-          </li>
-          <li class="scene" data-scene="lost" style="--x: 0.3089; --y: 0.854; --w: 0.6393; --h: 0.04">
-            <div class="frame above">
-              <div class="card"><p class="label">Lost work</p><h2>An agent wipes its own work</h2><p>gittem's hooks saved a copy before <code>git reset --hard</code>, so you can go back to it.</p><p class="more"><a href="/docs/guide/worktrees/#going-back">What is saved, and for how long</a></p></div>
-              <div class="window">
-                <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
-                <div class="view">
-                  <picture>
-                    <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/lost-phone-dark.webp" width="390" height="440" />
-                    <source media="(max-width: 860px)" srcset="img/lost-phone-light.webp" width="390" height="440" />
-                    <source media="(prefers-color-scheme: dark)" srcset="img/lost-wide-dark.webp" />
-                    <img src="img/lost-wide-light.webp" width="1120" height="700" loading="lazy" alt="gittem's Worktrees page: a snapshot of the work from before git reset --hard" />
-                  </picture>
-                  <span class="ring"></span>
-                </div>
-              </div>
-            </div>
-          </li>
-          <li class="scene" data-scene="notes" style="--x: 0.2589; --y: 0.7864; --w: 0.7036; --h: 0.1207">
-            <div class="frame above">
-              <div class="card"><p class="label">Repeated mistakes</p><h2>Agents forget what you told them</h2><p>Leave a note on the code. gittem's hooks show it to the next agent that edits it.</p><p class="more"><a href="/docs/guide/notes/">How notes work</a></p></div>
-              <div class="window">
-                <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
-                <div class="view">
-                  <picture>
-                    <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/notes-phone-dark.webp" width="390" height="440" />
-                    <source media="(max-width: 860px)" srcset="img/notes-phone-light.webp" width="390" height="440" />
-                    <source media="(prefers-color-scheme: dark)" srcset="img/notes-wide-dark.webp" />
-                    <img src="img/notes-wide-light.webp" width="1120" height="700" loading="lazy" alt="gittem's notes list: a note on the function cancel says that refunds are sent by the nightly job" />
-                  </picture>
-                  <span class="ring"></span>
-                </div>
-              </div>
-            </div>
-          </li>
-        </ol>
-        <div class="dots" role="group" aria-label="Problems"></div>
-      </div>
+    <section id="why" class="part wrap">
+      <h2>Three things gittem told one agent</h2>
+      <p class="intro">We gave Claude Code a task in that project: “Customers should get their money back when <code>cancel()</code> runs. Add the refund with a test, and commit it.” This is what gittem told it, and what it did.</p>
+      <ol class="moments">
+        <li>
+          <div><p class="when">When you ask</p><h3>Why the code is this way</h3><p>A refund sent from <code>cancel()</code> could pay customers twice. gittem passes on your note before the agent has opened a file.</p></div>
+          <div class="talk">
+            <div class="gittem"><p class="who">gittem</p><p><code>cancel</code> function at src/orders.py:9 […] used in 4 other files that import it: <code>src/account.py</code>, <code>src/nightly.py</code>, <code>src/support.py</code>, <code>tests/test_orders.py</code> […]</p><p>A gotcha note on <code>src/orders.py#cancel</code>: Refunds are sent by the nightly job. Don't send one here. […]</p></div>
+            <div><p class="who">Claude Code</p><p>The gittem note on <code>cancel</code> says refunds are sent by the nightly job and not from <code>cancel</code>, which conflicts with your request. I'll read the code and the nightly job before changing anything.</p></div>
+            <p class="tool">reads the code […]</p>
+            <div><p class="who">Claude Code</p><p>[…] So the fix that respects the note is for <code>cancel()</code> to flag the order, and let the nightly job send the money. […]</p></div>
+          </div>
+        </li>
+        <li>
+          <div><p class="when">After its edit</p><h3>Who else is changing it</h3><p>Another branch has uncommitted work on the same lines. The agent now knows, and so do you.</p><p class="more"><a href="/docs/guide/conflicts/">How conflicts are found</a></p></div>
+          <div class="talk">
+            <p class="tool">edits src/orders.py</p>
+            <div class="gittem"><p class="who">gittem</p><p>1 test file uses <code>cancel</code>: <code>tests/test_orders.py</code>. […]</p><p>Other work in flight on <code>src/orders.py</code>: <code>fix/shipped-orders</code> […] changes the same lines (lines 10 yours, 10 theirs). […]</p></div>
+            <p class="tool">adds two tests, runs them, commits […]</p>
+            <div><p class="who">Claude Code</p><p>[…] Another branch, <code>fix/shipped-orders</code>, edits the same lines of <code>src/orders.py</code>, so whichever merges second will have a conflict.</p></div>
+          </div>
+        </li>
+        <li>
+          <div><p class="when">Before it finishes</p><h3>What changed meanwhile</h3><p>The other branch reached <code>main</code> first. The agent resolves the conflict now, while it still knows the task, and not you at the merge.</p></div>
+          <div class="talk">
+            <div class="gittem"><p class="who">gittem</p><p>before you stop, this change still has: […]</p><p><code>origin/main</code> moved 1 commit since this branch started and changed the same lines as your change in <code>src/orders.py</code>: merging it conflicts. Bring the branch up to date now: <code>git rebase origin/main</code> […]</p></div>
+            <p class="tool">git rebase origin/main […]</p>
+            <div><p class="who">Claude Code</p><p>The upstream commit adds a guard that refuses to cancel shipped orders. I'll keep both: the guard first, then the refund flag.</p></div>
+            <p class="tool">finishes the rebase, runs the tests: 4 passed […]</p>
+          </div>
+        </li>
+      </ol>
+      <p class="aside">A real session, recorded on 2 January 2027 with Claude Code 2.1.358, its Haiku 5.5 model and a build of gittem's <code>main</code>. The project is made up, and a script changed the other branch and merged it while the agent worked. […] marks what we left out; the grey lines sum up what the agent ran. One session is an example, not a measurement.</p>
     </section>
-    <p class="sample">These are gittem's own screens, on a made-up project. The pull request and its CI run are sample data; gittem really caught the rest.</p>
 
-    <section id="questions" class="plain wrap">
-      <p class="label">Questions</p>
+    <section id="notes" class="part wrap">
+      <h2>You say it once</h2>
+      <p class="intro">A note is a small file in your repository, reviewed like code. Unlike a comment, it reaches an agent that hasn't opened the file yet, and when the code changes, gittem asks whether the note still holds.</p>
+<pre class="term" tabindex="0" aria-label="Command that adds a note">gm notes add src/orders.py#cancel -m "Refunds are sent by the nightly job. Don't send one here."</pre>
+      <p class="after">Or ask your agent to write it. The rest needs no writing down: gittem reads it from your code and your branches. <a href="/docs/guide/notes/">How notes work</a>.</p>
+    </section>
+
+    <section id="see" class="part wrap">
+      <h2>You see what your agents see</h2>
+      <p class="intro">The work in progress on your machine, where two branches change the same lines, and what each agent was told, in one place in your browser.</p>
+      <div class="shot">
+        <picture>
+          <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/you-phone-dark.webp" width="390" height="440" />
+          <source media="(max-width: 860px)" srcset="img/you-phone-light.webp" width="390" height="440" />
+          <source media="(prefers-color-scheme: dark)" srcset="img/you-wide-dark.webp" />
+          <img src="img/you-wide-light.webp" width="1120" height="700" loading="lazy" alt="gittem's Conflicts page: the branches feat/refund-on-cancel and fix/shipped-orders change the same lines of src/orders.py" />
+        </picture>
+      </div>
+      <p class="aside">gittem's own screen, on the example project.</p>
+    </section>
+
+    <section id="limits" class="part wrap">
+      <h2>What gittem can't see</h2>
+      <ul class="cols">
+        <li><b>Work it has no copy of</b>It compares the worktrees of the repositories you add, what paired teammates share, and pull requests whose branch you have fetched. Nothing else.</li>
+        <li><b>Reasons nobody wrote down</b>It doesn't read your conversations or guess why code is the way it is. Without a note, the agent isn't told.</li>
+        <li><b>Whether the agent listens</b>gittem tells it. The agent still decides, and can be wrong. Your review and your CI stay.</li>
+      </ul>
+    </section>
+
+    <section id="questions" class="part wrap">
       <h2>Before you install</h2>
       <dl class="asked">
+        <div><dt>Which agents does it work with?</dt>
+          <dd><b>Claude Code</b> is told everything above without asking, through its hooks. <b>Codex</b> and <b>Gemini CLI</b> have hooks too, but we haven't tried them in those agents yet. <b>Cursor</b> and other agents that use MCP can ask gittem, but aren't told by themselves.</dd>
+          <dd>gittem itself calls no model, so it needs no subscription of its own.</dd></div>
+        <div><dt>And across my devices?</dt>
+          <dd>Each machine runs its own gittem. Pair two and each shows the other's work, or let one run jobs for another. Nothing is shared until you connect them. <a href="/docs/guide/team/">Pairing</a>, <a href="/docs/guide/system/">running jobs elsewhere</a>.</dd></div>
         <div><dt>How finished is it?</dt>
           <dd>It's an early proof of concept. Expect rough edges, and settings that change between versions. <a href="https://github.com/olekslitus/gittem/blob/main/docs/FEATURES.md">What works and what is planned</a>.</dd></div>
-        <div id="how"><dt>What does it change?</dt>
+        <div id="how"><dt>What does it install and change?</dt>
           <dd>The installer checks the download's SHA-256 and puts <code>gm</code> in <code>~/.local/bin</code>. In your repository, gittem writes <code>gittem.toml</code>, adds an entry to <code>.mcp.json</code> and adds hooks to your agent's settings. It also updates local copies of the main branches that are only behind and not checked out. Its own data is in <code>~/.gittem</code>.</dd></div>
         <div><dt>What goes where?</dt>
           <dd>gittem needs no account or hosted service, and sends its makers nothing. It reads GitHub with your sign-in, fetches from your git remote, and looks up your packages on deps.dev, OSV, npm and PyPI by name and version, which can include private names.</dd>
@@ -307,16 +291,16 @@
         <div><dt>How do I remove it?</dt>
           <dd>Run <code>gm down</code> in each repository. It takes gittem out, and lists what is left with the command that removes each. <a href="/docs/guide/install/#remove">All the steps</a>.</dd></div>
         <div id="features"><dt>What else does it do?</dt>
-          <dd id="replaces">It finds code without reading whole files, runs the tests a change reaches, makes worktrees, and more. It works beside your agent, GitHub and CI, and replaces none of them. <a href="/docs/">The docs</a>.</dd></div>
+          <dd id="replaces">It explains why CI failed, finds code without reading whole files, runs the tests a change reaches, makes worktrees, and more. It works beside your agent, GitHub and CI, and replaces none of them. <a href="/docs/">The docs</a>.</dd></div>
         <div><dt>What doesn't it do yet?</dt>
-          <dd>There is no Windows release. Pull requests and CI work with GitHub only. Warnings reach agents through hooks. These are tested in Claude Code, but not yet in Codex and Gemini CLI themselves, and Cursor has none.</dd></div>
+          <dd>There is no Windows release, and on Linux it needs glibc 2.34 or newer (Ubuntu 22.04 or Debian 12, not Alpine). Pull requests and CI work with GitHub only.</dd></div>
+        <div id="said"><dt>Does it help?</dt>
+          <dd>We have one small test: one or two agents at a time, on tasks from real pull requests, 15 runs with gittem and 15 without. With it, 27 of 27 changes merged at the first try; without it, 18 of 27. The agents used 6% more tokens. That was one model, three repositories, and a build from 21 December 2026 (<code>cccf386</code>), not a release. An earlier run that day showed no gain, and led to fixes. <a href="/benchmarks/#agents">How it was measured</a>.</dd></div>
       </dl>
-      <p class="after" id="said"><b>Does it help?</b> We have one small test: one or two agents at a time, on tasks from real pull requests, 15 runs with gittem and 15 without. With it, 27 of 27 changes merged at the first try; without it, 18 of 27. The agents used 6% more tokens. That was one model, three repositories, and a build from 21 December 2026 (<code>cccf386</code>), not a release. An earlier run that day showed no gain, and led to fixes. <a href="/benchmarks/#agents">How it was measured</a>.</p>
     </section>
 
-    <section id="start" class="plain wrap">
-      <p class="label">By hand</p>
-      <h2>Install it yourself</h2>
+    <section id="start" class="part wrap">
+      <h2>Install it by hand</h2>
 <pre class="term" tabindex="0" aria-label="Commands to install gittem"><span># on Linux or macOS</span>
 curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"   <span># if gm isn't found</span>
@@ -337,7 +321,7 @@ gm context install claude --project    <span># let it tell Claude Code what matt
   </footer>
 
   <script type="module">
-    // The page is complete without this: it adds the Copy button, and on a wide screen keeps the window in place.
+    // The page is complete without this: it only adds the Copy button.
     for (const b of document.querySelectorAll("[data-copy]")) {
       const text = document.getElementById(b.dataset.copy), was = b.textContent
       b.hidden = false
@@ -352,38 +336,6 @@ gm context install claude --project    <span># let it tell Claude Code what matt
         setTimeout(() => (b.textContent = was), 2000)
       }
     }
-
-    const tour = document.querySelector(".tour"), dots = tour.querySelector(".dots")
-    const scenes = [...tour.querySelectorAll(".scene")]
-    const STEP = 0.8, LEAD = 0.3 // of a screen of scrolling: each scene, and before the first card
-    const fits = matchMedia("(min-width: 1000px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)")
-    const top = (i) => tour.offsetTop + (LEAD + STEP * (i + 0.3)) * innerHeight
-    const go = (i) => scrollTo({ top: top(i), behavior: "smooth" })
-    tour.style.setProperty("--n", scenes.length)
-    scenes.forEach((s, i) => {
-      const b = document.createElement("button")
-      b.type = "button"
-      b.setAttribute("aria-label", s.querySelector("h2").textContent)
-      b.onclick = () => go(i)
-      dots.append(b)
-      // Tabbing to a link in a card that isn't shown brings it.
-      s.addEventListener("focusin", () => {
-        const shown = tour.classList.contains("begun") && s.classList.contains("on")
-        if (tour.classList.contains("live") && !shown) scrollTo({ top: top(i) })
-      })
-    })
-    function show() {
-      const at = Math.floor(((scrollY - tour.offsetTop) / innerHeight - LEAD) / STEP)
-      const now = Math.max(0, Math.min(scenes.length - 1, at))
-      tour.classList.toggle("begun", at >= 0)
-      scenes.forEach((s, i) => s.classList.toggle("on", i === now))
-      ;[...dots.children].forEach((b, i) => (i === now && at >= 0 ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")))
-    }
-    const fit = () => { tour.classList.toggle("live", fits.matches); show() }
-    addEventListener("scroll", show, { passive: true })
-    addEventListener("resize", show)
-    fits.addEventListener("change", fit)
-    fit()
   </script>
 </body>
 </html>
