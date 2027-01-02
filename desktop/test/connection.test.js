@@ -230,6 +230,26 @@ test("when somebody else's hub goes, the app waits for the next and starts none"
   }
 });
 
+test("a hub that answers once more and then ends isn't replaced by the app", async (t) => {
+  const m = await machine(t);
+  const pid = await m.otherHub();
+  const c = m.app();
+  c.configure({ repo: m.repo }); // it would know what to start a hub for
+  await c.connect();
+  const before = c.shown;
+  process.kill(pid, "SIGUSR2");
+  await sleep(100);
+  await c.reconnectIfStill(before);
+  await until("the hub is gone", () => !alive(pid));
+  assert.ok(c.shown > before);
+  assert.deepEqual(c.own, { hub: null, node: null });
+  // The page doesn't load, and nobody comes back.
+  await c.reconnectIfStill(c.shown);
+  assert.equal(c.state.page.title, "The hub stopped");
+  assert.deepEqual(c.own, { hub: null, node: null });
+  assert.equal((await probe(m.url, null)).status, "down");
+});
+
 test("a taken-over hub that ends is noticed", async (t) => {
   const m = await machine(t);
   const pid = await m.otherHub();
