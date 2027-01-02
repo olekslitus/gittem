@@ -45,7 +45,7 @@ gm hub restart
 
 The hub becomes the new version with its ports open: agents' requests wait a moment, and none fails. Agents pick up new tools in their next session.
 
-**From 0.1.1, once:** that hub can't hand over, so stop it and start it again: `gm hub stop`, then `gm up` in a repository (or `gm hub install`, if it starts at login). Your projects, notes, watches and secrets stay.
+**From 0.1.1, once:** that hub can't hand over, so stop it and start it again: `gm hub stop`, then `gm up` in a repository, which also starts one you installed to start at login. `gm hub status` shows the new version. Your projects, notes, watches and secrets stay. If `gm hub stop` finds no hub although the old one answers, install `lsof`, which it needs for a hub this old, or stop the hub the way you started it.
 
 If you installed the hooks with `gm context install claude` (or `codex`, `gemini`), run that again: a new version can add hooks.
 
