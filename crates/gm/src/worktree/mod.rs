@@ -22,6 +22,7 @@
 pub mod cli;
 pub mod cow;
 mod create;
+mod entire;
 pub mod gitindex;
 pub mod held;
 pub mod image;

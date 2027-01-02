@@ -1,6 +1,8 @@
 //! Tests of worktree creation, setup, removal and templates, against real git repositories.
 use super::*;
 
+mod entire_settings;
+
 fn sh(dir: &Path, args: &[&str]) -> String {
     let o = Command::new(crate::sysdetect::git())
         .arg("-C")

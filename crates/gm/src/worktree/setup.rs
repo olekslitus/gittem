@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 
+use super::entire::Choices;
 use super::{Config, Created, Meta, Ran, Repo, Step, Template, cow, folder_name, local, lock, save_json, steps};
 use crate::git;
 use crate::sysdetect::now_ms;
@@ -187,6 +188,13 @@ pub(super) fn setup_in(
         }
     }
     mark("relocate", &mut phases);
+    if top != repo.main
+        && let Some(c) = Choices::of(repo, &cfg)?
+    {
+        notes.extend(c.give(repo, &top).map_err(|e| {
+            anyhow!("this worktree doesn't have your settings for Entire ({e}), so a push from it can publish agents' sessions. Before you push, run `entire configure --local --skip-push-sessions` here, or fix this and run `gm worktree setup` again")
+        })?);
+    }
     let files = copy_files(repo, &top, &cfg);
     mark("local files", &mut phases);
     if files > 0 {
