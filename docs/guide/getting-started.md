@@ -32,7 +32,7 @@ gm up
 ✓ project shop (settings written to gittem.toml): added to http://127.0.0.1:7420
 ✓ toolchain recorded in gittem.toml ([tools]), so teammates and agents use the same ones
 …
-✓ agents: gittem's MCP tools added to .mcp.json (Claude Code, Cursor and others read it)
+✓ agents: gittem's MCP tools added to .mcp.json (Claude Code and others read it)
 ```
 
 `gm up` starts gittem's server, the hub, in the background. It also installs what your project declares and lacks, with the project's own tools; `gm up --no-install` leaves that out. Commit the two files it writes, `gittem.toml` and `.mcp.json`, and your teammates get the same setup.
@@ -46,8 +46,20 @@ The hooks tell your agent what matters while it works. The tools let it ask.
 | Claude Code | `gm context install claude` | in `.mcp.json` already; approve `gittem` in `/mcp` if asked |
 | Codex | `gm context install codex`, then trust them in `/hooks` | `codex mcp add gittem -- gm mcp` |
 | Gemini CLI | `gm context install gemini` | `gemini mcp add gittem gm mcp` |
-| Cursor | none yet | in `.mcp.json` already |
+| Cursor, now Grok Build | none yet | editor and Agents Window: in `.cursor/mcp.json`, see below. Terminal UI: in `.mcp.json` already |
 | Any other | none | run `gm mcp` as an MCP server over stdio |
+
+For Cursor's editor and Agents Window, put this in `.cursor/mcp.json` in the repository. If the file is there already, add only the `gittem` entry:
+
+```json
+{
+  "mcpServers": {
+    "gittem": { "command": "gm", "args": ["mcp"] }
+  }
+}
+```
+
+This follows [its documentation](https://docs.grok.com/build/agents-window/mcp); we haven't tried it there yet.
 
 Then **start a new session** of your agent, inside the repository. Sessions that already run don't pick this up.
 
