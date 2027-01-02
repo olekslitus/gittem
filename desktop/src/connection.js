@@ -106,6 +106,11 @@ class Connection {
     this.onShow(this.state);
   }
 
+  #showHub({ info, token, project }) {
+    const url = `${this.hubUrl}/?${new URLSearchParams({ token })}`;
+    this.#show({ info, url, open: project && `${url}&project=${encodeURIComponent(project)}` });
+  }
+
   #note(stopping = false) {
     try {
       writeJson(this.runningFile, { hub: this.own.hub?.noted, node: this.own.node?.noted, stopping });
@@ -128,8 +133,7 @@ class Connection {
           },
         });
       }
-      const url = `${this.hubUrl}/?${new URLSearchParams({ token: found.token })}`;
-      this.#show({ info: found.info, url, open: found.project && `${url}&project=${encodeURIComponent(found.project)}` });
+      this.#showHub(found);
     } catch (err) {
       if (this.#closed) return;
       // A hub that runs but couldn't add the folder keeps its window.
@@ -244,13 +248,16 @@ class Connection {
     throw problem(`An earlier gm of this app (process ${p.pid}) doesn't end.`, `To see it:\nps -fp ${p.pid}`);
   }
 
-  /** Shows the hub that answers within moments, if one does. It may be another than before. */
+  /**
+   * Shows the hub that answers within moments, if one does. It may be another than before. It shows
+   * the answer it got: looking again through `#connect` could find the port free, and start a hub.
+   */
   async #back() {
     const end = Date.now() + this.patience.replaced;
     while (Date.now() < end && !this.#closed) {
-      const { status } = await hub.probe(this.hubUrl, hub.readToken());
-      if (status === "up") {
-        await this.#connect();
+      const found = await hub.probe(this.hubUrl, hub.readToken());
+      if (found.status === "up") {
+        this.#showHub(found);
         return true;
       }
       await hub.sleep(250);
