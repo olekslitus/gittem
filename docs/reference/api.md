@@ -950,7 +950,7 @@ How agents' work went with gittem and without it ([guide](../guide/stats.md), [`
 | Method | Path | |
 |---|---|---|
 | GET | `/api/stats?project=&cwd=&days=` | `{ collect, hold_back, days, agents: { with, held, without, short }, reading: { done, of } \| null, held, without, weeks, error, text }`. `project`, or the project holding `cwd`, leaves out the others; `days` is 60 by default, 365 at most |
-| PUT | `/api/stats` | Body `{ collect?, hold_back? }`, for a person only → the same as `GET`. `400` for a share over 50, or when your `gittem.toml` has a mistake in it |
+| PUT | `/api/stats` | Body `{ collect?, hold_back? }`, for a person only → the same as `GET`, but with `collect` given, `text` says what turning it on or off did. `400` for a share over 50, or when your `gittem.toml` has a mistake in it |
 
 `held` and `without` compare the agents that had gittem with those its hooks were silent for, and with those that had none of it; null when there are none. Each is a list of `{ key, label, with, other, with_n, other_n, range, verdict }`: the two means, how many agents are in each, the range the difference is in, and `better`, `worse`, `no_difference` or `too_few`. `weeks`: `{ from, agents, tokens, ms, gittem_calls, gittem_failed, complaints, helped, failed, rereads, searches }`, the oldest first. `short` counts agents with under 20 tool calls, which are left out.
 

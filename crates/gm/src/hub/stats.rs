@@ -93,6 +93,11 @@ impl Stats {
         self.woken.notify_all();
     }
 
+    /// Says what turning the count on or off did.
+    pub fn turned(&self, s: &Settings) -> String {
+        if s.collect { turned_on(s) } else { turned_off(s, !self.inner.lock().unwrap().rows.is_empty()) }
+    }
+
     fn sleep(&self, most: Duration) {
         let g = self.inner.lock().unwrap();
         let (mut g, _) = self.woken.wait_timeout_while(g, most, |i| !i.now).unwrap();
@@ -265,6 +270,16 @@ impl View {
             out.push_str(&format!("Reading agents' files: {done} of {of}.\n"));
         }
         if with + held + without == 0 {
+            if self.settings.collect && self.reading.is_none() {
+                out.push_str(&format!(
+                    "Counting is on, for {}, but no agent of the last {} days is counted yet. An agent is counted an hour after its last action. Only Claude Code's files are read so far.\n",
+                    counted_projects(&self.settings),
+                    self.days
+                ));
+            }
+            if self.short > 0 {
+                out.push_str(&format!("{} with under 20 tool calls are left out.\n", self.short));
+            }
             return out;
         }
         out.push_str(&format!("Last {} days: {with} agents with gittem, {without} without it", self.days));
@@ -301,6 +316,35 @@ impl View {
         }
         out
     }
+}
+
+fn counted_projects(s: &Settings) -> String {
+    match s.skip.join(", ") {
+        none if none.is_empty() => "every project of this hub".into(),
+        names => format!("every project of this hub except {names}"),
+    }
+}
+
+/// What turning the count on does, for the person who did.
+fn turned_on(s: &Settings) -> String {
+    let held = match s.hold_back {
+        0 => "The hooks can stay silent for a share of agents picked by chance, the only fair way to see whether gittem helps: gm stats on --hold-back 10".to_string(),
+        n => format!("The hooks stay silent for {n}% of agents, picked by chance, to compare fairly."),
+    };
+    format!(
+        "Counting is on, for {}. Numbers only, kept on this machine.\nReading the files your agents still have, up to {READ_DAYS} days back. See the result in a few minutes: gm stats\n{held}\n",
+        counted_projects(s)
+    )
+}
+
+fn turned_off(s: &Settings, counted: bool) -> String {
+    let mut out = String::from("Counting has stopped.");
+    out.push_str(if counted { " What was counted stays: gm stats" } else { " Nothing was counted." });
+    if s.hold_back > 0 {
+        out.push_str("\nThe hooks speak to every agent again.");
+    }
+    out.push('\n');
+    out
 }
 
 fn skipped(s: &Settings, p: &Project) -> bool {

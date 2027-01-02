@@ -50,3 +50,48 @@ fn counts_quiet_sessions_of_the_hub_s_projects() {
     assert_eq!(rows(&Stats::open(Some(t.join("hub-stats.json")))), r);
     std::fs::remove_dir_all(&t).unwrap();
 }
+
+fn nothing_counted(settings: Settings) -> View {
+    View {
+        settings,
+        days: 60,
+        short: 0,
+        agents: (0, 0, 0),
+        held: None,
+        without: None,
+        weeks: Vec::new(),
+        reading: None,
+        error: None,
+    }
+}
+
+#[test]
+fn says_what_turning_it_on_or_off_did() {
+    let stats = Stats::open(None);
+    let on = Settings { collect: true, ..Default::default() };
+    let t = stats.turned(&on);
+    assert!(t.starts_with("Counting is on, for every project of this hub. Numbers only"), "{t}");
+    assert!(t.contains("60 days back") && t.contains("gm stats\n") && t.contains("gm stats on --hold-back 10"), "{t}");
+    let t = stats.turned(&Settings { hold_back: 25, skip: vec!["diary".into()], ..on.clone() });
+    assert!(t.contains("except diary.") && t.contains("silent for 25% of agents"), "{t}");
+    assert!(!t.contains("--hold-back"), "{t}");
+
+    let off = Settings { hold_back: 25, ..Default::default() };
+    let t = stats.turned(&off);
+    assert!(t.contains("has stopped. Nothing was counted.") && t.contains("speak to every agent again"), "{t}");
+    stats.inner.lock().unwrap().rows.insert("a".into(), Kept::default());
+    assert_eq!(stats.turned(&Settings::default()), "Counting has stopped. What was counted stays: gm stats\n");
+}
+
+#[test]
+fn says_that_nothing_is_counted_yet() {
+    let on = Settings { collect: true, ..Default::default() };
+    let t = nothing_counted(on.clone()).text();
+    assert!(t.starts_with("Counting is on, for every project of this hub, but no agent of the last 60 days"), "{t}");
+    assert!(t.contains("an hour after its last action"), "{t}");
+    let t = View { short: 3, ..nothing_counted(on.clone()) }.text();
+    assert!(t.ends_with("3 with under 20 tool calls are left out.\n"), "{t}");
+    let t = View { reading: Some((2, 9)), ..nothing_counted(on) }.text();
+    assert_eq!(t, "Reading agents' files: 2 of 9.\n");
+    assert!(nothing_counted(Settings::default()).text().starts_with("Not counting."));
+}
