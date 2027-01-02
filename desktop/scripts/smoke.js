@@ -202,6 +202,27 @@ function checkLinux() {
   assert.match(windows, /\("gittem-desktop" "gittem-desktop"\)/, `the window's class, in:\n${windows}`);
 }
 
+/**
+ * macOS draws the three window buttons over the page (`trafficLightPosition` in main.js). Nothing of
+ * the page may be clickable under them, and the window has to be draggable there.
+ */
+async function checkWindowButtons(app) {
+  const found = await evaluate(
+    app.devtools,
+    `JSON.stringify([24, 44, 64].map((x) => {
+      const at = document.elementFromPoint(x, 32);
+      const clickable = at.closest("a, button, input, select, textarea, [role=button]");
+      let drags = at;
+      while (drags && !["drag", "no-drag"].includes(getComputedStyle(drags).webkitAppRegion)) drags = drags.parentElement;
+      return { x, clickable: clickable?.outerHTML.slice(0, 120) ?? null, region: drags && getComputedStyle(drags).webkitAppRegion };
+    }))`,
+  );
+  for (const at of JSON.parse(found)) {
+    assert.equal(at.clickable, null, `nothing to click under the window buttons: ${found}`);
+    assert.equal(at.region, "drag", `the window can be dragged by its buttons' row: ${found}`);
+  }
+}
+
 /** The GUI is in the window: a heading that the page's own scripts rendered. */
 const guiLoaded = (port, app) =>
   until("the GUI in the window", 60_000, async () => {
@@ -228,6 +249,7 @@ const STEPS = {
     await guiLoaded(port, app);
     await sleep(1000);
     await shot(app.devtools, "2-gui");
+    if (process.platform === "darwin") await checkWindowButtons(app);
 
     const info = await get(port, "/api/hub");
     assert.ok(info.projects.some((p) => p.path === repo), "the repository is a project");
