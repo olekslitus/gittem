@@ -88,7 +88,10 @@ try {
       while (walk.nextNode()) if (walk.currentNode.data.includes(dir)) walk.currentNode.data = walk.currentNode.data.replaceAll(dir, "~/code")
     }, tmp)
     const png = join(tmp, "you.png")
-    await p.screenshot({ path: png, animations: "disabled" })
+    // On a wide screen, the page without the sidebar: its numbers, its tabs and the pair.
+    const box = await p.locator("main").boundingBox()
+    const clip = size === "wide" ? { x: box.x, y: box.y, width: 840, height: 400 } : undefined
+    await p.screenshot({ path: png, animations: "disabled", clip })
     run("cwebp", ["-quiet", "-q", "84", "-m", "6", png, "-o", join(page, "img", `you-${size}-${theme}.webp`)], { env: process.env })
     await ctx.close()
     console.log(`site/img/you-${size}-${theme}.webp`)

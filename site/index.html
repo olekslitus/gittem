@@ -137,8 +137,10 @@
     .talk .gittem p + p:not(.who) { margin-top: 6px; }
     .aside { max-width: 720px; margin-top: 40px; font-size: 14px; color: var(--muted); }
 
-    .shot { margin: 40px 0 0; overflow: hidden; background: var(--surface); border: var(--edge); border-radius: var(--radius-large); box-shadow: var(--raise-window); }
-    .shot img { display: block; width: 100%; height: auto; }
+    .beside { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 60px; align-items: center; }
+    .shot { margin: 0; }
+    .shot img { display: block; width: 100%; height: auto; border: var(--edge); border-radius: var(--radius); box-shadow: var(--raise-window); }
+    .shot figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); }
     .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin: 40px 0 0; padding: 0; list-style: none; color: var(--ink-2); }
     .cols b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); }
 
@@ -159,6 +161,7 @@
       .try { margin-top: 22px; }
       .moments { margin-top: 40px; gap: 56px; }
       .moments > li { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .beside { grid-template-columns: minmax(0, 1fr); gap: 32px; }
       .cols { grid-template-columns: minmax(0, 1fr); gap: 24px; }
       .asked > div { grid-template-columns: minmax(0, 1fr); }
       .asked dd { grid-column: 1; }
@@ -190,7 +193,7 @@
           <button type="button" data-copy="setup-prompt" aria-live="polite" hidden>Copy</button>
         </div>
         <p class="works">Works with the agents and subscriptions you already have, across your devices.</p>
-        <p class="early">Runs on your own machines, without an account. Early proof of concept.<br /><a href="#questions">See which agents, and what it installs</a></p>
+        <p class="early">Runs on your own machines, without an account. Early proof of concept, tested with Claude Code so far.<br /><a href="#questions">See which agents, and what it installs</a></p>
       </div>
       <figure class="panel">
         <p class="cap"><span>src/orders.py</span><span>example project</span></p>
@@ -243,6 +246,11 @@ def cancel(order):
       <p class="aside">A real session, recorded on 2 January 2027 with Claude Code 2.1.358, its Haiku 5.5 model and a build of gittem's <code>main</code>. The project is made up, and a script changed the other branch and merged it while the agent worked. […] marks what we left out; the grey lines sum up what the agent ran. One session is an example, not a measurement.</p>
     </section>
 
+    <section id="said" class="part wrap">
+      <h2>Does it help beyond one example?</h2>
+      <p class="intro">We have one small test so far: one or two agents at a time, on tasks from real pull requests, 15 runs with gittem and 15 without. With it, 27 of 27 changes merged at the first try; without it, 18 of 27. The agents used 6% more tokens. That was one model, three repositories, and a build from 21 December 2026 (<code>cccf386</code>), not a release. An earlier run that day showed no gain, and led to fixes. <a href="/benchmarks/#agents">How it was measured</a>.</p>
+    </section>
+
     <section id="notes" class="part wrap">
       <h2>You say it once</h2>
       <p class="intro">A note is a small file in your repository, reviewed like code. Unlike a comment, it reaches an agent that hasn't opened the file yet, and when the code changes, gittem asks whether the note still holds.</p>
@@ -250,18 +258,20 @@ def cancel(order):
       <p class="after">Or ask your agent to write it. The rest needs no writing down: gittem reads it from your code and your branches. <a href="/docs/guide/notes/">How notes work</a>.</p>
     </section>
 
-    <section id="see" class="part wrap">
-      <h2>You see what your agents see</h2>
-      <p class="intro">The work in progress on your machine, where two branches change the same lines, and what each agent was told, in one place in your browser.</p>
-      <div class="shot">
-        <picture>
-          <source media="(max-width: 860px) and (prefers-color-scheme: dark)" srcset="img/you-phone-dark.webp" width="390" height="440" />
-          <source media="(max-width: 860px)" srcset="img/you-phone-light.webp" width="390" height="440" />
-          <source media="(prefers-color-scheme: dark)" srcset="img/you-wide-dark.webp" />
-          <img src="img/you-wide-light.webp" width="1120" height="700" loading="lazy" alt="gittem's Conflicts page: the branches feat/refund-on-cancel and fix/shipped-orders change the same lines of src/orders.py" />
-        </picture>
+    <section id="see" class="part wrap beside">
+      <div>
+        <h2>You see what your agents see</h2>
+        <p class="intro">The work in progress on your machine, where two branches change the same lines, and what each agent was told, in your browser.</p>
       </div>
-      <p class="aside">gittem's own screen, on the example project.</p>
+      <figure class="shot">
+        <picture>
+          <source media="(max-width: 480px) and (prefers-color-scheme: dark)" srcset="img/you-phone-dark.webp" width="390" height="440" />
+          <source media="(max-width: 480px)" srcset="img/you-phone-light.webp" width="390" height="440" />
+          <source media="(prefers-color-scheme: dark)" srcset="img/you-wide-dark.webp" />
+          <img src="img/you-wide-light.webp" width="840" height="400" loading="lazy" alt="gittem's Conflicts page: the branches fix/shipped-orders and feat/refund-on-cancel change the same lines of src/orders.py" />
+        </picture>
+        <figcaption>Part of gittem's Conflicts page, on the example project.</figcaption>
+      </figure>
     </section>
 
     <section id="limits" class="part wrap">
@@ -279,23 +289,23 @@ def cancel(order):
         <div><dt>Which agents does it work with?</dt>
           <dd><b>Claude Code</b> is told everything above without asking, through its hooks. <b>Codex</b> and <b>Gemini CLI</b> have hooks too, but we haven't tried them in those agents yet. <b>Cursor</b> and other agents that use MCP can ask gittem, but aren't told by themselves.</dd>
           <dd>gittem itself calls no model, so it needs no subscription of its own.</dd></div>
+        <div><dt>Which languages?</dt>
+          <dd>Notes, branches and conflicts work with any text file. What uses what, and which tests to run, comes from parsing Rust, Python, TypeScript, JavaScript, Go and C#. In Java, Kotlin, Ruby, PHP and C, uses are matched by name only, and tests aren't picked yet.</dd></div>
         <div><dt>And across my devices?</dt>
           <dd>Each machine runs its own gittem. Pair two and each shows the other's work, or let one run jobs for another. Nothing is shared until you connect them. <a href="/docs/guide/team/">Pairing</a>, <a href="/docs/guide/system/">running jobs elsewhere</a>.</dd></div>
         <div><dt>How finished is it?</dt>
           <dd>It's an early proof of concept. Expect rough edges, and settings that change between versions. <a href="https://github.com/olekslitus/gittem/blob/main/docs/FEATURES.md">What works and what is planned</a>.</dd></div>
         <div id="how"><dt>What does it install and change?</dt>
-          <dd>The installer checks the download's SHA-256 and puts <code>gm</code> in <code>~/.local/bin</code>. In your repository, gittem writes <code>gittem.toml</code>, adds an entry to <code>.mcp.json</code> and adds hooks to your agent's settings. It also updates local copies of the main branches that are only behind and not checked out. Its own data is in <code>~/.gittem</code>.</dd></div>
+          <dd>The installer checks the download's SHA-256 and puts <code>gm</code> in <code>~/.local/bin</code>. In your repository, gittem writes <code>gittem.toml</code>, adds an entry to <code>.mcp.json</code> and adds hooks to your agent's settings: files you can read, commit or leave out. Its own data is in <code>~/.gittem</code>.</dd>
+          <dd>Every 5 minutes it fetches your main branches, and moves the local ones that are only behind and not checked out. <code>GITTEM_FETCH=off</code> turns that off.</dd></div>
         <div><dt>What goes where?</dt>
-          <dd>gittem needs no account or hosted service, and sends its makers nothing. It reads GitHub with your sign-in, fetches from your git remote, and looks up your packages on deps.dev, OSV, npm and PyPI by name and version, which can include private names.</dd>
+          <dd>gittem needs no account or hosted service, and sends its makers nothing. It reads GitHub with your sign-in, and fetches from your git remote.</dd>
+          <dd>It looks up your packages on deps.dev, OSV, npm and PyPI by name and version, which can include private names. <code>GITTEM_OFFLINE=1</code>, set before gittem starts, turns that off.</dd>
           <dd>What it tells your agent, code included, goes to that agent's model provider. Teammates and other machines get something only after you connect them. <a href="https://github.com/olekslitus/gittem#what-goes-where">The whole list</a>.</dd></div>
         <div><dt>How do I remove it?</dt>
           <dd>Run <code>gm down</code> in each repository. It takes gittem out, and lists what is left with the command that removes each. <a href="/docs/guide/install/#remove">All the steps</a>.</dd></div>
-        <div id="features"><dt>What else does it do?</dt>
-          <dd id="replaces">It explains why CI failed, finds code without reading whole files, runs the tests a change reaches, makes worktrees, and more. It works beside your agent, GitHub and CI, and replaces none of them. <a href="/docs/">The docs</a>.</dd></div>
         <div><dt>What doesn't it do yet?</dt>
           <dd>There is no Windows release, and on Linux it needs glibc 2.34 or newer (Ubuntu 22.04 or Debian 12, not Alpine). Pull requests and CI work with GitHub only.</dd></div>
-        <div id="said"><dt>Does it help?</dt>
-          <dd>We have one small test: one or two agents at a time, on tasks from real pull requests, 15 runs with gittem and 15 without. With it, 27 of 27 changes merged at the first try; without it, 18 of 27. The agents used 6% more tokens. That was one model, three repositories, and a build from 21 December 2026 (<code>cccf386</code>), not a release. An earlier run that day showed no gain, and led to fixes. <a href="/benchmarks/#agents">How it was measured</a>.</dd></div>
       </dl>
     </section>
 
@@ -307,8 +317,9 @@ export PATH="$HOME/.local/bin:$PATH"   <span># if gm isn't found</span>
 
 cd your-repository
 gm up --no-install                     <span># start the hub and add this repository</span>
-gm context install claude --project    <span># let it tell Claude Code what matters; or codex, gemini</span></pre>
+gm context install claude --project    <span># let it tell Claude Code what matters</span></pre>
       <p class="after">Then start a new session of your agent there. Codex and Gemini CLI need one more command: see the <a href="/docs/guide/getting-started/">quick start</a>.</p>
+      <p class="after" id="features"><span id="replaces">gittem also explains why CI failed, finds code and makes worktrees. It works beside your agent, GitHub and CI, and replaces none of them.</span> <a href="/docs/">The docs</a> have the rest.</p>
     </section>
   </main>
 
