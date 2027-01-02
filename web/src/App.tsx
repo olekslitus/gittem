@@ -12,7 +12,7 @@ import { SearchIcon } from "lucide-react"
 import { currentProjectId, useHub } from "@/api/store"
 import { AppSidebar } from "@/components/app/app-sidebar"
 import { CommandPalette } from "@/components/app/command-palette"
-import { WordmarkSvg } from "@/components/app/logo"
+import { Logo } from "@/components/app/logo"
 import { Notifier } from "@/components/app/notifier"
 import { OfflineBanner } from "@/components/app/offline-banner"
 import { ProjectGate } from "@/components/app/project-gate"
@@ -165,7 +165,7 @@ function MobileBar({ onOpenPalette }: { onOpenPalette: () => void }) {
     <header className="flex h-11 shrink-0 items-center gap-2 pb-2 md:hidden">
       <SidebarTrigger aria-label="Open menu" className="size-9" />
       <Link to="/" aria-label="gittem home" className="flex items-center">
-        <WordmarkSvg className="h-5" />
+        <Logo decorative />
       </Link>
       <Button
         size="icon"

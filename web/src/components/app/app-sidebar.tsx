@@ -36,7 +36,7 @@ import {
   ROADMAP_PAGE,
   type NavItem,
 } from "@/nav"
-import { LogoMark, WordmarkSvg } from "./logo"
+import { Logo, Mark } from "./logo"
 import { SidebarProjectSwitcher } from "./projects"
 import { cn } from "@/lib/utils"
 import { Pressable } from "@/components/ui/pressable"
@@ -58,7 +58,10 @@ function SidebarTop() {
           title="Open sidebar"
           className="group/open relative flex size-8 items-center justify-center rounded-md outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <LogoMark className="size-6 group-hover/open:hidden group-focus-visible/open:hidden" />
+          <Mark
+            size={24}
+            className="group-hover/open:hidden group-focus-visible/open:hidden"
+          />
           <PanelLeftOpenIcon className="hidden size-4 text-sidebar-foreground/80 group-hover/open:block group-focus-visible/open:block" />
         </Pressable>
       ) : (
@@ -68,7 +71,7 @@ function SidebarTop() {
             className="flex min-w-0 items-center rounded-md outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             aria-label="gittem home"
           >
-            <WordmarkSvg className="h-[22px] self-center" />
+            <Logo decorative className="self-center" />
           </Link>
           <Pressable
             onClick={toggleSidebar}
@@ -91,7 +94,7 @@ function SearchButton({ onOpenPalette }: { onOpenPalette: () => void }) {
         <SidebarMenuButton
           onClick={onOpenPalette}
           tooltip="Search (⌘K)"
-          className="bg-sidebar-accent/60 text-[13px] text-sidebar-foreground/70 hover:bg-sidebar-accent"
+          className="bg-sidebar-accent/60 text-ui text-sidebar-foreground/70 hover:bg-sidebar-accent"
         >
           <SearchIcon />
           <span className="flex-1 truncate">Search</span>
@@ -113,7 +116,7 @@ function ThemeToggle() {
         data-theme-toggle
         onClick={() => setTheme(dark ? "light" : "dark")}
         tooltip={dark ? "Light mode" : "Dark mode"}
-        className="text-[13px] text-sidebar-foreground/80"
+        className="text-ui text-sidebar-foreground/80"
       >
         {dark ? <SunIcon /> : <MoonIcon />}
         <span>{dark ? "Light mode" : "Dark mode"}</span>
@@ -158,14 +161,14 @@ function NavLink({
         tooltip={item.title}
         render={<Link to={item.to} />}
         className={cn(
-          "text-[13px] md:h-7",
+          "text-ui md:h-7",
           item.preview && "text-sidebar-foreground/70"
         )}
       >
         <item.icon />
         <span>{item.title}</span>
         {item.preview && (
-          <span className="ml-auto rounded border border-sidebar-border px-1 py-px text-[9px] font-medium tracking-wider text-sidebar-foreground/75 uppercase group-data-[collapsible=icon]:hidden">
+          <span className="ml-auto rounded-sm border border-sidebar-border px-1 text-2xs text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">
             preview
           </span>
         )}
@@ -173,7 +176,7 @@ function NavLink({
       {badge && badge.n > 0 && (
         <SidebarMenuBadge
           title={badge.title}
-          className={cn("font-mono text-[11px] tabular-nums", TONE[badge.tone])}
+          className={cn("top-1! text-2xs tabular-nums", TONE[badge.tone])}
         >
           {badge.n.toLocaleString()}
         </SidebarMenuBadge>
@@ -287,7 +290,7 @@ export function AppSidebar({ onOpenPalette }: { onOpenPalette: () => void }) {
           <SidebarGroup key={group.label} className="py-1">
             <SidebarGroupLabel
               title={group.hint}
-              className="gm-label h-6 text-[10px] group-data-[collapsible=icon]:-mt-6"
+              className="h-6 gm-label group-data-[collapsible=icon]:-mt-6"
             >
               {group.label}
             </SidebarGroupLabel>

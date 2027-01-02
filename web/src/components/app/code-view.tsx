@@ -24,9 +24,9 @@ function tokenize(line: string): Tok[] {
     const s = m[0]
     let c: string | undefined
     if (s.startsWith("//") || s.startsWith("#"))
-      c = "text-muted-foreground/80 italic"
-    else if (/^["'`]/.test(s)) c = "text-success/80"
-    else if (/^\d/.test(s)) c = "text-warning/80"
+      c = "text-muted-foreground italic"
+    else if (/^["'`]/.test(s)) c = "text-success"
+    else if (/^\d/.test(s)) c = "text-warning"
     else if (KEYWORDS.has(s)) c = "text-foreground font-medium"
     else if (/^[A-Z]/.test(s)) c = "text-foreground"
     else if (line[m.index + s.length] === "(") c = "text-foreground/95"
@@ -113,7 +113,7 @@ export function CodeView({
               >
                 <span
                   className={cn(
-                    "sticky left-0 shrink-0 border-r bg-card pr-3 pl-4 text-right text-muted-foreground/60 select-none",
+                    "sticky left-0 shrink-0 border-r bg-card pr-3 pl-4 text-right text-muted-foreground select-none",
                     hl && "bg-muted text-foreground"
                   )}
                   style={{ width: `${gutter}ch`, boxSizing: "content-box" }}

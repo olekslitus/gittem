@@ -77,7 +77,7 @@ function AttentionCard({
       <div
         className={cn(
           "text-2xl font-semibold tracking-tight tabular-nums",
-          value === null ? "text-muted-foreground/50" : TONE[tone]
+          value === null ? "text-muted-foreground" : TONE[tone]
         )}
       >
         {value ?? "—"}

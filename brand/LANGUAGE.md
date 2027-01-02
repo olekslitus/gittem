@@ -1,109 +1,114 @@
 # gittem design language
 
-gittem looks the way its wordmark is built: **square pixels on a grid, in black and white, on paper**. Everything below follows from the Jersey 25 wordmark and the pixel-drawn branch icon. The landing page (`site/index.html`) is the reference implementation; the web GUI follows it with the differences in section 10.
+Clear: black, white and grey, one typeface, thin lines, rounded corners. The interface is quiet so that the work in it stands out. The app (`web/`) is the reference; its tokens are in [`web/src/index.css`](../web/src/index.css), and [DESIGN.md](../DESIGN.md) lists them with the components.
+
+gittem.com still has the earlier look, square and with a pixel typeface, until it moves to this one.
 
 ## 1. Principles
 
-1. **Built from squares.** Corners are square, edges are hard, icons are drawn pixel by pixel. Nothing is rounded, blurred or glossy.
-2. **Black, white, grey.** No accent colour. Emphasis comes from contrast, size and the pixel typeface, not from hue.
-3. **Paper, not glass.** The page sits on a faint grain, like printed stock. Surfaces on top of it are flat.
-4. **Few words, real numbers.** Short lines. Claims carry a measured number or are left out.
+1. **Quiet by default.** The frame, the sidebar and the lines recede. Text, and the one thing that is selected, carry the contrast.
+2. **The same thing looks the same everywhere.** One card, one row, one badge, one empty state, one way to wait. If a page needs something else, the component changes, not the page.
+3. **It answers at once.** Every press shows a change within 100 ms. Waiting is shown in the place that waits, and only once it lasts.
+4. **Few words, real numbers.** Short lines. Explanations live in the docs, one link away.
+5. **Everything works from the keyboard,** and the key is printed where it helps.
 
-## 2. Grid
+## 2. Colour
 
-- Base unit **4 px**. Spacing, padding and sizes are multiples of 4; layout gaps are multiples of 8 (8, 16, 24, 32, 48, 64, 96).
-- Content width 1080 px with 24 px gutters.
+Black, white and grey, a touch warm. There is no accent colour: emphasis comes from contrast, weight and place. Hue means state and nothing else:
 
-## 3. Colour
+| Token | Means |
+|---|---|
+| `destructive` | It failed, or it destroys something |
+| `warning` | It needs a look |
+| `success` | It passed, or it is running well |
+| `merged` | A merged pull request |
+| `--lang-*` | A programming language, at low chroma |
 
-Monochrome tokens. Light is ink on paper; dark is paper ink on black.
+- Text has a contrast of at least 4.5 to 1 in both themes, `muted-foreground` included. Don't make text fainter with an opacity.
+- A state's tint is its colour at 10%, and 15% on hover. More than that, and its text no longer reaches the contrast.
+- No literal colours and no palette classes such as `text-red-600`: a token, or a new token. `gm check` refuses the rest.
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--canvas` | `#ececec` | `#111111` | Page background, under the grain |
-| `--surface` | `#f7f7f7` | `#1a1a1a` | Cards, panels, diagram |
-| `--surface-2` | `#e2e2e2` | `#242424` | Inline code, nested tiles |
-| `--line` | `#c6c6c6` | `#353535` | 1 px borders and rules |
-| `--ink` | `#0a0a0a` | `#fafafa` | Text, primary fills, hard shadows |
-| `--ink-2` | `#3a3a3a` | `#c8c8c8` | Body copy |
-| `--muted` | `#6b6b6b` | `#8a8a8a` | Labels, captions |
-| `--term` | `#0a0a0a` | `#0a0a0a` | Terminal blocks, dark in both themes |
+## 3. Type
 
-Black `#0a0a0a` and white `#fafafa` are the brand colours from `brand/README.md`. Status colours (red, green, amber) exist only inside the product, for state.
+**Geist** for everything, **Geist Mono** for code, paths, branches in code and commands. Both are local files.
 
-## 4. Type
+| Class | Size | For |
+|---|---|---|
+| `gm-title` | 20 px, semibold | The page's title, once |
+| `text-sm` | 14 px | Card titles, form text, what you read |
+| `text-ui` | 13 px | Rows, buttons, tabs, the sidebar |
+| `text-xs` | 12 px | Details under a row, labels over a group (`gm-label`) |
+| `text-2xs` | 11 px | Badges, keys, counts |
 
-| Role | Face | Sizes | Rules |
-|---|---|---|---|
-| Display | **Jersey 25** | 25, 50, 75, 100 px | Headlines, section titles, big numbers. Use multiples of 25 px so the pixels land on whole device pixels. Five words or fewer. No negative tracking. |
-| Body | System sans (`-apple-system`, `Segoe UI`, `Inter`) | 15–20 px | Sentences, card text, sub-headlines. |
-| Label | System mono | 12 px, uppercase, `0.08em` tracking | Section labels, nav, metadata. Paired with a 8 px square bullet. |
-| Code | System mono | 13–14 px | Commands and identifiers. |
+Numbers on the page's strip are 24 px. There are no other sizes. Labels are in sentence case, never in capitals.
 
-The web font is `site/fonts/jersey25.woff2`, a Latin subset of `brand/fonts/Jersey25-Regular.ttf` (OFL 1.1).
+## 4. Shape
 
-## 5. Shape
+Corners get smaller from the outside in, so that a thing inside another follows its curve.
 
-- **Radius 0** everywhere.
-- **Borders** are 1 px `--line`. Emphasised outlines are 1 px `--ink`.
-- **Hard shadow** marks things you can press: `4px 4px 0 var(--ink)`, no blur. On hover it shrinks to 2 px as the element moves 2 px into it; on press it disappears. Only buttons get a shadow.
-- **Bullets** are 8 × 8 px filled squares.
+| | Radius |
+|---|---|
+| The panel a page sits in | 16 px |
+| Dialogs (`rounded-2xl`) | 18 px |
+| Cards and lists (`rounded-xl`) | 14 px |
+| Buttons, fields, tabs (`rounded-lg`) | 10 px, and 8 px for the small ones |
+| Rows in a menu (`rounded-md`), badges (`rounded-sm`) | 8 and 6 px |
+| Dots, avatars, switches | round |
 
-## 6. Texture
+- **Lines** are 1 px in `--border`. A card has a line, and a shadow you hardly see. What lies inside a card has neither: it gets a fill, or a line, not both.
+- **Height** has three steps: on the page (`shadow-card`), the panel (`shadow-panel`), and what opens over both (`shadow-pop`).
+- No box in a box. Inside a card, a line or a space separates.
 
-- The canvas carries a tiled SVG fractal-noise grain (`--grain`), alpha around 3% in light and 2% in dark. It should be visible up close and nearly invisible at reading distance.
-- Never put grain on surfaces, text blocks or images.
+## 5. Space
+
+Multiples of 4 px. 28 px between the parts of a page, 16 px inside a card, 12 px above and below a row. The app is a tool people look at all day: a row is one or two lines, and a page shows its work without scrolling first.
+
+## 6. Components
+
+| For | Use | Not |
+|---|---|---|
+| Something to press | `Button`: 32 px, `sm` 28 px, `xs` 24 px | Another height |
+| One main action of a page | `Button`, default | Two of them |
+| Rows | `List`, `ListRow`, `ListRowAction` | A bordered `ul` |
+| A page's numbers | `Stats` with `Stat` | Separate boxes |
+| A word about state | `Badge`, with `success`, `warning` or `destructive` when it is a state | Coloured text in a box |
+| Nothing there | `EmptyState`: an icon, what is missing, what to do | A line of grey text |
+| Waiting for data | `LoadingState`; `Spinner` in a button | A spinner that flashes |
+| It failed | `LoadError`, with Retry | An empty state |
+| Something to know or decide | `Alert`, with `warning`, `success` or `destructive` | A tinted box |
 
 ## 7. Icons
 
-- Drawn on a **16 × 16** pixel grid, one colour (`currentColor`), `shape-rendering="crispEdges"`.
-- Shown at whole multiples only: 16, 32 or 48 px.
-- Source grids live beside the SVGs in `brand/icons/*.txt` (`#` = filled), like `brand/icon-pixels.txt` for the app icon.
-
-| Icon | Meaning |
-|---|---|
-| `in-flight` | Branches merging: work in flight and conflicts |
-| `codebase` | Code brackets: code intelligence |
-| `machines` | Stacked machines: nodes and jobs |
-| `health` | Heart: codebase health |
-| `agents` | Robot: agents and MCP |
+Lucide, 16 px in rows and buttons, 12 px in badges, in the colour of the text beside them. An icon helps to find a thing again; where the word says it, leave the icon out.
 
 ## 8. Motion
 
-- Step, don't ease: animations use `steps()`, like a pixel display.
-- The one ambient animation is a blinking block cursor after the headline.
-- Everything stops under `prefers-reduced-motion: reduce`.
+- 120 ms, ease-out, for colour and small moves. Dialogs and menus take 100 ms.
+- Nothing moves on its own, except what shows that something runs.
+- `prefers-reduced-motion` ends all of it, except spinners: they turn slowly, because a still one looks stuck.
 
-## 9. Components (landing page)
+## 9. Focus and keys
 
-| Component | Spec |
+- Focus is a 3 px ring in `--ring`, on everything you can reach with Tab. In a list it is drawn inside the row.
+- Hover lightens or darkens the fill. Press goes one step further. Neither moves what is around it.
+- Tab reaches every row of a list. Where people work through a list, as in the inbox, `j` and `k` move too. Escape closes what is on top and gives the focus back.
+
+## 10. The logo
+
+Two halves of work around one hub, with a gap that never closes: agents beside each other, and gittem in the middle. The files are listed in [README.md](README.md).
+
+The name is set in Open Runde Bold. Use it for the logo only; everything else is Geist.
+
+**The space grows as the logo shrinks, and in white.** Small gaps fill in, and light shapes look larger than dark ones, so one drawing can't look the same everywhere. This goes for the gaps in the mark, the space between the letters, and the space between the two. There are four sizes, each in black and in white:
+
+| Drawing | The mark is |
 |---|---|
-| Button, primary | `--ink` fill, `--surface` text, 1 px `--ink` border, hard `--muted` shadow |
-| Button, secondary | `--surface` fill, 1 px `--ink` border, hard `--ink` shadow |
-| Card | `--surface`, 1 px `--line`, no shadow, 24 px padding |
-| Stat | Jersey 25 number at 50 px, mono label under it |
-| Section title | Mono label with square bullet, then a Jersey 25 title at 50 px |
-| Terminal | `--term` background, light mono text, `$` prompt in grey, in both themes |
-| Diagram | Square boxes, 1 px lines, the gittem box outlined in `--ink` with its name in Jersey 25 |
+| `large` | 64 px and more |
+| `medium` | 28 to 63 px |
+| `small` | 18 to 27 px |
+| `tiny` | under 18 px |
 
-## 10. The web GUI
-
-The app in `web/` is a dense tool that people look at all day, so it follows the language where that costs no reading speed. Its tokens and rules live in `web/src/index.css`.
-
-**The same**
-
-- Radius 0, set once for everything, library components included. Dots, avatars, switches and scrollbars are square too.
-- The grain behind the panels, never on them.
-- Black, white and grey. Hue only for state (`success`, `warning`, `destructive`, `merged`) and, at low chroma, for programming languages.
-- Page titles in Jersey 25 at 25 px. Sidebar groups and section titles are labels: small mono capitals after a square (`gm-label`).
-- No literal colours and no palette classes such as `text-red-600`: a token, or a new token. `gm check` refuses the rest.
-
-**Different, on purpose**
-
-| | Landing page | GUI | Why |
-|---|---|---|---|
-| Body face | System sans | Geist, 14 px | Tables and code need even widths and tabular figures |
-| Icons | Pixel icons, 32 px and up | Lucide, 14 to 16 px | Dozens of distinct actions, at sizes where a 16-pixel drawing has no room |
-| Buttons | 4 px hard shadow | None | Rows hold many buttons; shadows would touch their neighbours |
-| Card titles | Jersey 25 | Geist, medium | They name what is in the card, often a file or a branch |
-| Motion | `steps()` | Short fades, none under reduced motion | Panels open many times an hour |
+- In the app, `<Mark size={…}>` and `<Logo size={…}>` pick the drawing by size and theme. Don't scale them with a class.
+- Use 16, 24 or 48 px where you can: the hub then falls on whole pixels.
+- One colour: `#161615` on light, `#fafaf9` on dark.
+- Leave a quarter of its height free around it. Don't turn it, outline it or put it in a circle.

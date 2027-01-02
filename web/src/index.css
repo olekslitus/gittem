@@ -4,13 +4,6 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-/* The wordmark's face, for page titles. Only at multiples of 25px, where its pixels are whole. */
-@font-face {
-  font-family: "Jersey 25";
-  src: url("/fonts/jersey25.woff2") format("woff2");
-  font-display: swap;
-}
-
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -18,7 +11,19 @@
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-pixel: "Jersey 25", var(--font-mono);
+
+  /* Five text sizes: 11 (2xs), 12 (xs), 13 (ui), 14 (sm), and 20 for the page title. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  /* Three heights: what lies on the page, the panel it lies in, and what opens over both. */
+  --shadow-card: var(--card-shadow);
+  --shadow-panel: var(--panel-shadow);
+  --shadow-pop: var(--pop-shadow);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -26,6 +31,8 @@
   --color-term-error: var(--term-error);
   --color-term-warning: var(--term-warning);
   --color-frame: var(--frame);
+  --color-term-foreground: var(--term-foreground);
+  --color-term-muted: var(--term-muted);
   --color-term: var(--term);
   --color-term-border: var(--term-border);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -70,50 +77,50 @@
 
 :root {
   /* window frame (behind sidebar and panels) */
-  --frame: oklch(0.955 0 0);
-  --panel-shadow:
-    0 1px 2px oklch(0 0 0 / 5%), 0 4px 16px -6px oklch(0 0 0 / 6%);
+  --frame: oklch(0.967 0.001 90);
+  --panel-shadow: 0 1px 2px oklch(0 0 0 / 4%);
   --background: oklch(1 0 0);
-  --foreground: oklch(0.165 0 0);
+  --foreground: oklch(0.19 0.002 90);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.165 0 0);
+  --card-foreground: oklch(0.19 0.002 90);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.165 0 0);
-  --primary: oklch(0.175 0 0);
+  --popover-foreground: oklch(0.19 0.002 90);
+  --primary: oklch(0.2 0.002 90);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.962 0 0);
+  --secondary: oklch(0.955 0.001 90);
   --secondary-foreground: oklch(0.2 0 0);
-  --muted: oklch(0.965 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.955 0 0);
+  --muted: oklch(0.962 0.001 90);
+  --muted-foreground: oklch(0.495 0.003 90);
+  --accent: oklch(0.955 0.001 90);
   --accent-foreground: oklch(0.2 0 0);
-  --destructive: oklch(0.56 0.16 27);
-  --success: oklch(0.52 0.11 155);
-  --warning: oklch(0.55 0.11 65);
+  --destructive: oklch(0.515 0.17 27);
+  --success: oklch(0.487 0.11 155);
+  --warning: oklch(0.507 0.11 65);
   --info: oklch(0.42 0 0);
   /* a merged pull request */
   --merged: oklch(0.52 0.15 300);
-  --border: oklch(0 0 0 / 8.5%);
-  --input: oklch(0 0 0 / 12%);
+  --border: oklch(0 0 0 / 8%);
+  --input: oklch(0 0 0 / 13%);
   --ring: oklch(0 0 0 / 28%);
   --chart-1: oklch(0.2 0 0);
   --chart-2: oklch(0.38 0 0);
   --chart-3: oklch(0.5 0 0);
   --chart-4: oklch(0.62 0 0);
   --chart-5: oklch(0.74 0 0);
-  /* square corners: brand/LANGUAGE.md, and the rule at the end of this file */
-  --radius: 0rem;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 -.03'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Corners get smaller from the outside in: panel, card, control, row (brand/LANGUAGE.md, "Shape"). */
+  --radius: 0.625rem;
   --sidebar: var(--frame);
-  --sidebar-foreground: oklch(0.3 0 0);
+  --sidebar-foreground: oklch(0.3 0.003 90);
   --sidebar-primary: oklch(0.175 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0 0 0 / 5.5%);
+  --sidebar-accent: oklch(0 0 0 / 5%);
   --sidebar-accent-foreground: oklch(0.14 0 0);
   --sidebar-border: oklch(0 0 0 / 8%);
   --sidebar-ring: oklch(0 0 0 / 28%);
   /* terminal surfaces (job output, logs) */
   --term: oklch(0.17 0 0);
+  --term-foreground: oklch(0.92 0.002 90);
+  --term-muted: oklch(0.66 0.003 90);
   --term-border: oklch(0 0 0 / 10%);
   /* text on them, which are dark in both themes */
   --term-error: oklch(0.78 0.11 15);
@@ -134,41 +141,43 @@
   --lang-c: oklch(0.64 0.02 240);
   --lang-toml: oklch(0.66 0.02 300);
   --lang-markdown: oklch(0.66 0 0);
+  --card-shadow: 0 1px 2px oklch(0 0 0 / 3%);
+  --pop-shadow:
+    0 2px 6px oklch(0 0 0 / 6%), 0 12px 32px -8px oklch(0 0 0 / 18%);
 }
 
 .dark {
-  --frame: oklch(0.145 0 0);
-  --panel-shadow: 0 1px 2px oklch(0 0 0 / 30%);
-  --background: oklch(0.185 0 0);
-  --foreground: oklch(0.955 0 0);
-  --card: oklch(0.2 0 0);
-  --card-foreground: oklch(0.955 0 0);
-  --popover: oklch(0.215 0 0);
-  --popover-foreground: oklch(0.955 0 0);
-  --primary: oklch(0.965 0 0);
+  --frame: oklch(0.155 0.002 90);
+  --panel-shadow: 0 0 0 0 transparent;
+  --background: oklch(0.19 0.002 90);
+  --foreground: oklch(0.95 0.002 90);
+  --card: oklch(0.208 0.002 90);
+  --card-foreground: oklch(0.95 0.002 90);
+  --popover: oklch(0.235 0.002 90);
+  --popover-foreground: oklch(0.95 0.002 90);
+  --primary: oklch(0.955 0.002 90);
   --primary-foreground: oklch(0.165 0 0);
-  --secondary: oklch(0.25 0 0);
+  --secondary: oklch(0.265 0.002 90);
   --secondary-foreground: oklch(0.955 0 0);
-  --muted: oklch(0.235 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.255 0 0);
+  --muted: oklch(0.245 0.002 90);
+  --muted-foreground: oklch(0.73 0.003 90);
+  --accent: oklch(0.265 0.002 90);
   --accent-foreground: oklch(0.965 0 0);
-  --destructive: oklch(0.68 0.15 22);
+  --destructive: oklch(0.71 0.145 22);
   --success: oklch(0.74 0.12 155);
   --warning: oklch(0.8 0.11 78);
   --info: oklch(0.82 0 0);
   --merged: oklch(0.74 0.12 300);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 13%);
   --ring: oklch(1 0 0 / 35%);
   --chart-1: oklch(0.94 0 0);
   --chart-2: oklch(0.8 0 0);
   --chart-3: oklch(0.68 0 0);
   --chart-4: oklch(0.56 0 0);
   --chart-5: oklch(0.45 0 0);
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 -.02'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
   --sidebar: var(--frame);
-  --sidebar-foreground: oklch(0.78 0 0);
+  --sidebar-foreground: oklch(0.82 0.003 90);
   --sidebar-primary: oklch(0.965 0 0);
   --sidebar-primary-foreground: oklch(0.165 0 0);
   --sidebar-accent: oklch(1 0 0 / 7%);
@@ -177,6 +186,9 @@
   --sidebar-ring: oklch(1 0 0 / 35%);
   --term: oklch(0.135 0 0);
   --term-border: oklch(1 0 0 / 8%);
+  --card-shadow: 0 0 0 0 transparent;
+  --pop-shadow:
+    0 2px 6px oklch(0 0 0 / 30%), 0 16px 40px -8px oklch(0 0 0 / 60%);
 }
 
 @layer base {
@@ -185,7 +197,6 @@
   }
   body {
     @apply bg-frame text-foreground;
-    background-image: var(--grain);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -232,6 +243,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: currentColor;
   animation: gm-pulse-ring 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
 }
@@ -247,10 +259,14 @@
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .animate-pulse {
+    animation: none !important;
+  }
   .animate-spin {
-    animation-duration: 3s;
+    animation-duration: 3s !important;
   }
 }
 
@@ -272,6 +288,7 @@
 .gm-scroll::-webkit-scrollbar-thumb {
   background: color-mix(in oklch, var(--foreground) 14%, transparent);
   border: 3px solid transparent;
+  border-radius: 999px;
   background-clip: content-box;
 }
 .gm-scroll::-webkit-scrollbar-track {
@@ -287,6 +304,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
+  border-radius: 1rem;
   background: var(--background);
   box-shadow: var(--panel-shadow);
 }
@@ -383,29 +401,24 @@ html.desktop :is(button, [role="button"]):disabled {
   }
 }
 
-/* A label: small mono capitals after a square (brand/LANGUAGE.md, "Type"). */
+/* A label over a group: small and quiet, in the same face as the rest. */
 @utility gm-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  line-height: 1.25rem;
+  font-weight: 500;
   color: var(--muted-foreground);
-  &::before {
-    content: "";
-    flex: none;
-    width: 6px;
-    height: 6px;
-    background: currentColor;
-  }
 }
 
-/* Built from squares: nothing is rounded, whatever a component or library asks for. */
-*,
-*::before,
-*::after {
-  border-radius: 0 !important;
+/* A page's title. */
+@utility gm-title {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* What only shows after a moment, so a quick answer doesn't flash a spinner first. */
+@utility gm-late {
+  opacity: 0;
+  animation: gm-appear 0s 200ms forwards;
 }
