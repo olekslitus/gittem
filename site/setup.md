@@ -32,7 +32,7 @@ gm up --no-install
 
 It starts a hub in the background on `http://127.0.0.1:7420` (or uses the one running), adds this repository to it, writes `gittem.toml` if missing, records the project's type checker, linter, formatter and test runner there, and adds a `gittem` entry to `.mcp.json`. It never writes the token into the repository. `--no-install` reports missing tools instead of installing them.
 
-Read its output. If it lists missing tools, tell the person, and leave it to them to run `gm up` without `--no-install`. That installs the tools with the project's own commands, such as `uv sync` or `pnpm install`. In a repository with `[secrets]` in `gittem.toml`, it also syncs the secrets to this machine and offers to change agents' settings to protect them.
+Read its output. If it lists missing tools, tell the person, and leave it to them to run `gm up` without `--no-install`. That installs missing tools the project already declares, with its own commands, such as `uv sync` or `pnpm install`. In a repository with `[secrets]` in `gittem.toml`, it also syncs the secrets to this machine and offers to change agents' settings to protect them.
 
 ## 4. Connect yourself
 
@@ -61,7 +61,7 @@ gm test --affected --plan    # the tests the current change reaches (none on a c
 gm tool list_projects        # this repository is listed
 ```
 
-`gm test --affected --plan` names the branch it compared with and why. On a checkout with no work of its own, the only changed files it counts are the ones step 3 wrote (`gittem.toml`, `.mcp.json`). If it counts hundreds, it picked the wrong default branch: set `default = "<branch>"` under `[branches]` in `gittem.toml` and run it again.
+`gm test --affected --plan` names the branch it compared with and why. On a checkout with no work of its own, expect only the files setup wrote: `gittem.toml`, `.mcp.json` and any hook settings for the project. If it counts hundreds, it picked the wrong default branch: set `default = "<branch>"` under `[branches]` in `gittem.toml` and run it again.
 
 ## 6. See what it gives this repository
 
