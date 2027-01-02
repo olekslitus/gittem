@@ -188,6 +188,9 @@ class Connection {
     const child = this.#start("hub", args, env);
     try {
       const found = await hub.waitForHub(this.hubUrl, child, this.patience.start);
+      // Right after the start its command can still be that of what launches it.
+      child.noted = hub.note(child.pid);
+      this.#note();
       this.configure({ repo: folder });
       return found;
     } catch (e) {
@@ -251,12 +254,19 @@ class Connection {
   /**
    * Shows the hub that answers within moments, if one does. It may be another than before. It shows
    * the answer it got: looking again through `#connect` could find the port free, and start a hub.
+   * `ran`: the hub of ours that ended. One that goes on for it is ours too.
    */
-  async #back() {
+  async #back(ran = null) {
     const end = Date.now() + this.patience.replaced;
     while (Date.now() < end && !this.#closed) {
       const found = await hub.probe(this.hubUrl, hub.readToken());
       if (found.status === "up") {
+        const next = ran && hub.isSuccessor(ran.noted, found.info.pid) && new hub.Adopted(hub.note(found.info.pid), "hub");
+        if (this.#closed) {
+          if (next) next.signal("SIGTERM"); // quit while one went on as the other
+          return true;
+        }
+        if (next) this.#own("hub", next);
         // Our own hub gets its node back. One that can't be replaced is no reason to hide the hub.
         if (this.own.hub && found.info.pid === this.own.hub.pid) await this.#ensureNode(found).catch((e) => console.warn(e));
         this.#showHub(found);
@@ -269,7 +279,7 @@ class Connection {
 
   /** The hub this app ran is gone. `gm hub install` replaces it with another one within moments. */
   async #hubEnded(ran, { code, signal }) {
-    if (await this.#back()) return;
+    if (await this.#back(ran)) return;
     // As launchd does for an installed hub: again after a crash, not after a clean stop, and not
     // when it ends right away.
     const told = ran instanceof hub.Child;
@@ -288,7 +298,11 @@ class Connection {
   async #settle(found) {
     const left = readJson(this.runningFile);
     const [h, node] = ["hub", "node"].map((what) => hub.isSame(left[what], what) && new hub.Adopted(left[what], what));
-    if (h && !left.stopping && found.info?.pid === h.pid) {
+    const next = !h && !left.stopping && found.info && hub.isSuccessor(left.hub, found.info.pid);
+    if (next) {
+      this.#own("hub", new hub.Adopted(hub.note(found.info.pid), "hub"));
+      if (node) this.#own("node", node);
+    } else if (h && !left.stopping && found.info?.pid === h.pid) {
       this.#own("hub", h);
       if (node) this.#own("node", node);
     } else if (h && !left.stopping && found.status === "silent") {

@@ -127,6 +127,36 @@ test("a hub that somebody else started is used and never stopped", async (t) => 
   assert.ok(alive(pid));
 });
 
+test("the app's hub stays the app's when it goes on as another process", async (t) => {
+  const m = await machine(t);
+  const c = m.app({ patience: { replaced: 10_000 } });
+  await c.connect({ repo: m.repo });
+  const first = c.own.hub.pid;
+  const { node } = c.own;
+  // Twice: the second time it is one that the app didn't start itself.
+  for (let i = 0; i < 2; i++) {
+    const { pid } = c.own.hub;
+    process.kill(pid, "SIGHUP");
+    await until("the next hub is the app's", () => c.own.hub && c.own.hub.pid !== pid && c.state.info?.pid === c.own.hub.pid);
+  }
+  assert.notEqual(c.own.hub.pid, first);
+  assert.equal(c.own.node, node);
+
+  // Also when it happened while the app wasn't there.
+  const noted = fs.readFileSync(path.join(c.dir, "running.json"));
+  const last = c.own.hub.pid;
+  c.own = { hub: null, node: null }; // as after a crash
+  process.kill(last, "SIGHUP");
+  await until("yet another", async () => ![undefined, last].includes((await probe(m.url, readToken())).info?.pid));
+  const again = m.app();
+  fs.writeFileSync(path.join(again.dir, "running.json"), noted);
+  await again.connect();
+  const { hub } = again.own;
+  assert.equal(hub.pid, again.state.info.pid);
+  again.close();
+  await until("it ends with the app", () => !alive(hub.pid));
+});
+
 test("a note with somebody else's process id makes nobody's hub the app's", async (t) => {
   const m = await machine(t);
   const pid = await m.otherHub();

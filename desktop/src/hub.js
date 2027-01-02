@@ -119,22 +119,35 @@ function startedAt(pid) {
   }
 }
 
-/** Whether process `pid` is a `gm <what>`. */
-function isGm(pid, what) {
-  if (!pid) return false;
+/** The program and arguments of process `pid`, or "". */
+function commandOf(pid) {
+  if (!pid) return "";
   try {
     const command =
       process.platform === "linux"
         ? fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ")
-        : execFileSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
-    return new RegExp(`(^|/)(gm|gittem) ${what}( |$)`, "m").test(command.trim());
+        : execFileSync("/bin/ps", ["-ww", "-o", "command=", "-p", String(pid)], { encoding: "utf8" });
+    return command.trim();
   } catch {
-    return false;
+    return "";
   }
 }
 
+/** Whether process `pid` is a `gm <what>`. */
+const isGm = (pid, what) => new RegExp(`(^|/)(gm|gittem) ${what}( |$)`, "m").test(commandOf(pid));
+
+/** What names one process for good, and the command it runs: see `isSame` and `isSuccessor`. */
+const note = (pid) => ({ pid, started: startedAt(pid), command: commandOf(pid) });
+
 /** Whether the process noted as `{ pid, started }` still runs, and is a `gm <what>`. */
 const isSame = (noted, what) => !!noted?.started && startedAt(noted.pid) === noted.started && isGm(noted.pid, what);
+
+/**
+ * Whether process `pid` goes on for the one noted. On macOS a hub that starts anew (`gm hub
+ * restart`, or after taking too much memory) is a new process with the same command. That names the
+ * gm inside the app, the port and the repository, so nobody else's hub has it.
+ */
+const isSuccessor = (noted, pid) => !!noted?.command && noted.pid !== pid && commandOf(pid) === noted.command;
 
 /** A gm process this app runs: one it started, with its output in a log file. */
 class Child {
@@ -152,7 +165,7 @@ class Child {
     this.proc = spawn(gm, args, { stdio: ["ignore", fd, fd], env });
     fs.closeSync(fd);
     this.pid = this.proc.pid;
-    this.noted = { pid: this.pid, started: startedAt(this.pid) };
+    this.noted = note(this.pid);
     /** Set once it has ended: `{ code, signal, error }`. */
     this.ended = null;
     this.exit = new Promise((resolve) => {
@@ -241,7 +254,9 @@ module.exports = {
   dataDir,
   isGm,
   isSame,
+  isSuccessor,
   knownProject,
+  note,
   probe,
   probePatiently,
   readToken,

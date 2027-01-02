@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // A stand-in for gm in the tests: `gm hub` answers as the real one does for the routes the app
 // uses, and `gm node` only runs. FAKE_GM=fail makes it end at once, FAKE_GM=slow takes a while to end.
-// After SIGUSR2 its next answer is its last, as of a hub that is ending.
+// After SIGUSR2 its next answer is its last, as of a hub that is ending. After SIGHUP it goes on as
+// another process with the same command, as `gm hub restart` makes it do on macOS.
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -37,6 +38,12 @@ if (args[0] === "node") {
     if (p.id === "refused") return say(400, { error: "your home folder can't be a project" });
     projects.push(p);
     say(201, p);
+  });
+  process.on("SIGHUP", () => {
+    server.close();
+    server.closeAllConnections();
+    const next = require("node:child_process").spawn(process.argv[1], args, { detached: true, stdio: "ignore" });
+    next.on("spawn", () => process.exit(0));
   });
   const [host, port] = option("--listen").split(":");
   server.on("error", (e) => {
