@@ -1,19 +1,25 @@
 # gittem brand
 
-The brand is the **wordmark** alone: "gittem" set in **Jersey 25**, a blocky, pixel-grid display face, in black or white. There's no separate logo.
+The logo is a mark, two halves around one hub, with the name "gittem" beside it in letters drawn to go with it.
 
 | File | Use |
 |---|---|
-| `wordmark.svg` | Wordmark as outlines in `currentColor`; inline it so it follows the theme |
-| `wordmark-black.svg`, `wordmark-white.svg` | Fixed colours for light and dark backgrounds |
-| `favicon.svg`, `icon.svg` | The app icon for places that need a square (browser tab, macOS icon): a pixel-drawn git branch on a black tile, matching the pixel grid of the type |
-| `glyph.svg` | The branch alone in `currentColor` (menu-bar tray icon) |
-| `icon-pixels.txt` | The icon's pixel grid, which the SVGs are generated from |
-| `icons/*.svg` | Pixel icons on the same 16 × 16 grid, one per feature group; each is generated from the `.txt` grid beside it |
-| `fonts/Jersey25-Regular.ttf` | The typeface, by The Soft Type Project, under the SIL Open Font License 1.1 (`fonts/OFL.txt`) |
+| `logo-black.svg`, `logo-white.svg` | The mark and the name, from 64 px high, for light and dark backgrounds |
+| `logo-small-black.svg`, `logo-small-white.svg` | The same for 20 to 32 px, as in a header: more space in it |
+| `mark/large-*.svg` | The mark alone, from 64 px |
+| `mark/medium-*.svg` | 28 to 63 px |
+| `mark/small-*.svg` | 18 to 27 px |
+| `mark/tiny-*.svg` | Under 18 px |
+| `favicon.svg` | The tiny mark, black or white after the browser's theme |
+| `icon.svg` | The app icon: macOS, Linux launchers, windows |
+| `icon-small.svg` | The app icon for 16 to 32 px |
+| `glyph.svg` | The macOS menu bar icon, in `currentColor` |
+| `icons/*.svg`, `fonts/Jersey25-Regular.ttf` | The pixel icons and the typeface of the earlier look, which gittem.com still uses |
 
-The SVGs are outlines, so they render the same everywhere without loading the font. Regenerate them from the TTF with fontTools if the wordmark ever changes.
+Black and white are different drawings, and so are the sizes: see "The logo" in [LANGUAGE.md](LANGUAGE.md). Colours: black `#161615`, white `#fafaf9`, and greys. No accent colour.
 
-Colours: black `#0a0a0a`, white `#fafafa`, and greys. No accent colour.
+Everything is an outline, so it looks the same everywhere without loading a font.
 
-The full design language (grid, colour tokens, type, shape, texture, icons, motion) is in [LANGUAGE.md](LANGUAGE.md).
+After a change to `icon.svg`, `icon-small.svg` or `glyph.svg`, run `pnpm icons` in `desktop/` and commit the PNGs it writes. The web app keeps its own copies: `web/public/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, and the outlines in `web/src/components/app/logo-paths.ts`.
+
+The design language (colour, type, shape, components, motion) is in [LANGUAGE.md](LANGUAGE.md).

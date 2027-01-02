@@ -4,7 +4,7 @@ import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react"
 import { useHub } from "@/api/store"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { WordmarkSvg } from "./logo"
+import { Logo } from "./logo"
 import { Pressable } from "@/components/ui/pressable"
 
 export function TokenScreen() {
@@ -29,7 +29,7 @@ export function TokenScreen() {
         }}
       >
         <div className="flex flex-col gap-4">
-          <WordmarkSvg className="h-7" />
+          <Logo size={28} />
           <div>
             <h1 className="text-lg font-semibold">
               Connect to your gittem hub
