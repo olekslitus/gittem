@@ -34,6 +34,26 @@ impl Spare {
     }
 }
 
+/// The ready copy on a disk image in a repository's state folder: the image, and where it's mounted
+/// (or was, before a restart). None when a worktree took it, whose files they are then: git's
+/// record of the copy is gone or names another folder, or its volume is somewhere else.
+pub(super) fn on_image(state: &Path) -> Option<(PathBuf, PathBuf)> {
+    let dir = state.join("template/spare");
+    let s = read_json::<Spare>(&dir.join("spare.json"))?;
+    let (image, mount) = (PathBuf::from(s.image?), PathBuf::from(s.mount?));
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let record = std::fs::read_to_string(dir.join("admin/gitdir")).ok()?;
+    let recorded = Path::new(record.trim()).parent().is_some_and(|at| real(at) == real(&mount));
+    let there = image::mounted_at(&image).ok()?.is_none_or(|at| real(&at) == real(&mount));
+    (there && recorded).then_some((image, mount))
+}
+
+/// Whether the ready copy is being made now: its record comes last.
+pub(super) fn being_made(state: &Path) -> bool {
+    let file = state.join("template/spare.lock");
+    file.is_file() && lock(&file, true, false).is_none()
+}
+
 /// Prefix of the ready copy's mount point, in the folder new worktrees go to.
 const SPARE_MOUNT: &str = ".gm-spare-";
 

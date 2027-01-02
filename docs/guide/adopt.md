@@ -98,4 +98,4 @@ Tell agents to report what was wrong or got in the way, with the `feedback` tool
 
 ## Take it out again
 
-`gm down` in the repository removes gittem from it: the hub forgets the project, and gittem's entries leave `.mcp.json` and the agent settings. It lists what is left, with the command that removes each. Remove a plugin with `/plugin`, and the login service with `gm hub uninstall`. Your branches, worktrees and pull requests are as they were.
+`gm down` in the repository removes gittem from it: the hub forgets the project, and gittem's entries leave `.mcp.json` and the agent settings. It lists what is left, with the command that removes each. Remove a plugin with `/plugin`, and the login service with `gm hub uninstall`. Your branches, worktrees and pull requests are as they were. Before you delete `~/.gittem` as well, read [what is in it](install.md#remove): it can hold the files of worktrees.
