@@ -59,7 +59,7 @@ pnpm smoke -- dist/linux-unpacked/gittem-desktop # the same on Linux
 
 `pnpm smoke` uses a data folder, a repository and a port of its own, so it leaves your hub alone; it opens windows for about a minute. All icons come from `brand/icon.svg` and `brand/glyph.svg` (the menu bar): change those, run `pnpm icons` and commit the pictures it writes.
 
-A macOS app built this way is signed by nobody, and its file name says `UNSIGNED`. It runs on the Mac that built it; elsewhere macOS refuses to open it. Only the release workflow [signs it](#sign-the-macos-app).
+A macOS app built this way is signed by nobody, and its file name says `UNSIGNED`. It never uses a signing identity from your keychain. It runs on the Mac that built it; one that downloaded it warns, and may refuse to open it. Only the release workflow [signs it](#sign-the-macos-app).
 
 ### Other repositories
 

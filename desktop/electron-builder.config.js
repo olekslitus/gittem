@@ -3,7 +3,7 @@
 //
 //   GITTEM_DIST_GM     the gm to bundle, built for that architecture
 //   GITTEM_DIST_NAME   how the files are called, without the extension
-//   GITTEM_DIST_SIGN   "1" signs and notarizes the macOS app (see CONTRIBUTING.md#sign-the-macos-app)
+//   GITTEM_DIST_SIGN   "1" signs and notarizes the macOS app, which only the release workflow does
 
 const sign = process.env.GITTEM_DIST_SIGN === "1";
 
@@ -39,8 +39,10 @@ module.exports = {
     category: "public.app-category.developer-tools",
     icon,
     target: ["dmg"],
-    // "-": signed by nobody (ad hoc). Apple silicon runs no program without a signature.
-    ...(sign ? {} : { identity: "-" }),
+    // Without `sign`, null: electron-builder then never looks for an identity. Any other value, "-"
+    // too, is searched for in the names in the keychain. scripts/dist.js signs such an app ad hoc.
+    ...(sign ? { type: "distribution" } : { identity: null }),
+    forceCodeSigning: sign,
     notarize: sign,
     hardenedRuntime: sign,
     gatekeeperAssess: false,
@@ -64,7 +66,8 @@ module.exports = {
     icon: "build/icons",
     category: "Development",
     synopsis: "Agentic Codebase",
-    maintainer: "gittem contributors <https://github.com/olekslitus/gittem/issues>",
+    // Debian wants an address here. This one reaches nobody: the homepage says where to write.
+    maintainer: "gittem contributors <noreply@gittem.com>",
     vendor: "gittem",
     // The .desktop file, its window class and package.json's desktopName agree, so that a desktop
     // shows the window under the app's icon.
@@ -73,7 +76,8 @@ module.exports = {
     target: ["AppImage", "deb"],
   },
   deb: {
-    // electron-builder's own list, and git, which gm runs.
+    // electron-builder's own list, two libraries it leaves out that Electron is linked with, and
+    // git, which gm runs.
     depends: [
       "libgtk-3-0",
       "libnotify4",
@@ -84,6 +88,8 @@ module.exports = {
       "libatspi2.0-0",
       "libuuid1",
       "libsecret-1-0",
+      "libgbm1",
+      "libasound2t64 | libasound2",
       "git",
     ],
     recommends: ["libayatana-appindicator3-1 | libappindicator3-1"],

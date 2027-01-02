@@ -68,12 +68,12 @@ A window of its own for the GUI, with `gm` inside. Releases after 0.2.0 have ins
 | System | File | Install |
 |---|---|---|
 | macOS 13 or later | `gittem-desktop-<version>-macos-<arm64 or x86_64>.dmg` | Open it and drag gittem to Applications |
-| Debian, Ubuntu 22.04 or later | `gittem-desktop-<version>-linux-<arm64 or x86_64>.deb` | `sudo apt install ./gittem-desktop-*.deb` |
+| Debian 12, Ubuntu 22.04 or later | `gittem-desktop-<version>-linux-<arm64 or x86_64>.deb` | `sudo apt install ./gittem-desktop-*.deb` |
 | Other Linux desktops | `gittem-desktop-<version>-linux-<arm64 or x86_64>.AppImage` | `chmod +x` it and open it |
 
 Each file has its SHA-256 beside it and in `SHA256SUMS`. To check where one was built: `gh attestation verify <file> --repo olekslitus/gittem`.
 
-On Ubuntu take the `.deb`. Since 24.04, Ubuntu gives Chromium's sandbox only to programs that were installed with permission for it, which the `.deb` has; an AppImage there runs without the sandbox around the page it shows.
+On Ubuntu take the `.deb`. Chromium puts a sandbox around the page that the app shows, and since 24.04 Ubuntu allows that only to programs with permission for it, which the `.deb` brings. An AppImage on a system that doesn't allow it runs without the sandbox.
 
 To build it from a clone, see [CONTRIBUTING.md](../../CONTRIBUTING.md#desktop-app).
 
