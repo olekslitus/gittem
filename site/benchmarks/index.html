@@ -566,7 +566,7 @@
       <h3>Why CI failed</h3>
       <p><code>ci_failure</code> reads a failed run and returns the failing step's error, against reading the job's log. On the three newest failed runs of 11 public repositories (25 runs with a log that weren't used while building it), an answer was a median of 19 lines and at most 110; the logs were a median of 858 lines. In characters, the answers were 156 times smaller. A run takes about 2 s to read, then is kept for an hour. There is no script for this measurement in the repository yet. 4 of the 33 runs had no log to read.</p>
       <h3>Knowing when CI is done</h3>
-      <p>An agent that polls spends a turn on every check: <code>gh run watch</code> asks every 3 seconds. <code>gm wait</code> sleeps until the hub sees the event and returns then. The hub itself asks GitHub every 30 seconds while something waits, so news from GitHub can be about that late.</p>
+      <p><code>gh run watch</code> asks GitHub every 3 seconds. <code>gm wait</code> sleeps until the hub sees the event and returns then. The hub itself asks GitHub every 30 seconds while something waits, so news from GitHub can be about that late.</p>
       <h3>Whether a pull request is ready, and whether a change broke a test</h3>
       <p>On 15 open pull requests of five public repositories, <code>ready</code>'s verdict agreed with GitHub's merge state wherever GitHub's answer doesn't depend on who asks: conflicts, drafts, required reviews and the one clean pull request. <code>failures</code> matched GitHub's CI on all five: on prometheus, whose <code>main</code> was red, it said the test had failed on the base already.</p>
       <div class="behind"><b>Where gittem is behind</b><ul>

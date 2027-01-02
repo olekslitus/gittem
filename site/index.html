@@ -143,7 +143,15 @@
       .asked { grid-template-columns: 1fr; }
       .ring { display: none; }
     }
-    @media (max-width: 360px) { h1 { font-size: 46px; } }
+    @media (max-width: 360px) {
+      .wrap { padding-left: 16px; padding-right: 16px; }
+      nav.wrap { padding-top: 12px; padding-bottom: 12px; }
+      nav div { gap: 10px; }
+      h1 { font-size: 46px; }
+      .hero { padding-top: 12px; }
+      .lede { margin-top: 16px; }
+      .try { margin-top: 20px; }
+    }
     @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
   </style>
 </head>
@@ -173,7 +181,7 @@
         <ol class="scenes">
           <li class="scene" data-scene="conflict" style="--x: 0.2589; --y: 0.4457; --w: 0.7036; --h: 0.1029">
             <div class="frame">
-              <div class="card"><p class="label">Conflicts</p><h2>Two agents edit the same line</h2><p>gittem tells each of them after its next edit, not at the merge.</p><p class="more"><a href="/docs/guide/conflicts/">How conflicts are found</a></p></div>
+              <div class="card"><p class="label">Conflicts</p><h2>Two agents edit the same line</h2><p>gittem's hooks tell each agent when it next edits that file, not at the merge.</p><p class="more"><a href="/docs/guide/conflicts/">How conflicts are found</a></p></div>
               <div class="window">
                 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
                 <div class="view">
@@ -207,7 +215,7 @@
           </li>
           <li class="scene" data-scene="ci" style="--x: 0.3089; --y: 0.6029; --w: 0.6286; --h: 0.2581">
             <div class="frame above">
-              <div class="card"><p class="label">Failed checks</p><h2>CI fails</h2><p>The agent gets the failing test and its error, not the whole log.</p><p class="more"><a href="/docs/guide/ci/">How it reads CI</a></p></div>
+              <div class="card"><p class="label">Failed checks</p><h2>CI fails</h2><p>From the GitHub Actions log, the agent gets the failing test and its error.</p><p class="more"><a href="/docs/guide/ci/">How it reads CI</a></p></div>
               <div class="window">
                 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · sample CI run</span></div>
                 <div class="view">
@@ -224,7 +232,7 @@
           </li>
           <li class="scene" data-scene="lost" style="--x: 0.3089; --y: 0.854; --w: 0.6393; --h: 0.04">
             <div class="frame above">
-              <div class="card"><p class="label">Lost work</p><h2>An agent wipes its own work</h2><p>gittem kept a copy first, so you can go back to it.</p><p class="more"><a href="/docs/guide/worktrees/#going-back">What is saved, and for how long</a></p></div>
+              <div class="card"><p class="label">Lost work</p><h2>An agent wipes its own work</h2><p>gittem's hooks saved a copy before <code>git reset --hard</code>, so you can go back to it.</p><p class="more"><a href="/docs/guide/worktrees/#going-back">What is saved, and for how long</a></p></div>
               <div class="window">
                 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
                 <div class="view">
@@ -241,7 +249,7 @@
           </li>
           <li class="scene" data-scene="notes" style="--x: 0.2589; --y: 0.7864; --w: 0.7036; --h: 0.1207">
             <div class="frame above">
-              <div class="card"><p class="label">Repeated mistakes</p><h2>Agents forget what you told them</h2><p>Leave a note on the code. The next agent that edits it is told.</p><p class="more"><a href="/docs/guide/notes/">How notes work</a></p></div>
+              <div class="card"><p class="label">Repeated mistakes</p><h2>Agents forget what you told them</h2><p>Leave a note on the code. gittem's hooks show it to the next agent that edits it.</p><p class="more"><a href="/docs/guide/notes/">How notes work</a></p></div>
               <div class="window">
                 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>gittem · example project</span></div>
                 <div class="view">
@@ -268,19 +276,19 @@
       <dl class="asked">
         <div><dt>How finished is it?</dt>
           <dd>It's an early proof of concept. Expect rough edges, and settings that change between versions. <a href="https://github.com/olekslitus/gittem/blob/main/docs/FEATURES.md">What works and what is planned</a>.</dd></div>
-        <div><dt>What does it change?</dt>
-          <dd>The installer checks the download's SHA-256 and puts <code>gm</code> in <code>~/.local/bin</code>. In your repository, gittem writes <code>gittem.toml</code>, adds an entry to <code>.mcp.json</code> and adds hooks to your agent's settings. Its own data is in <code>~/.gittem</code>.</dd></div>
+        <div id="how"><dt>What does it change?</dt>
+          <dd>The installer checks the download's SHA-256 and puts <code>gm</code> in <code>~/.local/bin</code>. In your repository, gittem writes <code>gittem.toml</code>, adds an entry to <code>.mcp.json</code> and adds hooks to your agent's settings. It also updates local copies of the main branches that are only behind and not checked out. Its own data is in <code>~/.gittem</code>.</dd></div>
         <div><dt>What goes where?</dt>
-          <dd>gittem needs no account or hosted service, and sends its makers nothing. It reads GitHub with your sign-in, fetches from your git remote, and looks up your packages by name on deps.dev, OSV, npm and PyPI.</dd>
+          <dd>gittem needs no account or hosted service, and sends its makers nothing. It reads GitHub with your sign-in, fetches from your git remote, and looks up your packages on deps.dev, OSV, npm and PyPI by name and version, which can include private names.</dd>
           <dd>What it tells your agent, code included, goes to that agent's model provider. Teammates and other machines get something only after you connect them. <a href="https://github.com/olekslitus/gittem#what-goes-where">The whole list</a>.</dd></div>
         <div><dt>How do I remove it?</dt>
           <dd>Run <code>gm down</code> in each repository. It takes gittem out, and lists what is left with the command that removes each. <a href="/docs/guide/install/#remove">All the steps</a>.</dd></div>
         <div id="features"><dt>What else does it do?</dt>
-          <dd>It finds code without reading whole files, runs the tests a change reaches, makes worktrees, and more. It works beside your agent, GitHub and CI, and replaces none of them. <a href="/docs/">The docs</a>.</dd></div>
+          <dd id="replaces">It finds code without reading whole files, runs the tests a change reaches, makes worktrees, and more. It works beside your agent, GitHub and CI, and replaces none of them. <a href="/docs/">The docs</a>.</dd></div>
         <div><dt>What doesn't it do yet?</dt>
           <dd>There is no Windows release. Pull requests and CI work with GitHub only. Warnings reach agents through hooks. These are tested in Claude Code, but not yet in Codex and Gemini CLI themselves, and Cursor has none.</dd></div>
       </dl>
-      <p class="after"><b>Does it help?</b> We have one small test: one or two agents at a time, on tasks from real pull requests, 15 runs with gittem and 15 without. With it, 27 of 27 changes merged at the first try; without it, 18 of 27. The agents used 6% more tokens. That was one model, three repositories, and a build from 21 December 2026 (<code>cccf386</code>), not a release. An earlier run that day showed no gain, and led to fixes. <a href="/benchmarks/#agents">How it was measured</a>.</p>
+      <p class="after" id="said"><b>Does it help?</b> We have one small test: one or two agents at a time, on tasks from real pull requests, 15 runs with gittem and 15 without. With it, 27 of 27 changes merged at the first try; without it, 18 of 27. The agents used 6% more tokens. That was one model, three repositories, and a build from 21 December 2026 (<code>cccf386</code>), not a release. An earlier run that day showed no gain, and led to fixes. <a href="/benchmarks/#agents">How it was measured</a>.</p>
     </section>
 
     <section id="start" class="plain wrap">
@@ -335,8 +343,11 @@ gm context install claude --project    <span># let it tell Claude Code what matt
       b.setAttribute("aria-label", s.querySelector("h2").textContent)
       b.onclick = () => go(i)
       dots.append(b)
-      // Tabbing to a link in a scene that isn't shown brings the scene.
-      s.addEventListener("focusin", () => { if (tour.classList.contains("live") && !s.classList.contains("on")) scrollTo({ top: top(i) }) })
+      // Tabbing to a link in a card that isn't shown brings it.
+      s.addEventListener("focusin", () => {
+        const shown = tour.classList.contains("begun") && s.classList.contains("on")
+        if (tour.classList.contains("live") && !shown) scrollTo({ top: top(i) })
+      })
     })
     function show() {
       const at = Math.floor(((scrollY - tour.offsetTop) / innerHeight - LEAD) / STEP)

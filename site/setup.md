@@ -10,7 +10,7 @@ Run `git rev-parse --show-toplevel`. Set gittem up there, not in a subfolder. If
 
 ## 2. Install `gm`
 
-Check first: `gm --version`. If it prints 0.2.0 or later, go to step 3. These steps need 0.2.0: for an older one, **ask** before you update it with the command below, then run `gm hub restart` if a hub was running.
+Check first: `gm --version`. If it prints 0.2.0 or later, go to step 3. These steps need 0.2.0: for an older one, **ask** before you update it with the command below. A hub that is still running is then the old version: **ask** before you interrupt it, run `gm hub stop`, and start it as it was started before (`gm hub install` if it starts at login, else step 3 starts it).
 
 On Linux or macOS (x86_64 or arm64), **ask**, then run:
 
@@ -18,7 +18,7 @@ On Linux or macOS (x86_64 or arm64), **ask**, then run:
 curl -fsSL https://raw.githubusercontent.com/olekslitus/gittem/main/scripts/install.sh | sh
 ```
 
-It downloads the latest release from GitHub, checks the archive's SHA-256, and puts `gm` and `gittem` (the same program) in `~/.local/bin`. Nothing else changes. If `~/.local/bin` isn't on `PATH`, run it as `~/.local/bin/gm` for the rest of this page and tell the person to add it.
+It downloads the latest release from GitHub, checks the archive's SHA-256, and puts `gm` and `gittem` (the same program) in `~/.local/bin`. Nothing else changes. If `~/.local/bin` isn't on `PATH`, put `export PATH="$HOME/.local/bin:$PATH"` in front of the commands on this page, and tell the person to add it to their shell's settings. Then check that `gm --version` prints 0.2.0 or later.
 
 Elsewhere, tell the person there is no release for their system, and that they can [build from a clone](https://gittem.com/docs/guide/install/#build-from-source). Stop there.
 
@@ -32,7 +32,7 @@ gm up --no-install
 
 It starts a hub in the background on `http://127.0.0.1:7420` (or uses the one running), adds this repository to it, writes `gittem.toml` if missing, records the project's type checker, linter, formatter and test runner there, and adds a `gittem` entry to `.mcp.json`. It never writes the token into the repository. `--no-install` reports missing tools instead of installing them.
 
-Read its output. If it lists missing tools, tell the person, and **ask** before running `gm up` again without `--no-install` (it installs them with the project's own commands, such as `uv sync` or `pnpm install`). `gm up --yes` also adds gittem's default tools to the project's dev dependencies: only if the person wants that.
+Read its output. If it lists missing tools, tell the person, and leave it to them to run `gm up` without `--no-install`. That installs the tools with the project's own commands, such as `uv sync` or `pnpm install`. In a repository with `[secrets]` in `gittem.toml`, it also syncs the secrets to this machine and offers to change agents' settings to protect them.
 
 ## 4. Connect yourself
 
@@ -51,7 +51,7 @@ gm context install codex --project    # Codex: .codex/hooks.json
 gm context install gemini --project   # Gemini CLI: .gemini/settings.json
 ```
 
-Leave out `--project` for the account-wide settings. The hooks are tested in Claude Code. Those for Codex and Gemini CLI follow their documentation but haven't been tried in the agents themselves: say so when you ask. If the person already uses the gittem plugin (`/plugin install gittem@gittem` in Claude Code), skip the hooks: the plugin has them, and installing both runs each hook twice.
+Leave out `--project` for the account-wide settings. The hooks are tested in Claude Code. Those for Codex and Gemini CLI follow their documentation but haven't been tried in the agents themselves: say so when you ask. Codex runs them only once the person has read and trusted them in `/hooks`. If the person already uses the gittem plugin (`/plugin install gittem@gittem` in Claude Code), skip the hooks: the plugin has them, and installing both runs each hook twice.
 
 ## 5. Check that it works
 
@@ -103,9 +103,9 @@ Say plainly where gittem added nothing, or where what they have does more. Recom
 
 Say, briefly:
 - What gittem showed on this repository and their other ones, and how it compares with what they use now: a short table of area, what they use now, what gittem showed here (one example each), and your recommendation (keep theirs, use gittem's, or use both).
-- What you installed and wrote: `gm` (if you installed it), `gittem.toml`, `.mcp.json`, the hooks file if any, and `gittem.toml` in each repository you added in step 7. Suggest committing `gittem.toml` and `.mcp.json` so teammates get the same setup.
+- What you installed and wrote: `gm` (if you installed it), `gittem.toml`, `.mcp.json`, the hooks file if any, and `gittem.toml` in each repository you added in step 7. Suggest committing `gittem.toml` and `.mcp.json` so teammates get the same setup, but only if `command` in gittem's entry is plain `gm`: a full path, or an `env` with this machine's settings, works for this person only.
 - That the hub runs in the background, logging to `~/.gittem/hub.log`, and that its web GUI is at http://127.0.0.1:7420 (the first visit asks for the token in `~/.gittem/hub.token`).
-- That a new agent session picks up the MCP server and hooks. In Claude Code, they may need to approve the server in `/mcp`.
+- That a new agent session picks up the MCP server and hooks. In Claude Code, they may need to approve the server in `/mcp`. In Codex, they need to trust the hooks in `/hooks`.
 - That a restart of the machine ends the hub, and `gm hub install` starts it at every login: **ask** whether they want that.
 - What leaves the machine: requests to GitHub with the person's own sign-in, `git fetch` from their remote, and lookups of the packages in the lockfiles by name and version on deps.dev, OSV, npm and PyPI (`GITTEM_OFFLINE=1` where the hub starts turns those off). What gittem tells you, code included, goes to your model provider like the rest of your context.
 - How to undo it: `gm down` in each repository. It takes gittem out, and lists what is left with the command that removes each. Don't delete `~/.gittem` yourself: it can hold worktrees with uncommitted work. [All the steps](https://gittem.com/docs/guide/install.md).
