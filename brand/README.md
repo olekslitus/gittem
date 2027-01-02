@@ -1,6 +1,6 @@
 # gittem brand
 
-The logo is a mark, two halves around one hub, with the name "gittem" beside it in letters drawn to go with it.
+The logo is a mark, two halves around one hub, with the name "gittem" beside it in Open Runde Bold.
 
 | File | Use |
 |---|---|
@@ -18,7 +18,7 @@ The logo is a mark, two halves around one hub, with the name "gittem" beside it 
 
 Black and white are different drawings, and so are the sizes: see "The logo" in [LANGUAGE.md](LANGUAGE.md). Colours: black `#161615`, white `#fafaf9`, and greys. No accent colour.
 
-Everything is an outline, so it looks the same everywhere without loading a font.
+Everything is an outline, so it looks the same everywhere without loading a font. [Open Runde](https://github.com/lauridskern/open-runde) is made from Inter and is under the SIL Open Font License 1.1, which allows its use in a logo. The interface is set in Geist, not in Open Runde.
 
 After a change to `icon.svg`, `icon-small.svg` or `glyph.svg`, run `pnpm icons` in `desktop/` and commit the PNGs it writes. The web app keeps its own copies: `web/public/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, and the outlines in `web/src/components/app/logo-paths.ts`.
 

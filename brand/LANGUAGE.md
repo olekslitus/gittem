@@ -95,7 +95,9 @@ Lucide, 16 px in rows and buttons, 12 px in badges, in the colour of the text be
 
 Two halves of work around one hub, with a gap that never closes: agents beside each other, and gittem in the middle. The files are listed in [README.md](README.md).
 
-**The space grows as the mark shrinks, and in white.** Small gaps fill in, and light shapes look larger than dark ones, so one drawing can't look the same everywhere. There are four sizes, each in black and in white:
+The name is set in Open Runde Bold. Use it for the logo only; everything else is Geist.
+
+**The space grows as the logo shrinks, and in white.** Small gaps fill in, and light shapes look larger than dark ones, so one drawing can't look the same everywhere. This goes for the gaps in the mark, the space between the letters, and the space between the two. There are four sizes, each in black and in white:
 
 | Drawing | The mark is |
 |---|---|
