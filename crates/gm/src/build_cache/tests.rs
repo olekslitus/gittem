@@ -132,9 +132,9 @@ fn worktrees_share_and_incremental_builds_stay() {
 #[cfg(unix)]
 #[test]
 fn only_downloaded_packages_go_through_the_cache() {
-    let t = Tmp::new("wrap", &[("tools/sc cache", "#!/bin/sh\necho cached \"$@\"\n")]);
+    let t = Tmp::new("wrap", &[("tools/x", "")]);
     let bin = t.0.join("tools/sc cache");
-    std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    crate::files::write_program(&bin, "#!/bin/sh\necho cached \"$@\"\n").unwrap();
     let w = wrapper(Tool::Sccache, &bin, &t.0.join("cache")).unwrap();
     assert!(w.ends_with("cache.bin/sccache"));
     let run = |manifest: Option<&str>| {
@@ -154,9 +154,9 @@ fn only_downloaded_packages_go_through_the_cache() {
 #[cfg(unix)]
 #[test]
 fn debug_objects_and_builds_with_secrets_skip_ccache() {
-    let t = Tmp::new("wrapc", &[("ccache", "#!/bin/sh\necho cached \"$@\"\n")]);
+    let t = Tmp::new("wrapc", &[]);
     let bin = t.0.join("ccache");
-    std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    crate::files::write_program(&bin, "#!/bin/sh\necho cached \"$@\"\n").unwrap();
     let w = wrapper(Tool::Ccache, &bin, &t.0.join("cache")).unwrap();
     let run = |flag: &str, dir: Option<&str>| {
         let mut c = std::process::Command::new(&w);

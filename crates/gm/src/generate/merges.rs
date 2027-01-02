@@ -125,9 +125,12 @@ fn add_hook(root: &Path, gm: &str, hook: &str) -> anyhow::Result<Option<String>>
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d)?;
     }
-    std::fs::write(&f, format!("{first}\n{BEGIN}\n{line}\n{END}\n{rest}"))?;
+    let text = format!("{first}\n{BEGIN}\n{line}\n{END}\n{rest}");
+    #[cfg(not(unix))]
+    std::fs::write(&f, text)?;
     #[cfg(unix)]
     {
+        crate::files::write_program(&f, &text)?;
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755))?;
     }
