@@ -43,9 +43,9 @@ Install the new version the way you installed the old one, then:
 gm hub restart
 ```
 
-The hub becomes the new version with its ports open, so agents' requests wait a moment instead of failing. Only on macOS, a hub you installed with `gm hub install` closes its ports for that moment.
+The hub becomes the new version with its ports open, so agents' new requests wait a moment instead of failing. Only on macOS, a hub you installed with `gm hub install` closes its ports for that moment.
 
-Services you started run again. Agents you started on the Worktrees page end, and so do services that agents started: start them again. Agents pick up new tools in their next session.
+Services you started run again, except those with [`restart = "no"`](../reference/config.md#services). Agents you started on the Worktrees page end, and so do services that agents started: start them again. Agents pick up new tools in their next session.
 
 **From 0.1.1, once:** that hub can't hand over, so stop it and start it again: `gm hub stop`, then `gm up` in a repository. `gm hub status` shows the new version. Your projects, notes, watches and secrets stay. If `gm hub stop` finds no hub although the old one answers, install `lsof`, which it needs for a hub this old, or stop the hub the way you started it.
 
