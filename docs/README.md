@@ -48,13 +48,17 @@ Everything is one binary, `gm` (also installed as `gittem`):
 | Nodes | [`gm node`](reference/cli.md#gm-node) | Machines that run jobs for the hub: your laptop, a desktop that's always on, cloud containers. |
 | GUI | `http://127.0.0.1:7420` | Pages for work in flight, the codebase, health and machines. The macOS desktop app opens the same GUI. |
 
-Your code stays on your machines. gittem calls out only to:
+gittem has no account and no server of its own: the hub and its index stay on your machine. It calls out only to:
 
-- GitHub, with your own token;
-- public package registries and vulnerability databases (npm, PyPI, crates.io, deps.dev, OSV), for facts about your public dependencies; `GITTEM_OFFLINE=1` turns these off;
-- toolchain installers, when `gm up` installs a tool you're missing;
-- your secret manager, when a person runs `gm secrets sync`;
-- the hubs of teammates you pair with.
+- GitHub, with your own sign-in or a GitHub App you connect;
+- your git remote: while the hub runs, it fetches the main branches every 5 minutes, and `GITTEM_FETCH=off` stops that;
+- deps.dev, OSV, npm and PyPI, with the names and versions of the packages in your dependency files, to look up versions, licenses and vulnerabilities. Packages from a private registry are left out where the file says so; otherwise a private name can be among them. `GITTEM_OFFLINE=1` stops all of it;
+- toolchain installers and your project's package registries, when `gm up` installs something you're missing; `--no-install` stops that;
+- AWS Secrets Manager, when `gm secrets sync` or `gm up` runs in a project that keeps its secrets there;
+- the hubs of teammates you pair with: [what is shared](guide/team.md);
+- machines you connect to run jobs: a job gets [a copy of the project](guide/system.md#where-jobs-run), unless the machine has its own checkout.
+
+What gittem tells your agent, code included, becomes part of what the agent sends to its own model provider.
 
 ## For agents reading this
 
