@@ -94,7 +94,7 @@ async function shot(devtools, name) {
 }
 
 /** Quits what a failed step left open. */
-const running = new Set();
+const apps = new Set();
 
 /** Starts the app; returns how to talk to its window and how to quit it. */
 async function launch(port) {
@@ -119,16 +119,22 @@ async function launch(port) {
   const app = {
     devtools,
     quit: async () => {
-      running.delete(app);
+      apps.delete(app);
       // The app's own quit, as ⌘Q and the menu do.
       await ask(devtools, "Browser.close").catch(() => {});
       const done = await Promise.race([ended.then(() => true), sleep(20_000).then(() => false)]);
       assert.ok(done, "the app quits within 20 s");
     },
   };
-  running.add(app);
+  apps.add(app);
   return app;
 }
+
+/** The processes the app says it runs. */
+const running = () => JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
+const heading = (app) => evaluate(app.devtools, "document.querySelector('h1')?.textContent");
+/** Presses a button on one of the app's own pages. */
+const press = (app, action) => evaluate(app.devtools, `document.querySelector('a[href="gittem-app:${action}"]').click()`);
 
 const token = () => fs.readFileSync(path.join(home, "hub.token"), "utf8").trim();
 const get = async (port, route) =>
@@ -165,7 +171,7 @@ const guiLoaded = (port, app) =>
 const STEPS = {
   async "the first start asks for a repository"(port) {
     const app = await launch(port);
-    const title = await until("the first page", 60_000, () => evaluate(app.devtools, "document.querySelector('h1')?.textContent"));
+    const title = await until("the first page", 60_000, () => heading(app));
     await shot(app.devtools, "1-first-start");
     assert.equal(title, "Choose a repository");
     assert.equal((await probe(`http://127.0.0.1:${port}`, null)).status, "down", "no hub yet");
@@ -182,8 +188,6 @@ const STEPS = {
     const info = await get(port, "/api/hub");
     assert.ok(info.projects.some((p) => p.path === repo), "the repository is a project");
     if (opt.version) assert.equal(info.version.split("-")[0], opt.version.split("-")[0], "the hub's version");
-    const program = ps(info.pid, "command");
-    console.log(`  hub ${info.version}: ${program}`);
     const nodes = await until("this machine as a node", 20_000, async () => {
       const list = await get(port, "/api/nodes");
       return list.some((n) => n.workdir === repo) && list;
@@ -194,11 +198,12 @@ const STEPS = {
       if (process.platform === "linux") checkLinux();
     }
 
-    const { node } = JSON.parse(fs.readFileSync(path.join(userData, "running.json"), "utf8"));
-    assert.ok(isGm(info.pid, "hub") && isGm(node, "node"), "hub and node run");
+    const run = running();
+    console.log(`  hub ${info.version}: ${ps(run.hub, "command")}`);
+    assert.ok(isGm(run.hub, "hub") && isGm(run.node, "node"), "hub and node run");
     assert.ok(fs.existsSync(path.join(userData, "logs", "hub.log")), "the hub's log is in the logs folder");
     await app.quit();
-    await until("quitting stops the hub and the node", 15_000, () => !isGm(info.pid, "hub") && !isGm(node, "node"));
+    await until("quitting stops the hub and the node", 15_000, () => !isGm(run.hub, "hub") && !isGm(run.node, "node"));
   },
 
   async "a hub that runs already is used, and left running"(port) {
@@ -208,30 +213,53 @@ const STEPS = {
     const env = { ...process.env, GITTEM_HOME: home };
     const own = spawn(gm, ["hub", "--listen", `127.0.0.1:${port}`], { env, stdio: ["ignore", log, log] });
     try {
-      await until("a hub of our own", 30_000, async () => (await get(port, "/api/hub")).pid === own.pid);
+      const { started_at } = await until("a hub of our own", 30_000, () => get(port, "/api/hub"));
       const app = await launch(port);
       await guiLoaded(port, app);
       await app.quit();
       await sleep(1000);
-      assert.equal((await get(port, "/api/hub")).pid, own.pid, "the same hub still runs");
+      assert.equal((await get(port, "/api/hub")).started_at, started_at, "the same hub still runs");
     } finally {
       own.kill();
     }
   },
 
-  async "another program on the port is named as the problem"() {
+  async "another program on the port is named, and a button tries again"(port) {
     const server = require("node:http").createServer((_q, r) => r.end("hello"));
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    const app = await launch(server.address().port);
+    await new Promise((r) => server.listen(port, "127.0.0.1", r));
+    const app = await launch(port);
     try {
       const text = await until("the page", 60_000, () => evaluate(app.devtools, "document.querySelector('p')?.textContent"));
       await shot(app.devtools, "3-port-taken");
       assert.match(text, /taken by something that isn't a gittem hub/);
     } finally {
-      await app.quit();
       server.closeAllConnections();
-      server.close();
+      await new Promise((r) => server.close(r));
     }
+    await press(app, "retry");
+    await guiLoaded(port, app);
+
+    process.kill(running().hub, "SIGKILL");
+    await until("a hub that dies is reported", 30_000, async () => (await heading(app)) === "The hub stopped");
+    await shot(app.devtools, "4-hub-stopped");
+    await press(app, "retry");
+    await guiLoaded(port, app);
+    await app.quit();
+  },
+
+  async "a hub that a crash of the app left is taken over"(port) {
+    const crashed = await launch(port);
+    await guiLoaded(port, crashed);
+    const { hub } = running();
+    process.kill(Number(ps(hub, "ppid")), "SIGKILL");
+    apps.delete(crashed);
+    await sleep(2000);
+    assert.ok(isGm(hub, "hub"), "the hub outlives the app");
+    const app = await launch(port);
+    await guiLoaded(port, app);
+    assert.equal(running().hub, hub, "no second hub");
+    await app.quit();
+    await until("quitting stops it", 15_000, () => !isGm(hub, "hub"));
   },
 };
 
@@ -254,7 +282,7 @@ const STEPS = {
     process.exitCode = 1;
   })
   .finally(async () => {
-    for (const app of running) await app.quit().catch(() => {});
+    for (const app of apps) await app.quit().catch(() => {});
     const logs = path.join(userData, "logs");
     if (fs.existsSync(logs)) fs.cpSync(logs, path.join(out, "logs"), { recursive: true });
     if (opt.out || process.exitCode) console.log(`Screenshots and logs: ${out}`);
