@@ -4,12 +4,15 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const { test } = require("node:test");
+const { after, test } = require("node:test");
 const { Connection } = require("../src/connection");
 const { probe, readToken, sleep, startedAt } = require("../src/hub");
 
 const GM = path.join(__dirname, "helpers", "gm");
-const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gittem-connection-")));
+/** All of this file's folders are in one, which goes at the end. */
+const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gittem-connection-")));
+const tmp = () => fs.mkdtempSync(path.join(top, "t-"));
+after(() => fs.rmSync(top, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 async function until(what, check, ms = 15_000) {
   const end = Date.now() + ms;

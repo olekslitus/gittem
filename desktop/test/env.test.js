@@ -2,11 +2,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { test } = require("node:test");
+const { after, test } = require("node:test");
 const { joinPaths, leaveAppImage, missingGit, parseShellPath, shellPath, which } = require("../src/env");
 
+const top = fs.mkdtempSync(path.join(os.tmpdir(), "gittem-env-"));
+after(() => fs.rmSync(top, { recursive: true, force: true }));
+
 const script = (text) => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gittem-env-")), "sh");
+  const file = path.join(fs.mkdtempSync(path.join(top, "t-")), "sh");
   fs.writeFileSync(file, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
   return file;
 };
