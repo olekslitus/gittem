@@ -1,0 +1,160 @@
+# Installs, starts and removes the desktop app's installers, each on its own system, from the
+# `desktop-<platform>` artifacts of the run that calls this.
+name: Try the desktop app
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit or tag the installers were built from
+        type: string
+        default: ${{ github.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Try ${{ matrix.platform }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64, os: ubuntu-22.04 }
+          - { platform: linux-x86_64, os: ubuntu-24.04 }
+          - { platform: linux-x86_64, os: ubuntu-26.04 }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - &installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: installers
+      - name: A screen, and the limits an Ubuntu desktop has
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb dbus-x11 desktop-file-utils x11-utils
+          # Ubuntu 24.04 and later, which have AppArmor 4, let only programs with a profile make the
+          # namespaces Chromium's sandbox needs. Runners may have that turned off.
+          if [ -e /etc/apparmor.d/abi/4.0 ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          fi
+      - name: Checksums
+        run: cd installers && sha256sum -c ./*.sha256
+      - name: Install the .deb
+        run: |
+          sudo apt-get install -yq ./installers/*.deb
+          dpkg -s gittem-desktop
+          desktop-file-validate /usr/share/applications/gittem-desktop.desktop
+          cat /usr/share/applications/gittem-desktop.desktop
+          test -f /usr/share/icons/hicolor/512x512/apps/gittem-desktop.png
+          test -f /usr/share/doc/gittem-desktop/copyright
+          /opt/gittem/resources/bin/gm --version
+          # Every library the app is linked with comes with a package it depends on.
+          if ldd /opt/gittem/gittem-desktop | grep "not found"; then exit 1; fi
+          # Where Ubuntu limits Chromium's sandbox, the package's AppArmor profile permits it.
+          if [ -e /etc/apparmor.d/abi/4.0 ]; then
+            sudo grep -x "gittem-desktop (unconfined)" /sys/kernel/security/apparmor/profiles
+          fi
+      - name: Start the installed app
+        run: |
+          start=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' /usr/share/applications/gittem-desktop.desktop)
+          SMOKE_GM=/opt/gittem/resources/bin/gm xvfb-run -a dbus-run-session -- \
+            node desktop/scripts/smoke.js --version "$(node -p 'require("./desktop/package.json").version')" \
+            --sandbox on --gm /opt/gittem/resources/bin/gm --out shots/deb -- "$start"
+      - name: Remove the .deb
+        run: |
+          cp /opt/gittem/resources/bin/gm /tmp/gm
+          sudo apt-get remove -yq gittem-desktop
+          for f in /opt/gittem /usr/bin/gittem-desktop /usr/share/applications/gittem-desktop.desktop /etc/apparmor.d/gittem-desktop; do
+            if [ -e "$f" ] || [ -L "$f" ]; then echo "::error::$f is still there"; exit 1; fi
+          done
+          if sudo grep "^gittem-desktop " /sys/kernel/security/apparmor/profiles; then echo "::error::its AppArmor profile is still loaded"; exit 1; fi
+      - name: Start the AppImage
+        run: |
+          chmod +x installers/*.AppImage
+          SMOKE_GM=/tmp/gm xvfb-run -a dbus-run-session -- \
+            node desktop/scripts/smoke.js --version "$(node -p 'require("./desktop/package.json").version')" \
+            --out shots/appimage -- "$(ls "$PWD"/installers/*.AppImage)"
+      - &shots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-${{ matrix.platform }}-${{ matrix.os }}
+          path: shots
+          retention-days: 7
+
+  # Runners have a browser's libraries installed already, which would hide a missing dependency.
+  dependencies:
+    name: Install the .deb on a bare ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "ubuntu:22.04", "ubuntu:24.04"]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-linux-x86_64
+          path: installers
+      - env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD/installers:/installers:ro" "$IMAGE" sh -euc '
+            apt-get update -q
+            DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends /installers/*.deb
+            ldd /opt/gittem/gittem-desktop > /tmp/libraries
+            if grep "not found" /tmp/libraries; then exit 1; fi
+            /opt/gittem/resources/bin/gm --version
+            git --version'
+
+  macos:
+    name: Try ${{ matrix.platform }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, arch: arm64, os: macos-latest }
+          - { platform: macos-x86_64, arch: x86_64, os: macos-26-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *node
+      - *installers
+      - name: Checksums
+        run: cd installers && shasum -a 256 -c ./*.sha256
+      - name: Install from the DMG
+        run: |
+          mkdir -p /tmp/dmg
+          hdiutil attach installers/*.dmg -nobrowse -readonly -mountpoint /tmp/dmg
+          test -L /tmp/dmg/Applications
+          cp -R /tmp/dmg/gittem.app /Applications/
+          hdiutil detach /tmp/dmg
+          codesign --verify --deep --strict --verbose=2 /Applications/gittem.app
+          for program in MacOS/gittem Resources/bin/gm; do
+            lipo "/Applications/gittem.app/Contents/$program" -verify_arch ${{ matrix.arch }}
+          done
+          /Applications/gittem.app/Contents/Resources/bin/gm --version
+      - name: Start the installed app
+        run: |
+          SMOKE_GM=/Applications/gittem.app/Contents/Resources/bin/gm \
+            node desktop/scripts/smoke.js --version "$(node -p 'require("./desktop/package.json").version')" \
+            --gm /Applications/gittem.app/Contents/Resources/bin/gm --out shots --open /Applications/gittem.app
+      - name: Remove it
+        run: |
+          rm -rf /Applications/gittem.app
+          if pgrep -fl gittem.app; then echo "::error::something of the app still runs"; exit 1; fi
+      - *shots
