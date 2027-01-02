@@ -250,6 +250,19 @@ test("a hub that answers once more and then ends isn't replaced by the app", asy
   assert.equal((await probe(m.url, null)).status, "down");
 });
 
+test("a node that ended is started again with the next recovery, beside the same hub", async (t) => {
+  const m = await machine(t);
+  const c = m.app();
+  await c.connect({ repo: m.repo });
+  const { hub, node } = c.own;
+  process.kill(node.pid, "SIGKILL");
+  await until("the app hears of it", () => !c.own.node);
+  await c.reconnectIfStill(c.shown);
+  assert.ok(c.state.url);
+  assert.equal(c.own.hub, hub);
+  assert.ok(c.own.node.pid !== node.pid && alive(c.own.node.pid));
+});
+
 test("a taken-over hub that ends is noticed", async (t) => {
   const m = await machine(t);
   const pid = await m.otherHub();

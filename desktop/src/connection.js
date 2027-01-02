@@ -257,6 +257,8 @@ class Connection {
     while (Date.now() < end && !this.#closed) {
       const found = await hub.probe(this.hubUrl, hub.readToken());
       if (found.status === "up") {
+        // Our own hub gets its node back. One that can't be replaced is no reason to hide the hub.
+        if (this.own.hub && found.info.pid === this.own.hub.pid) await this.#ensureNode(found).catch((e) => console.warn(e));
         this.#showHub(found);
         return true;
       }
