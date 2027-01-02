@@ -65,12 +65,13 @@ What gittem tells your agent, code included, goes to that agent's model provider
 
 ## Remove it
 
-With v0.1.1, run `gm context install claude --project --remove` in the repository, then delete `.gittem/` and the `gittem` entry in `.mcp.json`. To remove gittem from the machine:
+With v0.1.1:
 
-```sh
-pkill -f "gm hub"
-rm -r ~/.gittem ~/.local/bin/gm ~/.local/bin/gittem
-```
+1. In each repository, run `gm context install claude --project --remove`. Then delete the `gittem` entry in `.mcp.json`, and `.gittem/`, which holds its settings and any notes you wrote.
+2. Stop the hub: `pkill -f "gm hub"`.
+3. Delete the program: `rm ~/.local/bin/gm ~/.local/bin/gittem`.
+
+Leave `~/.gittem`, the hub's data. If you used `gm worktree new` on macOS, it can hold those worktrees' files, with work you haven't committed.
 
 ## More
 
