@@ -499,7 +499,8 @@ pub(super) enum Cmd {
     /// Run the tests a change affects: the change vs the base (working tree included) is traced
     /// through the code index to the tests that use it. Dependency or root test-config changes
     /// run the full suite. Exits with the tests' exit code; 0 when nothing is affected;
-    /// 77 when changed code is in a language gittem doesn't select tests for and nothing ran.
+    /// 77 when nothing tested the change: its language has no test selection, or every test should
+    /// run and gittem has no command for them.
     Test {
         /// Select only the affected tests (the only mode today; a full run is your own command).
         #[arg(long)]

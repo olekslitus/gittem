@@ -37,7 +37,7 @@ pnpm exec playwright test tests/desktop.perf.ts tests/gui.perf.ts tests/site.per
 
 Each test comes with its reason chain: the changed symbol, the code that uses it, the test. `lib.ts` and `flows.ts` aren't tests themselves, so the change travels through them to the tests that call them. The plan estimates the size against the whole suite, and how long it takes once gittem has seen runs here print their time (pytest, cargo test, vitest and jest summaries), and names the most relevant tests (5 by default), with a command that runs only those, so you can run them now and leave the rest to CI. `--json` adds every test's reason chain.
 
-Without the plan, `gm test --affected` runs the command and exits with the tests' own exit code, or `0` when nothing is affected. It exits with `77` when nothing tested the change: changed code is in a language gittem doesn't select tests for, and no command covers it ([below](#commands-per-package)). When a runner is given files and finds no test in them, as when its config leaves them out, gittem says which files didn't run. `--cmd` gives the command, with `{tests}` replaced by the selected paths.
+Without the plan, `gm test --affected` runs the command and exits with the tests' own exit code, or `0` when nothing is affected. It exits with `77` when nothing tested the change: changed code is in a language gittem doesn't select tests for and no command covers it ([below](#commands-per-package)), or every test should run and gittem found no command for them (give it with `--cmd`). When a runner is given files and finds no test in them, as when its config leaves them out, gittem says which files didn't run. `--cmd` gives the command, with `{tests}` replaced by the selected paths.
 
 ## How a change reaches its tests
 

@@ -41,15 +41,25 @@ impl ImpactReport {
     /// `command` is what runs: `test_command` of the same `template`.
     pub fn selection(&self, run: &[String], template: Option<&str>, command: Option<&str>) -> Selection {
         let uncovered = self.uncovered_by(template);
-        let untested = (command.is_none() && !uncovered.is_empty()).then(|| {
-            let what = if self.uncovered.is_empty() {
-                "`[test.commands]` in gittem.toml has a command for them, which runs when you don't give one of your own"
-            } else {
-                "Run their suite yourself, or give its command under `[test.commands]` in gittem.toml"
-            };
-            let n = uncovered.len();
-            format!("gittem doesn't select tests for the language of {n} changed file(s): {}. {what}", named(uncovered))
-        });
+        let untested = match (command, &self.full_suite) {
+            (Some(_), _) => None,
+            (None, Some(why)) => Some(format!(
+                "every test should run ({why}), and gittem found no command that runs them. Run them yourself, or give their command with `--cmd`"
+            )),
+            (None, None) if uncovered.is_empty() => None,
+            (None, None) => {
+                let what = if self.uncovered.is_empty() {
+                    "`[test.commands]` in gittem.toml has a command for them, which runs when you don't give one of your own"
+                } else {
+                    "Run their suite yourself, or give its command under `[test.commands]` in gittem.toml"
+                };
+                let n = uncovered.len();
+                Some(format!(
+                    "gittem doesn't select tests for the language of {n} changed file(s): {}. {what}",
+                    named(uncovered)
+                ))
+            }
+        };
         Selection {
             base: self.base.base.clone(),
             base_sha: self.base.base_sha.clone(),
@@ -297,8 +307,9 @@ pub(crate) fn found_none(output: &str) -> bool {
         .any(|m| output.contains(m))
 }
 
-/// The exit code of `gm test` when changed code is in a language gittem doesn't select tests for
-/// and nothing ran: neither a pass nor a failure. To automake and Meson 77 is "skipped", and no
+/// The exit code of `gm test` when something should have tested the change and nothing ran: changed
+/// code in a language gittem doesn't select tests for, or a whole suite without a command. Neither
+/// a pass nor a failure. To automake and Meson 77 is "skipped", and no
 /// test runner uses it.
 pub(crate) const UNTESTED: i32 = 77;
 

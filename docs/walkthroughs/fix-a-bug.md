@@ -270,7 +270,7 @@ Ready means what `[ready]` in `gittem.toml` on the base branch says ([ready to m
 - **`find_references` starts with `Not exact: <server> is still loading this project`.** Ask again in about 30 seconds for the exact uses.
 - **`conflicts` lists other work on your file.** Coordinate before editing: [run agents in parallel](parallel-agents.md).
 - **`gm check` fails.** Fix every `error`. For a deliberate exception, put `gittem-allow: <check id>` in a comment on or above the line.
-- **Nothing is affected.** `gm test --affected` exits `0` without running anything, and `run_job` with `affected` returns `{"skipped": true, …}`. Exit code `77` is different: the changed code is in a language gittem doesn't select tests for, and nothing tested it. Run its suite yourself.
+- **Nothing is affected.** `gm test --affected` exits `0` without running anything, and `run_job` with `affected` returns `{"skipped": true, …}`. Exit code `77` is different: nothing tested the change, and the output says why. Run its tests yourself.
 - **The base moved while you worked.** `conflicts` says how far behind you are and whether `main` changed your lines; [`gm base`](../reference/cli.md#gm-base) gives the rebase command.
 - **The wait started before the pull request existed.** `gm wait --until ready` prints ``gm: no pull request for `fix/within-spaces` yet`` and keeps waiting.
 - **Parking is refused** with `no agent session seen in … yet: gittem learns sessions from its hooks (gm context install claude)`. Install the hooks, or give `watch` a `wake` command instead.
