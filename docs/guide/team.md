@@ -1,6 +1,6 @@
 # Team
 
-Each person runs their own hub, and paired hubs show each other who is working on what. Agents on both sides can claim tasks, warn before they change shared paths, and write to each other. Code never leaves your machine: only branch names, pull request numbers, agent names and changed paths are shared, and you can turn the paths off.
+Each person runs their own hub, and paired hubs show each other who is working on what. Agents on both sides can claim tasks, warn before they change shared paths, and write to each other. They share branch names, pull request numbers, agent names, changed paths (you can turn these off), build outputs, and names, signatures and doc comments from your code. [What is shared](#security) has the details.
 
 ![The Team page: two people's hubs, and what each has in flight](../images/team-light.webp)
 

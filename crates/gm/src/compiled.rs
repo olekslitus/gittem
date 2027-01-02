@@ -83,9 +83,11 @@ fn wrapper(cmd: &Command, repo: &Path, tool: &str, root: &Path, unit: &str) -> O
         std::fs::create_dir_all(&dir).ok()?;
         // Complete before it has its name: another check may start with it at any time.
         let new = dir.join(format!("{name}.{}", uuid::Uuid::new_v4().simple()));
-        std::fs::write(&new, format!("#!/bin/sh\n{runs}\n")).ok()?;
+        let text = format!("#!/bin/sh\n{runs}\n");
         #[cfg(unix)]
-        std::fs::set_permissions(&new, std::os::unix::fs::PermissionsExt::from_mode(0o755)).ok()?;
+        crate::files::write_program(&new, &text).ok()?;
+        #[cfg(not(unix))]
+        std::fs::write(&new, text).ok()?;
         std::fs::rename(&new, &file).ok()?;
     }
     Some(file)
