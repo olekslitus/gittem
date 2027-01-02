@@ -265,6 +265,18 @@ fn parse_info(text: &str) -> Vec<Attached> {
     out
 }
 
+/// Where the volume of `image` is mounted, if it is. An error when the system doesn't say.
+pub fn mounted_at(image: &Path) -> Result<Option<PathBuf>> {
+    if !cfg!(target_os = "macos") {
+        return Ok(None);
+    }
+    let o = Command::new(HDIUTIL).arg("info").stdin(Stdio::null()).output()?;
+    anyhow::ensure!(o.status.success(), "hdiutil info: {}", String::from_utf8_lossy(&o.stderr).trim());
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let all = parse_info(&String::from_utf8_lossy(&o.stdout));
+    Ok(all.into_iter().find(|a| real(&a.image) == real(image)).and_then(|a| a.mounts.into_iter().next()))
+}
+
 /// Eject `disk` until `hdiutil info` no longer lists it.
 fn eject_disk(disk: &str) {
     for wait_ms in [0u64, 300, 1000, 2500] {

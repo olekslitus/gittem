@@ -387,10 +387,11 @@ pub(super) enum Cmd {
         path: PathBuf,
         #[arg(long, env = "GITTEM_HUB", default_value = "http://127.0.0.1:7420")]
         hub: String,
-        /// Also delete .gittem/ and, when no other project uses the hub, its data folder. Asks first.
+        /// Also delete .gittem/, gittem.toml and, when no other project uses the hub, its data
+        /// folder. Asks first, and stops when a worktree has its files there.
         #[arg(long)]
         purge: bool,
-        /// Don't ask before --purge deletes.
+        /// Don't ask before --purge deletes. It stops when the trash has uncommitted changes.
         #[arg(long)]
         yes: bool,
     },

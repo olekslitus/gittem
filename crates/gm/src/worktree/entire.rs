@@ -5,7 +5,8 @@
 //!
 //! A worktree gets the part that holds publishing back, not the file: the rest can have an
 //! agent's tokens in it (`review_profiles`), and permissions that Entire takes from this file only
-//! (`external_agents`). Only a project whose `copy` list names the file gets all of it. Where that part isn't enough, or can't be read, sessions aren't pushed.
+//! (`external_agents`). Where that part isn't enough, or can't be read, sessions aren't pushed.
+//! Only where the project's `copy` list names the file does a worktree get all of it.
 //!
 //! Checkpoints wait in a queue that all worktrees of a clone share, so the file has to be there
 //! before anything can push from a new one, a post-checkout hook included.
@@ -205,8 +206,8 @@ pub(super) struct Choices {
 }
 
 impl Choices {
-    /// Those of the main checkout, when it has any. Nothing when Entire doesn't read
-    /// the file: behind a link, or tracked by git.
+    /// Those of the main checkout, when it has any. Nothing when Entire doesn't read the file:
+    /// behind a link, or tracked by git.
     pub(super) fn of(repo: &Repo, cfg: &Config) -> Result<Option<Choices>> {
         let (file, rules) = (repo.main.join(FILE), repo.main.join(RULES));
         let text = read(&file);

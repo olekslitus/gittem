@@ -24,6 +24,7 @@ pub mod cow;
 mod create;
 mod entire;
 pub mod gitindex;
+pub mod held;
 pub mod image;
 pub mod integrate;
 mod local;
@@ -406,6 +407,9 @@ pub struct TrashEntry {
     pub removed: u64,
     /// Uncommitted files it had.
     pub changed: usize,
+    /// git said that it had none. Entries of gittem 0.1 don't say: git may have failed there.
+    #[serde(default)]
+    pub clean: bool,
     pub admin: String,
     pub branch_deleted: bool,
     #[serde(default)]

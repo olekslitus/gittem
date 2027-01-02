@@ -109,17 +109,15 @@ pub fn remove(repo: &Repo, path: &Path, o: &RemoveOpts, log: &dyn Fn(&str)) -> R
         });
     }
     // None: git can't say, so there may be some.
-    let changed = match git::run(&path, &["status", "--porcelain"]) {
-        Ok(status) => Some(status.lines().filter(|l| !l.is_empty()).count()),
+    let status = || git::run(&path, &["status", "--porcelain", "--untracked-files=normal"]);
+    let count = |status: String| status.lines().filter(|l| !l.is_empty()).count();
+    let changed = match status() {
+        Ok(status) => Some(count(status)),
         Err(e) if !o.force => bail!(
             "{} may have uncommitted changes: git status fails there ({e:#}). --force removes it anyway: it goes to the trash as it is, and `gm worktree restore` brings it back",
             path.display()
         ),
         Err(_) => None,
-    };
-    let has = match changed {
-        Some(n) => format!("its {n} uncommitted change(s)"),
-        None => "any uncommitted changes".into(),
     };
     if let Some(changed) = changed.filter(|n| *n > 0 && !o.force) {
         bail!(
@@ -138,6 +136,12 @@ pub fn remove(repo: &Repo, path: &Path, o: &RemoveOpts, log: &dyn Fn(&str)) -> R
             notes.push(format!("{} failed: {}", r.name, r.tail.lines().last().unwrap_or("")));
         }
     }
+    // Teardown may have written files: what goes to the trash is what there is now.
+    let changed = if cfg.teardown.is_empty() { changed } else { status().ok().map(count) };
+    let has = match changed {
+        Some(n) => format!("its {n} uncommitted change(s)"),
+        None => "any uncommitted changes".into(),
+    };
     let admin = admin_of(&path).ok_or_else(|| anyhow!("{} has no .git file: not a linked worktree", path.display()))?;
     let id = format!("{}-{}", folder_name(&path.file_name().unwrap_or_default().to_string_lossy()), now_ms());
     let tdir = repo.state.join("trash").join(&id);
@@ -231,6 +235,7 @@ pub fn remove(repo: &Repo, path: &Path, o: &RemoveOpts, log: &dyn Fn(&str)) -> R
             head,
             removed: now_ms(),
             changed: changed.unwrap_or(0),
+            clean: changed == Some(0),
             admin: admin.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             branch_deleted,
             by,
@@ -274,7 +279,7 @@ pub fn purge_trash(repo: &Repo, days: u64) -> usize {
 }
 
 /// Prefix of a folder being deleted in the background (next to where it was).
-const DELETING: &str = ".gm-deleting-";
+pub(super) const DELETING: &str = ".gm-deleting-";
 
 /// Delete a folder without waiting for it: rename it aside (instant) and delete it in a process of
 /// its own. A worktree is tens of thousands of files; deleting them takes seconds.
