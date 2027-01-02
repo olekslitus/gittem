@@ -1,63 +1,21 @@
-# The desktop app's installers, from the `gm-<platform>` artifacts of the run that calls this:
-# packages them, then installs, starts and removes each on its own system. The installers are left
-# as `desktop-<platform>` artifacts, each file with its SHA-256.
-name: Desktop installers
+# Installs, starts and removes the desktop app's installers, each on its own system, from the
+# `desktop-<platform>` artifacts of the run that calls this.
+name: Try the desktop app
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: The commit or tag the installers were built from
+        type: string
+        default: ${{ github.sha }}
 
 permissions:
   contents: read
 
 jobs:
-  package:
-    name: Package ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { platform: linux-x86_64, arch: x86_64, os: ubuntu-24.04 }
-          - { platform: linux-arm64, arch: arm64, os: ubuntu-24.04-arm }
-          - { platform: macos-arm64, arch: arm64, os: macos-latest }
-          - { platform: macos-x86_64, arch: x86_64, os: macos-latest }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: desktop
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: desktop/pnpm-lock.yaml
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: gm-${{ matrix.platform }}
-          path: desktop/gm
-      - run: pnpm install --frozen-lockfile
-      - name: Package
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          chmod +x gm/gm
-          pnpm dist --arch "$ARCH" --gm gm/gm
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-${{ matrix.platform }}
-          path: desktop/dist/gittem-desktop-*
-          retention-days: 7
-          if-no-files-found: error
-
   linux:
     name: Try ${{ matrix.platform }} on ${{ matrix.os }}
-    needs: package
     strategy:
       fail-fast: false
       matrix:
@@ -72,6 +30,7 @@ jobs:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -131,7 +90,6 @@ jobs:
 
   macos:
     name: Try ${{ matrix.platform }} on ${{ matrix.os }}
-    needs: package
     strategy:
       fail-fast: false
       matrix:
