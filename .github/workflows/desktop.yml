@@ -55,20 +55,21 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  gm:
-    name: gm for ${{ matrix.platform }}
+  # Both in one job: macOS runners are few, and a second job would wait for one again.
+  package:
+    name: gm and installers for ${{ matrix.platform }}
     needs: web
     strategy:
       fail-fast: false
       matrix:
         # As in release.yml: the oldest Ubuntu, so that gm needs the oldest glibc.
         include:
-          - { platform: linux-x86_64, target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { platform: linux-arm64, target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { platform: macos-arm64, target: aarch64-apple-darwin, os: macos-latest }
-          - { platform: macos-x86_64, target: x86_64-apple-darwin, os: macos-latest }
+          - { platform: linux-x86_64, arch: x86_64, target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { platform: linux-arm64, arch: arm64, target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { platform: macos-arm64, arch: arm64, target: aarch64-apple-darwin, os: macos-latest }
+          - { platform: macos-x86_64, arch: x86_64, target: x86_64-apple-darwin, os: macos-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       TARGET: ${{ matrix.target }}
     steps:
@@ -84,35 +85,12 @@ jobs:
           rustup toolchain install
           rustup target add "$TARGET"
       - run: cargo build --release --locked --target "$TARGET" --bin gm
-      # The Intel one too: macOS runs it under Rosetta.
-      - run: '"target/$TARGET/release/gm" --version'
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gm-${{ matrix.platform }}
-          path: target/${{ matrix.target }}/release/gm
-          retention-days: 3
-          if-no-files-found: error
-
-  package:
-    name: Package ${{ matrix.platform }}
-    needs: gm
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { platform: linux-x86_64, arch: x86_64, os: ubuntu-24.04 }
-          - { platform: linux-arm64, arch: arm64, os: ubuntu-24.04-arm }
-          - { platform: macos-arm64, arch: arm64, os: macos-latest }
-          - { platform: macos-x86_64, arch: x86_64, os: macos-latest }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Start it, and put it where the app takes it from
+        run: |
+          # The Intel Mac one too: macOS runs it under Rosetta.
+          "target/$TARGET/release/gm" --version
+          mkdir -p desktop/gm && cp "target/$TARGET/release/gm" desktop/gm/gm
       - uses: ./.github/actions/desktop-setup
-        with:
-          platform: ${{ matrix.platform }}
       - run: pnpm dist --arch ${{ matrix.arch }} --gm gm/gm
         working-directory: desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
