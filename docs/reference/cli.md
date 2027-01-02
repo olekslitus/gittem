@@ -61,7 +61,7 @@ Every command exits `0` on success, `1` on an error, and `3` when it needs a hub
 |---|---|
 | `gm check` | `0` OK (warnings allowed, or no checks file); `1` an `error` check failed; `2` the checks file is invalid |
 | `gm wait` | `0` the event happened; `2` it was a failure (CI failed, changes requested, a conflict, a job failed); `124` `--timeout` passed; `1` the watch expired or was removed |
-| `gm test` | the tests' own exit code; `0` when nothing is affected |
+| `gm test` | the tests' own exit code; `0` when nothing is affected; `77` when changed code is in a language gittem doesn't select tests for and nothing ran |
 | `gm failures` | `0` whatever the labels say: it reports |
 | `gm diag` | `1` when the change introduced an error |
 | `gm docs check` | `1` when a reference is broken; with `--base`, only references the change breaks or broken ones in docs it edits |
@@ -889,7 +889,9 @@ gm test --affected [OPTIONS]
 | `--json` | With `--plan`, print the plan as JSON |
 | `--flaky` | List the tests known to be flaky here, and nothing else (`--json` for JSON) |
 
-Exit code: the tests' own exit code; `0` when nothing is affected.
+Exit code: the tests' own exit code; `0` when nothing is affected, and always with `--plan`.
+
+`77` means that nothing tested the change: changed code is in a language gittem doesn't select tests for (`uncovered` in the plan), no [`test.commands`](config.md#test) command covers its folder, and no other test ran. With `--plan --json`, `selection.untested` says why then, and is `null` otherwise. Run that code's suite yourself, or give its command in `gittem.toml` and gittem runs it. When some tests did run, the exit code is theirs, and `uncovered` still lists the code they don't cover.
 
 ```sh
 gm test --affected --plan

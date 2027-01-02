@@ -37,7 +37,10 @@ export interface JobSelection {
   tests: number
   tests_total: number
   full_suite: string | null
+  /** Changed code files no command tests: gittem selects no tests in their language. */
   uncovered: number
+  /** Why nothing tests the change, when changed code needs it and no command ran. */
+  untested?: string | null
   /** Changes whose tests couldn't be told, each with why. */
   unfollowed?: string[]
   analyze_ms: number

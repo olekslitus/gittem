@@ -24,13 +24,16 @@ pub struct Selection {
     pub tests_total: usize,
     pub full_suite: Option<String>,
     pub uncovered: usize,
+    /// Why nothing tests the change, when code changed that should be and there is no command to run.
+    pub untested: Option<String>,
     /// Changes whose tests couldn't be told (`ImpactReport::unfollowed`).
     pub unfollowed: Vec<String>,
     pub analyze_ms: u64,
 }
 
 impl ImpactReport {
-    pub fn selection(&self, run: &[String]) -> Selection {
+    /// `command` is what runs (`test_command`).
+    pub fn selection(&self, run: &[String], command: Option<&str>) -> Selection {
         Selection {
             base: self.base.base.clone(),
             base_sha: self.base.base_sha.clone(),
@@ -41,6 +44,13 @@ impl ImpactReport {
             tests_total: self.tests_total,
             full_suite: self.full_suite.clone(),
             uncovered: self.uncovered.len(),
+            untested: (command.is_none() && !self.uncovered.is_empty()).then(|| {
+                let n = self.uncovered.len();
+                format!(
+                    "gittem doesn't select tests for the language of {n} changed file(s): {}",
+                    named(&self.uncovered)
+                )
+            }),
             unfollowed: self.unfollowed.clone(),
             analyze_ms: self.duration_ms,
         }
@@ -115,10 +125,11 @@ impl ImpactReport {
                 c.push("pytest".into());
             }
             c.extend(self.packages.iter().filter_map(|p| p.command.clone()).filter(|x| !x.starts_with("pytest")));
+            c.extend(self.suites.iter().filter(|s| !c.contains(s)).cloned().collect::<Vec<_>>());
             c
         } else if run.is_empty() {
             // No test files, but packages whose tests live in their code (Rust, Go) or run whole.
-            self.commands.iter().filter(|c| !c.starts_with("pytest")).cloned().collect()
+            self.commands.iter().filter(|c| !c.starts_with("pytest") || self.suites.contains(c)).cloned().collect()
         } else {
             self.commands.clone()
         };
@@ -256,6 +267,29 @@ pub(crate) fn found_none(output: &str) -> bool {
         .any(|m| output.contains(m))
 }
 
+/// The exit code of `gm test` when changed code is in a language gittem doesn't select tests for
+/// and nothing ran: neither a pass nor a failure. To automake and Meson 77 is "skipped", and no
+/// test runner uses it.
+pub(crate) const UNTESTED: i32 = 77;
+
+/// What `gm test` prints then.
+pub(crate) const NOTHING_TESTED: &str = "gm test: nothing tests this change";
+
+/// What a person or an agent does about it.
+pub(crate) const TEST_IT: &str = "Run its suite yourself, or give its command under `[test.commands]` in gittem.toml";
+
+/// Whether a command's output says that `gm test` had nothing to run for the change.
+pub(crate) fn found_nothing_to_run(output: &str) -> bool {
+    output.lines().any(|l| l.starts_with(NOTHING_TESTED))
+}
+
+/// The first of `files`, and how many more there are.
+pub(crate) fn named(files: &[String]) -> String {
+    let more = files.len().saturating_sub(5);
+    let first = files[..files.len() - more].join(", ");
+    if more == 0 { first } else { format!("{first} and {more} more") }
+}
+
 /// Why a command over `tests` runs: how many, and the reason chain of the first.
 fn tests_why(tests: &[&String], why: &dyn Fn(&str) -> String) -> String {
     match tests {
@@ -263,6 +297,33 @@ fn tests_why(tests: &[&String], why: &dyn Fn(&str) -> String) -> String {
         [t] => why(t),
         [t, ..] => format!("{} test files; the first: {}", tests.len(), why(t)),
     }
+}
+
+/// The nearest folder above `path` that the project gives a command of its own, `.` for the root.
+fn own_folder<'a>(own: &'a BTreeMap<String, String>, path: &str) -> Option<&'a String> {
+    let holds = |k: &str| k == "." || path.strip_prefix(k).is_some_and(|rest| rest.starts_with('/'));
+    own.keys().filter(|k| holds(k)).max_by_key(|k| k.len())
+}
+
+/// The project's own commands for changed code gittem selects no tests for (`untraced`), by
+/// folder, each with the files it covers. A command that takes `{tests}` in a folder with tests
+/// gittem does select (`tests`) runs those, not this code.
+pub(super) fn suites_for(
+    untraced: &[String],
+    own: &BTreeMap<String, String>,
+    tests: &[&str],
+) -> BTreeMap<String, (String, Vec<String>)> {
+    let mut out: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
+    for p in untraced {
+        let Some(k) = own_folder(own, p) else { continue };
+        if own[k].contains("{tests}") && tests.iter().any(|t| own_folder(own, t) == Some(k)) {
+            continue;
+        }
+        let command = own[k].replace("{tests}", "").trim().to_string();
+        out.entry(k.clone()).or_insert((command, vec![])).1.push(p.clone());
+    }
+    out.retain(|_, (c, _)| !c.is_empty());
+    out
 }
 
 /// Test commands: the project's own command for a package (`test.commands`), pytest with the

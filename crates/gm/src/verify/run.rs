@@ -348,6 +348,10 @@ pub fn run(
                 // This machine lacks what CI's runner has: not the change's fault.
                 r.summary = Some(format!("{why}\n{}", r.summary.take().unwrap_or_default()));
                 r.mismatch = Some(why);
+            } else if code == Some(crate::impact::UNTESTED) && crate::impact::found_nothing_to_run(&text) {
+                // No test failed: none ran. CI fails the step all the same.
+                r.ran_none = true;
+                ok &= s.may_fail;
             } else if s.kind == "test" && !timed_out && quarantine.covers(&r.failing_tests, &sum.broken) {
                 r.ok = true;
                 r.quarantined = r.failing_tests.clone();

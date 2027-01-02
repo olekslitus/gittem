@@ -913,3 +913,54 @@ fn a_hook_nothing_names_is_said_not_to_be_followed() {
     assert_eq!(rep.tests.len(), 0);
     assert!(rep.unfollowed_note().unwrap().contains("plugin/ordering.py"), "{:?}", rep.unfollowed);
 }
+
+/// Code in a language gittem selects no tests for: nothing tests it, and it says so, unless the
+/// project gives its folder a command.
+#[test]
+fn code_without_test_selection_runs_its_own_command_or_says_nothing_tested_it() {
+    use crate::cli::quality::affected_tests;
+    let r = Repo::new("untested");
+    r.write("server/src/main/scala/shop/Cart.scala", "class Cart { def total(a: Int) = a }\n");
+    r.write("tools/Report.swift", "func report() -> Int { return 1 }\n");
+    r.write("lib/price.py", "def price():\n    return 1\n");
+    r.write("tests/test_price.py", "from lib.price import price\n\ndef test_price():\n    assert price()\n");
+    r.write("README.md", "shop\n");
+    r.commit("base");
+    let run = |plan: bool| affected_tests(&r.0, None, None, None, 3, plan, false).unwrap();
+    let selected = |rep: &ImpactReport| {
+        let command = rep.test_command(&r.0, None);
+        (rep.selection(&rep.runnable_tests(&r.0), command.as_deref()).untested.is_some(), command)
+    };
+
+    r.write("README.md", "the shop\n");
+    assert_eq!(run(false), 0, "no code changed");
+    r.write("server/src/main/scala/shop/Cart.scala", "class Cart { def total(a: Int) = a + 1 }\n");
+    let rep = r.analyze(None, false);
+    assert_eq!(selected(&rep), (true, None));
+    assert_eq!(rep.uncovered, ["server/src/main/scala/shop/Cart.scala"]);
+    assert_eq!((run(false), run(true)), (UNTESTED, 0));
+
+    // Its folder's own command runs, whole, and the exit code is its own.
+    let config = "[test.commands]\nserver = \"sh -c 'exit 3' -- {tests}\"\n\".\" = \"pytest -q {tests}\"\n";
+    r.write("gittem.toml", config);
+    let rep = r.analyze(None, false);
+    assert_eq!(selected(&rep), (false, Some("sh -c 'exit 3' --".into())));
+    assert!(rep.uncovered.is_empty() && !rep.untraced.is_empty());
+    assert_eq!(rep.plan[0].package.as_deref(), Some("server"));
+    assert_eq!(run(false), 3);
+
+    // The root's command is for the Python tests: it says nothing about other code.
+    r.write("tools/Report.swift", "func report() -> Int { return 2 }\n");
+    let rep = r.analyze(None, false);
+    assert_eq!(rep.uncovered, ["tools/Report.swift"]);
+    assert_eq!(rep.commands, ["sh -c 'exit 3' --"]);
+    // One that takes no files is for everything in its folder.
+    r.write("gittem.toml", "[test.commands]\n\".\" = \"make test\"\n");
+    let rep = r.analyze(None, false);
+    assert_eq!((rep.uncovered.len(), rep.commands.clone()), (0, vec!["make test".to_string()]));
+    // With tests selected beside it, theirs is the exit code, and the rest is still named.
+    r.write("gittem.toml", "[test.commands]\n\"lib\" = \"true\"\n");
+    r.write("lib/price.py", "def price():\n    return 2\n");
+    let rep = r.analyze(None, false);
+    assert_eq!((selected(&rep).0, rep.uncovered.len()), (false, 2));
+}

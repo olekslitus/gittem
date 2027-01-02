@@ -227,6 +227,14 @@ function Reaches() {
               ? `run the full suite: ${r.full_suite}`
               : `${r.tests.length} of ${r.tests_total} test files to run (${Math.round(r.estimate.percent)}% of the suite${r.estimate.seconds != null ? `, about ${duration(r.estimate.seconds * 1000)}` : ""}).`}
           </span>
+          {!!r.uncovered?.length && (
+            <span className="text-muted-foreground">
+              gittem doesn&apos;t select tests for the language of{" "}
+              {r.uncovered.slice(0, 3).join(", ")}
+              {r.uncovered.length > 3 && ` and ${r.uncovered.length - 3} more`}:
+              run their suite yourself.
+            </span>
+          )}
           {!!r.unfollowed?.length && !r.full_suite && (
             <span className="text-muted-foreground">
               Couldn&apos;t tell what uses{" "}

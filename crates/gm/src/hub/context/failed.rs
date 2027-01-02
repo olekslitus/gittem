@@ -13,6 +13,10 @@ pub(super) fn command(hub: &Hub, req: &Request, root: &Path) -> Option<Hint> {
     }
     let cmd = req.command.as_deref().filter(|c| !c.trim().is_empty())?;
     let out = req.output.as_deref().unwrap_or("");
+    // `gm test` had nothing to run: nothing failed that something will fix.
+    if crate::impact::found_nothing_to_run(out) {
+        return None;
+    }
     let failed = if req.moment == "failed" { Some(true) } else { req.failed };
     let session = req.session.as_deref().filter(|s| !s.is_empty());
     if let Some(s) = session {
@@ -90,6 +94,9 @@ mod tests {
         };
         let out = "npm error Missing script: \"build\"";
         assert_eq!(ask("failed", false, "npm error something else"), "");
+        // `gm test` with nothing to run isn't a failure to help with.
+        let none = crate::impact::NOTHING_TESTED;
+        assert_eq!(ask("failed", false, &format!("{none} (exit code 77)\n{out}")), "");
         let said = ask("failed", false, out);
         assert!(said.contains("`cd web && npm run build`"), "{said}");
         assert_eq!(ask("failed", false, out), "");

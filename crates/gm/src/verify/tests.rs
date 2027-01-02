@@ -609,3 +609,17 @@ fn a_step_that_ran_none_of_its_tests_is_not_verified() {
     let o = outcome(&[step("unit", "web", "npx vitest run"), step("e2e", "web", "npx vitest run --config e2e.ts")]);
     assert!(o.ok, "{:#?}", o.ran);
 }
+
+/// `gm test --affected` in CI, with nothing to run for the change: not verified, and not a failure.
+#[test]
+fn a_step_with_nothing_to_run_for_the_change_is_not_verified() {
+    let said = format!("{} (exit code {})", crate::impact::NOTHING_TESTED, crate::impact::UNTESTED);
+    let run = format!("echo '{said}' && exit {}", crate::impact::UNTESTED);
+    let ci = format!("on: pull_request\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: {run:?}\n");
+    let repo = Repo::new(&[(".github/workflows/ci.yml", ci.as_str()), ("src/Cart.java", "class Cart {}\n")]);
+    let p = repo.change(&[("src/Cart.java", "class Cart { int n; }\n")], Options::default());
+    let o = super::run(&repo.0, p, std::time::Duration::from_secs(20), false, None, |_, _| ());
+    assert!(!o.ok && o.ran[0].ran_none && o.ran[0].failing_tests.is_empty(), "{:#?}", o.ran);
+    let end = super::render_end(&o);
+    assert!(end.contains("not verified") && !end.contains("failed"), "{end}");
+}

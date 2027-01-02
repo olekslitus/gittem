@@ -37,7 +37,7 @@ pnpm exec playwright test tests/desktop.perf.ts tests/gui.perf.ts tests/site.per
 
 Each test comes with its reason chain: the changed symbol, the code that uses it, the test. `lib.ts` and `flows.ts` aren't tests themselves, so the change travels through them to the tests that call them. The plan estimates the size against the whole suite, and how long it takes once gittem has seen runs here print their time (pytest, cargo test, vitest and jest summaries), and names the most relevant tests (5 by default), with a command that runs only those, so you can run them now and leave the rest to CI. `--json` adds every test's reason chain.
 
-Without the plan, `gm test --affected` runs the command and exits with the tests' own exit code, or `0` when nothing is affected. When a runner is given files and finds no test in them, as when its config leaves them out, gittem says which files didn't run. `--cmd` gives the command, with `{tests}` replaced by the selected paths.
+Without the plan, `gm test --affected` runs the command and exits with the tests' own exit code, or `0` when nothing is affected. It exits with `77` when nothing tested the change: changed code is in a language gittem doesn't select tests for, and no command covers it ([below](#commands-per-package)). When a runner is given files and finds no test in them, as when its config leaves them out, gittem says which files didn't run. `--cmd` gives the command, with `{tests}` replaced by the selected paths.
 
 ## How a change reaches its tests
 
@@ -59,7 +59,7 @@ How it falls back when a trace can't say more:
 | Code in a Cargo crate, with no test file selected | that crate's own tests, such as `cargo test -p gm` |
 | Go code | `go test` on the changed packages, those whose code uses the change and those that import a changed package: `go test ./doc ./cmd` (more than 60: the whole module) |
 | A JavaScript package whose `test` script isn't one vitest or jest command | the whole package's script, unless `commands` under `[test]` gives its command |
-| Code in a language gittem doesn't trace to tests (Swift, Java, …) | nothing; listed under `uncovered`, to run its suite yourself |
+| Code in a language gittem doesn't trace to tests (Swift, Java, …) | the command `test.commands` gives for its folder; without one nothing, and it is listed under `uncovered`, to run its suite yourself |
 | A data file that no code names, or a symbol called `run` whose users can't be told from others' | nothing; the answer names it as not followed (`unfollowed`), so you can run the tests that cover it |
 | Vendored or generated files | nothing; listed under `vendored` |
 
@@ -89,7 +89,10 @@ shortlist = 5 # how many of the most relevant tests the plan names
 [test.commands]
 perf = "pnpm exec playwright test {tests}"
 "." = "uv run pytest -q {tests}" # `.` is the root
+server = "mvn -q -f server/pom.xml test" # Java: runs as a whole when its code changes
 ```
+
+For code in a language gittem doesn't select tests for, the command of the nearest folder runs as a whole. A command with `{tests}` is left out when its folder has tests gittem selects, because it is for those: in the example, a change to `tools/Report.java` doesn't start pytest.
 
 ## For agents: `detect_changes`
 

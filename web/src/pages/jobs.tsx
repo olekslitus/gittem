@@ -119,9 +119,12 @@ function RunForm() {
         ...(stages.includes(stage) ? { stage } : {}),
       })
       if ("skipped" in job) {
-        toast("No tests to run", {
-          description: `${job.reason} (${job.selection.changed_files} changed file${job.selection.changed_files === 1 ? "" : "s"}).`,
-        })
+        toast(
+          job.selection.untested ? "Nothing was tested" : "No tests to run",
+          {
+            description: `${job.reason} (${job.selection.changed_files} changed file${job.selection.changed_files === 1 ? "" : "s"}).`,
+          }
+        )
         return
       }
       upsertJob(job)
@@ -464,7 +467,7 @@ function SelectionNote({ s }: { s: NonNullable<Job["selection"]> }) {
           {s.full_suite ??
             `Traced from ${s.changed_files} changed file${s.changed_files === 1 ? "" : "s"} vs ${base} in ${s.analyze_ms} ms.`}
           {s.uncovered > 0 &&
-            ` ${s.uncovered} changed file${s.uncovered === 1 ? " is" : "s are"} in a language gittem doesn't index yet; run their suite separately.`}
+            ` ${s.uncovered} changed file${s.uncovered === 1 ? " is" : "s are"} in a language gittem doesn't select tests for; run their suite separately.`}
           {!!s.unfollowed?.length &&
             ` Couldn't tell what uses ${s.unfollowed.slice(0, 3).join(", ").replaceAll("`", "")}${s.unfollowed.length > 3 ? ` and ${s.unfollowed.length - 3} more` : ""}; run the tests that cover it separately.`}
         </span>

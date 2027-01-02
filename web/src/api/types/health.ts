@@ -89,6 +89,8 @@ export interface ChangeImpact {
   }
   /** Set when the change can affect every test: run the full suite. */
   full_suite: string | null
+  /** Changed code no command tests: gittem selects no tests in its language. */
+  uncovered?: string[]
   /** Changes whose tests couldn't be told, each with why. */
   unfollowed?: string[]
   /** Test files that use the change from further than it was followed: not in `tests`. */

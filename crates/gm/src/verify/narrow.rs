@@ -45,7 +45,7 @@ impl Sel {
             full: report.full_suite.clone(),
             nothing: files.is_empty()
                 && report.full_suite.is_none()
-                && report.uncovered.is_empty()
+                && report.untraced.is_empty()
                 && report.unfollowed.is_empty(),
             unfollowed: !report.unfollowed.is_empty(),
             total: report.tests_total,
