@@ -167,16 +167,16 @@ Versions follow [semantic versioning](https://semver.org); tags are `v<version>`
 
 Each file is also attested: `gh attestation verify <file> --repo olekslitus/gittem` says which commit and workflow made it.
 
-`scripts/install.sh` installs the latest release. A failed release can be built again from the Actions tab (Release, Run workflow) with the same tag. A version that is published isn't replaced, because people may have pinned its checksums: fix the problem in a new version. To replace its files all the same, tick **Replace**; the same checks apply, so this works for 0.2.0 and later. A run that was interrupted while publishing leaves a draft release: delete it, then run the workflow again.
+`scripts/install.sh` installs the latest release. A failed release can be built again from the Actions tab: Release, **Run workflow**, with the tag chosen under **Use workflow from**, so that the workflow fits the version. A version that is published isn't replaced, because people may have pinned its checksums: fix the problem in a new version. To replace its files all the same, tick **Replace**; the same checks apply, which are there since 0.2.0. A run that was interrupted while publishing leaves a draft release: delete it, then run the workflow again.
 
 To try all of it without a release, run the workflow from the Actions tab on `main` with **Dry run** ticked and no tag. It builds, signs and tries everything, and publishes nothing; the files stay with the run.
 
 ### Sign the macOS app
 
-macOS opens a downloaded app only when it is signed with an Apple Developer ID and notarized by Apple. The workflow does both with five secrets. They are in the `release` [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), not in the repository's own secrets, so only the **macOS app** jobs get them, only on `main` and version tags, and only after a person approved. Pull requests never do. A person with an Apple Developer account sets this up once:
+macOS opens a downloaded app only when it is signed with an Apple Developer ID and notarized by Apple. The workflow does both with five secrets. They are in the `release` [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), not in the repository's own secrets, so only the **macOS app** jobs get them, only on `main` and version tags, and only after a person approved. Pull requests never do. A person with a paid Apple Developer account sets this up once. Apple must have nothing waiting for you: sign in at [developer.apple.com/account](https://developer.apple.com/account) and accept any new agreement, or notarizing fails.
 
 1. **The environment.** In the repository's Settings → Environments, make `release`. Add yourself under **Required reviewers**. Under **Deployment branches and tags** choose **Selected branches and tags**, and add the branch `main` and the tag `v*`.
-2. **The certificate.** In Keychain Access → My Certificates, find `Developer ID Application: <name> (<team>)`. If there is none, make it in Xcode → Settings → Accounts → Manage Certificates. Open the triangle beside it to see that its private key is there, then right-click the certificate → Export, as `gittem.p12`, with a new long password.
+2. **The certificate.** In Keychain Access → My Certificates, find `Developer ID Application: <name> (<team>)`. Take the one of the team that publishes gittem: its name is shown to everyone who looks at the app's signature. If there is none, the team's account holder makes it in Xcode → Settings → Accounts → Manage Certificates. Open the triangle beside it to see that its private key is there, then right-click the certificate → Export, as `gittem.p12`, with a new long password.
 3. **The notary key.** In [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api) → Users and Access → Integrations → Team Keys, make a key with the role **Developer**. Download `AuthKey_<key id>.p8`, which is offered once, and note the key ID and the issuer ID above the list. Check them, which prints a list or "No submission history":
    ```sh
    xcrun notarytool history --key AuthKey_<key id>.p8 --key-id <key id> --issuer <issuer id>
@@ -190,7 +190,7 @@ macOS opens a downloaded app only when it is signed with an Apple Developer ID a
    gh secret set APPLE_API_ISSUER --env release
    gh secret list --env release     # the five names
    ```
-   Then delete `gittem.p12`, and keep the `.p8` where you keep passwords.
-5. **Check it.** Start a dry run as above and approve it. `scripts/release/check-macos-app.sh` runs in it, and its log ends with `source=Notarized Developer ID`. Download `desktop-macos-arm64` from the run, open the DMG and start the app: macOS asks once whether to open something from the internet, and names no unknown developer.
+   Then delete `gittem.p12`, and keep the `.p8` and the password where you keep passwords. GitHub never shows a secret again, and nobody else needs to see them: type them into `gh` yourself, not into a chat or an agent.
+5. **Check it.** Start a dry run as above and approve it under **Review deployments**. A missing or misspelled secret fails the **macOS app** jobs and is named there. `scripts/release/check-macos-app.sh` runs in it, and its log ends with `source=Notarized Developer ID`. Download `desktop-macos-arm64` from the run, open the DMG and start the app: macOS asks once whether to open something from the internet, and names no unknown developer.
 
 The certificate is valid for five years, and apps signed with it before then keep opening. To stop trusting a leaked one, revoke it at [developer.apple.com](https://developer.apple.com/account/resources/certificates/list); revoke the key in App Store Connect.

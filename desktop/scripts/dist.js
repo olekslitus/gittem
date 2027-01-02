@@ -36,7 +36,7 @@ if (opt.sign && !MAC) fail("--sign is for the macOS app");
 const SIGNING = ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"];
 if (opt.sign) {
   const missing = SIGNING.filter((k) => !process.env[k]);
-  if (missing.length) fail(`--sign needs ${missing.join(", ")}: see CONTRIBUTING.md#sign-the-macos-app`);
+  if (missing.length) fail(`--sign needs ${missing.join(", ")}`);
 }
 
 const desktop = path.join(__dirname, "..");
